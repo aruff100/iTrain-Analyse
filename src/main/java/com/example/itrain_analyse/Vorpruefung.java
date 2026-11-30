@@ -91,6 +91,9 @@ public final class Vorpruefung {
         v.weiterePruefungen();
         v.pruefungenAusKatoAnalyse();
         v.pruefungBooster();
+        v.pruefungStoppPositionen();
+        v.pruefungMessungen();
+        v.pruefungFunktionAmRoutenende();
         int routen = v.routen();
         Tabelle zt = null;
         List<String> zh = new ArrayList<>();
@@ -1161,6 +1164,223 @@ public final class Vorpruefung {
                         t("Blöcke", "Blocks"), t("Blocknamen", "Block names")), zeilen));
     }
 
+    /**
+     * Stopp-Positionen nach Prompt für Anfänger T3 (Anwender 28.11.2026, Testkreis 8): (a) Stopp-Position 0 oder
+     * leer in einer Richtung, in der Züge ankommen können (Gegenseite hat einen Nachbarn, Richtung befahrbar, kein
+     * "Stopp verboten", keine Drehscheibe); (b) Stopp-Position hinter dem Grenzzeichen der Gegenrichtung
+     * (positiv: höchstens Blocklänge minus Grenzzeichen der Gegenrichtung; negativ: mindestens dessen Betrag).
+     */
+    void pruefungStoppPositionen() {
+        List<List<String>> fehlt = new ArrayList<>();
+        List<List<String>> hinter = new ArrayList<>();
+        for (Anlage.Block b : a.bloecke.values()) {
+            if (!b.aktiv() || "turntable".equals(b.typ()) || "transfer".equals(b.typ())) {
+                continue;
+            }
+            for (Anlage.Richtung r : List.of(b.prev(), b.next())) {
+                Anlage.Richtung gegen = "prev".equals(r.seite()) ? b.next() : b.prev();
+                boolean befahrbar = !(b.nurNaechste() && "prev".equals(r.seite()));
+                boolean ankunft = befahrbar && !r.stoppVerboten() && !gegen.nachbarn().isEmpty();
+                Double st = r.stopp();
+                if (ankunft && (st == null || st == 0)) {
+                    fehlt.add(List.of(b.name(), seite(r.seite()), st == null ? t("leer", "empty") : "0"));
+                    continue;
+                }
+                Double l = b.laenge();
+                Double g = gegen.grenzzeichen();
+                if (st == null || st == 0 || l == null || l <= 0 || g == null || g <= 0 || Math.abs(st) > l + 0.5) {
+                    continue;
+                }
+                boolean zuWeit = st > 0 ? st > l - g + 0.5 : -st < g - 0.5;
+                if (zuWeit) {
+                    hinter.add(List.of(b.name(), seite(r.seite()), zahl(st), zahl(l), zahl(g),
+                            st > 0 ? zahl(l - g) : zahl(-g)));
+                }
+            }
+        }
+        if (!fehlt.isEmpty()) {
+            befund(2, Art.HINWEIS, t("Stopp-Position fehlt", "Stop position missing"),
+                    t("In diesen Blockrichtungen können Züge ankommen, die Stopp-Position ist aber 0 oder leer. Sie "
+                            + "ist die letzte Stelle, an der ein Zug im Block halten darf, kurz vor dem Signal am "
+                            + "Blockende. Handlung: Block doppelklicken und die Stopp-Position eintragen, z. B. als "
+                            + "negativen Wert vom Blockende aus.",
+                            "Trains can arrive in these block directions, but the stop position is 0 or empty. It is "
+                                    + "the last point where a train may stop in the block, shortly before the signal "
+                                    + "at the end of the block. Action: double-click the block and enter the stop "
+                                    + "position, e.g. as a negative value from the end of the block."),
+                    "S. 117", false, new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction"),
+                            t("Stopp-Position", "Stop position")), fehlt));
+        }
+        if (!hinter.isEmpty()) {
+            befund(2, Art.HINWEIS, t("Stopp-Position hinter dem Grenzzeichen der Gegenrichtung",
+                    "Stop position beyond the clearance of the opposite direction"),
+                    t("Das Grenzzeichen einer Richtung liegt am Blockende der Gegenrichtung. Hält ein Zug dahinter, "
+                            + "ragt er in den Bereich vor dem Grenzzeichen, etwa in die Weiche. Handlung: Stopp-Position "
+                            + "höchstens bis zum angegebenen Wert eintragen.",
+                            "The clearance of one direction lies at the block end of the opposite direction. A train "
+                                    + "stopping beyond it reaches into the area before the clearance, e.g. the "
+                                    + "turnout. Action: enter the stop position at most up to the given value."),
+                    "S. 117", false, new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction"),
+                            t("Stopp (cm)", "Stop (cm)"), t("Block (cm)", "Block (cm)"),
+                            t("Grenzzeichen Gegenrichtung (cm)", "Clearance opposite (cm)"),
+                            t("höchstens (cm)", "at most (cm)")), hinter));
+        }
+    }
+
+    /**
+     * Messung mit zentralem Melder (Handbuch S. 77, Anwender 28.11.2026, Testkreis 10): Die Blöcke der Seitenmelder 1
+     * und 2 müssen auf verschiedenen Seiten an den Block des zentralen Melders C grenzen; die Abstände müssen
+     * mindestens die Länge von C sein. Melder ohne Block (eigene Messstrecke) werden nicht geprüft.
+     */
+    void pruefungMessungen() {
+        Map<String, String> blockVon = new HashMap<>();
+        for (Anlage.Block b : a.bloecke.values()) {
+            b.melder().forEach(m -> blockVon.putIfAbsent(m.name(), b.name()));
+        }
+        Map<String, Double> laengen = new HashMap<>();
+        a.melder.forEach(m -> {
+            if (m.laenge() != null) {
+                laengen.put(m.name(), m.laenge());
+            }
+        });
+        List<List<String>> zeilen = new ArrayList<>();
+        for (Anlage.Messung m : a.messungen) {
+            if (!"center".equals(m.typ()) || m.melderC() == null) {
+                continue;
+            }
+            String bc = blockVon.get(m.melderC());
+            String b1 = m.melder1() == null ? null : blockVon.get(m.melder1());
+            String b2 = m.melder2() == null ? null : blockVon.get(m.melder2());
+            String grund = null;
+            if (m.melder1() == null || m.melder2() == null) {
+                grund = t("Seitenmelder fehlt", "side feedback missing");
+            } else if (bc != null && b1 != null && b2 != null) {
+                Anlage.Block c = a.bloecke.get(bc);
+                Set<String> vor = new HashSet<>();
+                Set<String> nach = new HashSet<>();
+                c.prev().nachbarn().forEach(n -> vor.add(n.block()));
+                c.next().nachbarn().forEach(n -> nach.add(n.block()));
+                // Liegt ein Seitenmelder im selben Block wie C (Block mit mehreren Meldern), ist das zulässig.
+                boolean gleich1 = b1.equals(bc);
+                boolean gleich2 = b2.equals(bc);
+                boolean nah1 = gleich1 || vor.contains(b1) || nach.contains(b1);
+                boolean nah2 = gleich2 || vor.contains(b2) || nach.contains(b2);
+                if (!nah1 || !nah2) {
+                    List<String> fern = new ArrayList<>();
+                    if (!nah1) {
+                        fern.add(m.melder1() + " (" + b1 + ")");
+                    }
+                    if (!nah2) {
+                        fern.add(m.melder2() + " (" + b2 + ")");
+                    }
+                    grund = t("grenzt nicht an den Block von C (" + bc + "): ",
+                            "does not border the block of C (" + bc + "): ") + String.join(", ", fern);
+                } else if (!gleich1 && !gleich2 && !((vor.contains(b1) && nach.contains(b2))
+                        || (nach.contains(b1) && vor.contains(b2)))) {
+                    grund = t("1 und 2 liegen auf derselben Seite von C", "1 and 2 are on the same side of C");
+                }
+            }
+            Double lc = laengen.get(m.melderC());
+            if (grund == null && lc != null && ((m.abstand1() != null && m.abstand1() < lc - 0.5)
+                    || (m.abstand2() != null && m.abstand2() < lc - 0.5))) {
+                grund = t("Abstand kleiner als die Länge von C (" + zahl(lc) + " cm)",
+                        "distance smaller than the length of C (" + zahl(lc) + " cm)");
+            }
+            if (grund != null) {
+                zeilen.add(List.of(m.name(), String.valueOf(m.melder1()), m.melderC(), String.valueOf(m.melder2()),
+                        grund));
+            }
+        }
+        if (!zeilen.isEmpty()) {
+            befund(3, Art.HINWEIS, t("Messstrecke falsch aufgebaut", "Measurement set up incorrectly"),
+                    t("Bei der Messung mit zentralem Melder müssen die drei Rückmelder nebeneinander liegen: 1 und 2 "
+                            + "in den Blöcken direkt vor und hinter dem Block von C. Der Abstand ist die Länge von C "
+                            + "plus eine Lücke. Sonst stimmen die gemessenen Geschwindigkeiten nicht. Handlung: Menü "
+                            + "Bearbeiten > Messungen, Seitenmelder korrigieren und die Lok neu einmessen.",
+                            "With the central feedback method the three feedbacks must lie next to each other: 1 and "
+                                    + "2 in the blocks directly before and after the block of C. The distance is the "
+                                    + "length of C plus any gap. Otherwise the measured speeds are wrong. Action: "
+                                    + "menu Edit > Measurements, correct the side feedbacks and measure the "
+                                    + "locomotive again."),
+                    "S. 77", false, new Tabelle(List.of(t("Messung", "Measurement"), "1", "C", "2",
+                            t("Problem", "Problem")), zeilen));
+        }
+    }
+
+    /**
+     * Anwender 29.11.2026 (Forum p=284697): Eine Aktion schaltet eine Funktion für einen Zug oder eine Lok ein und
+     * startet danach eine Route für diesen Zug; die Stopp-Aktion des Zuges schaltet dieselbe Funktion aus. Am Ende
+     * der Route endet für den Zug der Automatikbetrieb, iTrain führt die Stopp-Aktionen aus (Handbuch S. 58–59).
+     * Gemeldet wird nur dieser Widerspruch; Stopp-Aktionen allein sind kein Befund.
+     */
+    void pruefungFunktionAmRoutenende() {
+        Map<String, Set<String>> lokenImZug = new HashMap<>();
+        for (Anlage.Zug z : a.zuege) {
+            Set<String> l = new HashSet<>();
+            l.add(z.name());
+            z.teile().stream().filter(x -> "LOK".equals(x.art())).forEach(x -> l.add(x.name()));
+            lokenImZug.put(z.name(), l);
+        }
+        List<List<String>> zeilen = new ArrayList<>();
+        Set<String> gesehen = new HashSet<>();
+        for (Map.Entry<String, List<List<String>>> ak : a.aktionSchritte.entrySet()) {
+            // eingeschaltete Funktionen: Ziel (Zug- oder Lokname) -> Funktionen
+            Map<String, Set<String>> ein = new HashMap<>();
+            Map<String, String> routeVon = new HashMap<>();
+            for (List<String> sch : ak.getValue()) {
+                String art = sch.get(0);
+                String ziel = sch.get(1);
+                if (!"ROUTE".equals(art)) {
+                    Set<String> f = ein.computeIfAbsent(ziel, k -> new HashSet<>());
+                    if ("on".equals(sch.get(3))) {
+                        f.add(sch.get(2));
+                    } else if ("off".equals(sch.get(3))) {
+                        f.remove(sch.get(2));
+                    }
+                    continue;
+                }
+                if (!sch.get(2).isEmpty()) {
+                    routeVon.put(ziel, sch.get(2));
+                }
+                if (!"start".equals(sch.get(3)) && !sch.get(3).isEmpty()) {
+                    continue;
+                }
+                if (sch.get(3).isEmpty() && sch.get(2).isEmpty()) {
+                    continue;
+                }
+                // Routenauswahl ohne "starten" startet nichts; gemeldet wird beim Starten
+                if (sch.get(3).isEmpty()) {
+                    continue;
+                }
+                Set<String> aus = a.zugStoppAus.getOrDefault(ziel, Set.of());
+                Set<String> beteiligte = lokenImZug.getOrDefault(ziel, Set.of(ziel));
+                for (String b : beteiligte) {
+                    for (String f : ein.getOrDefault(b, Set.of())) {
+                        if (aus.contains(f) && gesehen.add(ak.getKey() + "|" + ziel + "|" + f)) {
+                            zeilen.add(List.of(ak.getKey(), ziel, routeVon.getOrDefault(ziel, "?"), f));
+                        }
+                    }
+                }
+            }
+        }
+        if (!zeilen.isEmpty()) {
+            befund(4, Art.HINWEIS, t("Funktion wird am Routenende durch die Stopp-Aktion des Zuges ausgeschaltet",
+                    "Function switched off at route end by the train's stop action"),
+                    t("Die Aktion schaltet eine Funktion ein und startet danach eine Route für den Zug. Im Zug-Editor, "
+                            + "Registerkarte \"Aktionen\", schaltet die Stopp-Aktion dieselbe Funktion aus. Am Ende "
+                            + "der Route endet für den Zug der Automatikbetrieb, und iTrain führt die Stopp-Aktion aus. "
+                            + "Handlung: Eintrag unter \"Stopp\" beim Zug löschen oder die Funktion nach dem "
+                            + "Routenende erneut einschalten.",
+                            "The action switches a function on and then starts a route for the train. In the train "
+                                    + "editor, tab \"Actions\", the stop action switches the same function off. At "
+                                    + "the end of the route automatic operation ends for the train and iTrain runs "
+                                    + "the stop action. Action: delete the entry under \"Stop\" for the train or "
+                                    + "switch the function on again after the route has ended."),
+                    "S. 58–59", false, new Tabelle(List.of(t("Aktion", "Action"), t("Zug", "Train"),
+                            t("Route", "Route"), t("Funktion", "Function")), zeilen));
+        }
+    }
+
     void pruefungenAusKatoAnalyse() {
         // Aktion nur mit "Zufällig": reine Vergleichsbedingung, löst allein nicht aus (Handbuch S. 168)
         if (!a.aktionenNurZufall.isEmpty()) {
@@ -1888,7 +2108,7 @@ public final class Vorpruefung {
                     : (de ? "Stufe " : "Stage ") + b.stufe()).append(" | ").append(art(b.art(), de))
                     .append(b.vermutlich() ? (de ? " (vermutlich)" : " (probably)") : "").append(" | ")
                     .append(b.titel()).append('\n');
-            sb.append("   ").append(b.text()).append('\n');
+            sb.append("   ").append(b.text().replace("\n", "\n   ")).append('\n');
             if (b.tabelle() != null) {
                 tabelle(sb, b.tabelle(), "   ");
             }
@@ -1933,7 +2153,7 @@ public final class Vorpruefung {
                     .append(b.stufe() == 0 ? (de ? "Anmerkung" : "note") : (de ? "Stufe " : "stage ") + b.stufe())
                     .append(", ").append(art(b.art(), de)).append(b.vermutlich() ? (de ? ", vermutlich" : ", probably")
                             : "").append(")\n");
-            sb.append("   ").append(b.text()).append('\n');
+            sb.append("   ").append(b.text().replace("\n", "\n   ")).append('\n');
             if (b.tabelle() != null) {
                 tabelle(sb, b.tabelle(), "   ");
             }
@@ -1975,7 +2195,21 @@ public final class Vorpruefung {
 
     private void befund(int stufe, Art art, String titel, String text, String quelle, boolean vermutlich,
             Tabelle tabelle) {
-        befunde.add(new Befund(stufe, art, titel, text, quelle, vermutlich, tabelle));
+        befunde.add(new Befund(stufe, art, titel, aenderungAbsetzen(text, de), quelle, vermutlich, tabelle));
+    }
+
+    /**
+     * "So ändern Sie es:" steht immer nach einer Leerzeile in einer eigenen Zeile, die Schritte darunter
+     * (Anwender 30.11.2026). Ersetzt die früheren Einleitungen "Handlung:" und "Action:".
+     */
+    static String aenderungAbsetzen(String text, boolean deutsch) {
+        if (text == null) {
+            return null;
+        }
+        String marke = deutsch ? "So ändern Sie es:" : "How to change it:";
+        String t = text.replaceFirst("\\s*\\b(Handlung|Action|So ändern Sie es|How to change it):\\s*",
+                java.util.regex.Matcher.quoteReplacement("\n\n" + marke + "\n"));
+        return t.strip();
     }
 
     private String t(String deutsch, String englisch) {

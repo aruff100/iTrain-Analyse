@@ -8,11 +8,18 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class VorpruefungTest {
+
+    /** Feste Sprache: Titel und Texte sind deutsch, auch auf englischen Build-Rechnern (GitHub Actions). */
+    @org.junit.jupiter.api.BeforeAll
+    static void deutsch() {
+        I18n.setSprache("de");
+    }
 
     /** Kleine Anlage: Strecke A - B - C, Abstellgleis D an C. Rückmelder mit 200 ms Ausschaltverzögerung. */
     private static final String TCD = """
@@ -385,5 +392,65 @@ class VorpruefungTest {
         assertTrue(t.contains("===== Seite 34 von 252 =====\nInhalt 34"));
         assertTrue(t.contains("===== Seite 1 von 252 ====="));
         assertFalse(t.contains("Inhalt 35"));
+    }
+
+    /** Testkreise des Anwenders (28.11.2026): 8 → 9 Stopp-Positionen korrigiert, 10 → 11 Messstrecke korrigiert. */
+    private Vorpruefung.Ergebnis testkreis(Path dir, int n) throws IOException {
+        Path z = Path.of("src/test/resources/testkreis/Testkreis_Analyse_" + n + ".tcdz");
+        Projektdatei.Ergebnis pd = Projektdatei.entpacke(z, dir, false);
+        return Vorpruefung.pruefe(Anlage.lies(pd.tcd()), true, false, false);
+    }
+
+    @Test
+    void stoppPositionenTestkreis(@TempDir Path dir) throws IOException {
+        Vorpruefung.Ergebnis acht = testkreis(dir, 8);
+        Vorpruefung.Befund fehlt = befund(acht, "Stopp-Position fehlt");
+        assertTrue(fehlt != null && fehlt.tabelle().zeilen().size() == 1
+                && fehlt.tabelle().zeilen().get(0).get(0).equals("Gleis1"));
+        Vorpruefung.Befund hinter = befund(acht, "Stopp-Position hinter dem Grenzzeichen der Gegenrichtung");
+        assertTrue(hinter != null && hinter.tabelle().zeilen().size() == 2);
+        Vorpruefung.Ergebnis neun = testkreis(dir, 9);
+        assertTrue(befund(neun, "Stopp-Position fehlt") == null);
+        assertTrue(befund(neun, "Stopp-Position hinter dem Grenzzeichen der Gegenrichtung") == null);
+    }
+
+    @Test
+    void messstreckeTestkreis(@TempDir Path dir) throws IOException {
+        Vorpruefung.Befund m = befund(testkreis(dir, 10), "Messstrecke falsch aufgebaut");
+        assertTrue(m != null && m.tabelle().zeilen().get(0).get(4).contains("RM2"));
+        assertTrue(befund(testkreis(dir, 11), "Messstrecke falsch aufgebaut") == null);
+    }
+
+    @Test
+    void basisnameOhneLeerzeichenAmEnde() {
+        // "BR220 .tcdz" ergab unter Windows "Trailing char < >" (Anwender 28.11.2026)
+        assertTrue(Projektdatei.basisname(Path.of("BR220 .tcdz")).equals("BR220"));
+        assertTrue(Projektdatei.basisname(Path.of("Anlage..tcd")).equals("Anlage"));
+        assertTrue(Projektdatei.basisname(Path.of("Normal_1.tcdz")).equals("Normal_1"));
+    }
+
+    @Test
+    void funktionAmRoutenendeAusgeschaltet(@TempDir Path dir) throws IOException {
+        // Forum p=284697: Aktion schaltet Licht ein und startet Route; Stopp-Aktion des Zuges schaltet es aus
+        String zug = "<train name=\"Zug 1\"><actions><start><train-function name=\"Licht\" state=\"on\"/></start>"
+                + "<stop><train-function name=\"Licht\" state=\"off\"/></stop></actions>"
+                + "<composition count=\"1\"><locomotive name=\"V100\"/><item length=\"20.0\" unit=\"cm\"/></composition>";
+        String aktion = "<actions count=\"1\"><action name=\"Abstellen\"><condition/><items>"
+                + "<locomotive-function name=\"Licht\" state=\"on\"><locomotive name=\"V100\"/></locomotive-function>"
+                + "<train-route name=\"R2\"><train name=\"Zug 1\"/></train-route>"
+                + "<train-route action=\"start\"><train name=\"Zug 1\"/></train-route>"
+                + "</items></action></actions></control-items>";
+        String tcd = TCD.replace("<train name=\"Zug 1\"><composition count=\"1\"><locomotive name=\"V100\"/><item length=\"20.0\" unit=\"cm\"/></composition>", zug)
+                .replace("</control-items>", aktion);
+        Path f = dir.resolve("Funktion.tcd");
+        Files.writeString(f, tcd, StandardCharsets.UTF_8);
+        Vorpruefung.Befund b = befund(Vorpruefung.pruefe(Anlage.lies(f), true, false, false),
+                "Funktion wird am Routenende durch die Stopp-Aktion des Zuges ausgeschaltet");
+        assertTrue(b != null && b.tabelle().zeilen().get(0).equals(List.of("Abstellen", "Zug 1", "R2", "Licht")));
+        // ohne Stopp-Aktion kein Befund
+        Files.writeString(f, tcd.replace("<stop><train-function name=\"Licht\" state=\"off\"/></stop>", ""),
+                StandardCharsets.UTF_8);
+        assertTrue(befund(Vorpruefung.pruefe(Anlage.lies(f), true, false, false),
+                "Funktion wird am Routenende durch die Stopp-Aktion des Zuges ausgeschaltet") == null);
     }
 }

@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "com.example"
-version = "1.6.3"
+version = "2.0"
 
 repositories {
     mavenCentral()
@@ -96,7 +96,7 @@ tasks.named<JavaExec>("run") {
 
 javafx {
     version = "25.0.4"
-    modules = listOf("javafx.controls")
+    modules = listOf("javafx.controls", "javafx.media")
 }
 
 val junitVersion = "5.12.1"

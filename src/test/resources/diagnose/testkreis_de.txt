@@ -1,0 +1,5 @@
+F:Schnittstellenverwendung	Schnittstelle fehlt bei 'BR80'.
+W:Block-Positionen	Block 'Gleis1' hat keine Länge.
+W:Block-Positionen	Stopp-Position im Block 'Gleis2' nach dem Grenzzeichen.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Gleis1'.
+W:Block-Positionen	Rückmelder '300.6' hat keine Länge.

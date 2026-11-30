@@ -8,6 +8,12 @@ import org.junit.jupiter.api.Test;
 
 class ForumTest {
 
+    /** Feste Sprache: Titel und Texte sind deutsch, auch auf englischen Build-Rechnern (GitHub Actions). */
+    @org.junit.jupiter.api.BeforeAll
+    static void deutsch() {
+        I18n.setSprache("de");
+    }
+
     @Test
     void dateinameAusDerBeitragsnummer() {
         assertEquals("Forum_Beitrag_282639.txt",

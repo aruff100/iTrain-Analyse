@@ -1,0 +1,153 @@
+F:Block	Block '701' hat keinen Rückmelder.
+F:Block	Block 'Block E30' hat keinen Rückmelder.
+F:Block-Positionen	Rückmelder '201.1' überlappt anderen im gleichen Block.	'201 Block', '201.1'
+F:Lokomotive	Lokomotive '101 001-6' wird nicht detektiert von einem Melder.
+F:Lokomotive	Lokomotive 'BR 89' hat keine Länge.
+F:Lokomotive	Lokomotive 'BR 89' wird nicht detektiert von einem Melder.
+F:Lokomotive	Lokomotive 'LOK BR111 068-3' hat keine Länge.
+F:Lokomotive	Lokomotive 'LOK BR111 068-3' wird nicht detektiert von einem Melder.
+F:Lokomotive	Lokomotive 'LOK3 reblau' wird nicht detektiert von einem Melder.
+F:Lokomotive	Lokomotive 'Lok 05 BR111' hat keine Länge.
+F:Lokomotive	Lokomotive 'Lok 05 BR111' wird nicht detektiert von einem Melder.
+F:Lokomotive	Lokomotive 'Lok 06 rot' wird nicht detektiert von einem Melder.
+F:Lokomotive	Lokomotive 'Lok 11neu' wird nicht detektiert von einem Melder.
+F:Lokomotive	Lokomotive 'Lok 12 BUS' wird nicht detektiert von einem Melder.
+F:Lokomotive	Lokomotive 'Lok 15 Kroki' wird nicht detektiert von einem Melder.
+F:Lokomotive	Lokomotive 'Neu >0011<' wird nicht detektiert von einem Melder.
+F:Lokomotive	Lokomotive 'PENDEL 18' wird nicht detektiert von einem Melder.
+F:Lokomotive	Lokomotive 'RE 446' wird nicht detektiert von einem Melder.
+F:Rückmelder	Adresse 1.1 für mehrere Rückmelder verwendet.	'OL-1.1', '600xx'
+F:Rückmelder	Adresse 3.8 für mehrere Rückmelder verwendet.	'21.1', 'T- Automat'
+F:Rückmelder	Adresse 6.15 für mehrere Rückmelder verwendet.	'610.2', '611.1'
+F:Rückmelderverwendung	Rückmelder '601.1' in mehreren Blöcken verwendet.	'601', 'Gleis 601'
+F:Rückmelderverwendung	Rückmelder '601.2' in mehreren Blöcken verwendet.	'601', 'Gleis 601'
+F:Rückmelderverwendung	Rückmelder '601.3' in mehreren Blöcken verwendet.	'601', 'Gleis 601'
+F:Rückmelderverwendung	Rückmelder '602.1' in mehreren Blöcken verwendet.	'602', 'Gleis 602'
+F:Rückmelderverwendung	Rückmelder '602.2' in mehreren Blöcken verwendet.	'602', 'Gleis 602'
+F:Rückmelderverwendung	Rückmelder '602.3' in mehreren Blöcken verwendet.	'602', 'Gleis 602'
+F:Rückmelderverwendung	Rückmelder '620.1' in mehreren Blöcken verwendet.	'Block 620-0', 'Block 620-1'
+F:Rückmelderverwendung	Rückmelder '620.2' in mehreren Blöcken verwendet.	'Block 620-0', 'Block 620-1'
+F:Signalverwendung	Signal '502-402 Gruppe' in mehreren Blöcken verwendet.	'Gleis 402', 'Gleis 502'
+F:Signalverwendung	Signal 'C 602' in mehreren Blöcken verwendet.	'602', 'Gleis 602'
+F:Signalverwendung	Signal 'D620' in mehreren Blöcken verwendet.	'Block 620-0', 'Block 620-1'
+F:Signalverwendung	Signal 'E30' in mehreren Blöcken verwendet.	'Block 12', 'Block E30', 'E30'
+F:Signalverwendung	Signal 'F43' in mehreren Blöcken verwendet.	'43', 'Block E30'
+F:Signalverwendung	Signal 'G601' in mehreren Blöcken verwendet.	'601', 'Gleis 601'
+F:Zug	Zug 'Lok 15 Kroki' ist als Ganzes undetektiert.
+F:Zug	Zug 'Zug 03 Heizerlok' ist als Ganzes undetektiert.
+F:Zug	Zug 'Zug 05 BR111' hat keine Länge.
+F:Zug	Zug 'Zug 05 BR111' ist als Ganzes undetektiert.
+F:Zug	Zug 'Zug 6 Uetliberg' ist als Ganzes undetektiert.
+F:Zug	Zug 'Zug GTWs Pendel 12' ist als Ganzes undetektiert.
+W:Block-Positionen	Bahnsteigseite nicht ausgewählt im Block 'Gleis 1'.
+W:Block-Positionen	Bahnsteigseite nicht ausgewählt im Block 'Gleis 1'.
+W:Block-Positionen	Rückmelder '300.6' hat keine Länge.
+W:Block-Positionen	Rückmelder '42.2' liegt außerhalb vom Block.	'42.2'
+W:Block-Positionen	Rückmelder '602.3' liegt außerhalb vom Block.	'602.3'
+W:Block-Positionen	Rückmelder '620.2' liegt außerhalb vom Block.	'Block 620-1', '620.2'
+W:Block-Positionen	Rückmelder 'F43.3' liegt außerhalb vom Block.	'F43.3'
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '203 R'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '203 R'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '203Links'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '21 Block'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '300 Block'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '301'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '40'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '42'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '601'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '602'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '603'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '701'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block '701'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Block 11'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Block 11'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Block 12'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Block 609'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Block 610'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Block 620-0'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Block 620-1'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Block 710'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Block E30'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Gleis 102'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Gleis 102'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Gleis 402'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Gleis 41'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Gleis 601'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Gleis 602'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Gleis 602'.
+W:Block-Positionen	Stopp-Position nicht eingestellt im Block 'Gleis 611'.
+W:Lokomotive	Lokomotive '101 001-6' ist nicht eingemessen.
+W:Lokomotive	Lokomotive 'BR 89' ist nicht eingemessen.
+W:Lokomotive	Lokomotive 'LOK BR111 068-3' ist nicht eingemessen.
+W:Lokomotive	Lokomotive 'Lok 15 Kroki' ist nicht eingemessen.
+W:Lokomotive	Lokomotive 'PENDEL 18' ist nicht eingemessen.
+W:Lokomotive	Lokomotive 'RE 446' ist nicht eingemessen.
+W:Route	Route '1-100' sollte immer warten im letzten Element.
+W:Route	Route '1-12' sollte immer warten im letzten Element.
+W:Route	Route '100-101' sollte immer warten im letzten Element.
+W:Route	Route '24 /1-100' sollte immer warten im letzten Element.
+W:Route	Route '3-100-101' sollte immer warten im letzten Element.
+W:Route	Route '3-100-3' sollte immer warten im letzten Element.
+W:Route	Route '600-601/604' sollte immer warten im letzten Element.
+W:Route	Route '601>610' sollte immer warten im letzten Element.
+W:Route	Route '602>610' sollte immer warten im letzten Element.
+W:Route	Route '603>610' sollte immer warten im letzten Element.
+W:Route	Route '604>610' sollte immer warten im letzten Element.
+W:Route	Route '610> D620' sollte immer warten im letzten Element.
+W:Route	Route 'A-Ausfahrt Flughafen' sollte immer warten im letzten Element.
+W:Route	Route 'A-Einf. DB' sollte immer warten im letzten Element.
+W:Route	Route 'A101- Altorf 202/302/402/502' sollte immer warten im letzten Element.
+W:Route	Route 'Altdorf 201> 202' sollte immer warten im letzten Element.
+W:Route	Route 'Altdorf 201>202' sollte immer warten im letzten Element.
+W:Route	Route 'Altdorf 202 >200' sollte immer warten im letzten Element.
+W:Route	Route 'Altdorf 202>203L' sollte immer warten im letzten Element.
+W:Route	Route 'Altdorf 203>D21' sollte immer warten im letzten Element.
+W:Route	Route 'Altdorf 302>203' sollte immer warten im letzten Element.
+W:Route	Route 'Altdorf 402>201' sollte immer warten im letzten Element.
+W:Route	Route 'Altdorf 502>201' sollte immer warten im letzten Element.
+W:Route	Route 'DB 41>E30' sollte immer warten im letzten Element.
+W:Route	Route 'DB 42>E30' sollte immer warten im letzten Element.
+W:Route	Route 'E30 > D12' sollte immer warten im letzten Element.
+W:Route	Route 'OL 1-100-101' sollte immer warten im letzten Element.
+W:Route	Route 'OL 100-101' sollte immer warten im letzten Element.
+W:Route	Route 'OL 100-101' sollte nicht warten im ersten Element.
+W:Route	Route 'OL 2-100-101' sollte immer warten im letzten Element.
+W:Route	Route 'OL 200>101' sollte immer warten im letzten Element.
+W:Route	Route 'OL 200>3' sollte immer warten im letzten Element.
+W:Route	Route 'OL 200>3-4' sollte immer warten im letzten Element.
+W:Route	Route 'OL 200>4' sollte immer warten im letzten Element.
+W:Route	Route 'OL 203L > 710' sollte immer warten im letzten Element.
+W:Route	Route 'OL 4-200-101' sollte immer warten im letzten Element.
+W:Route	Route 'OL 4> DB xy' sollte immer warten im letzten Element.
+W:Route	Route 'OL 620>3' sollte immer warten im letzten Element.
+W:Route	Route 'OL 620>4' sollte immer warten im letzten Element.
+W:Route	Route 'OL 710>101' sollte immer warten im letzten Element.
+W:Route	Route 'OL D12>1' sollte immer warten im letzten Element.
+W:Route	Route 'OL D12>2' sollte immer warten im letzten Element.
+W:Route	Route 'OL D12>3' sollte immer warten im letzten Element.
+W:Route	Route 'OL D21-4' sollte immer warten im letzten Element.
+W:Route	Route 'OL-einfahrt D21' sollte immer warten im letzten Element.
+W:Route	Route 'OL-einfahrt D21-3' sollte immer warten im letzten Element.
+W:Route	Route 'OL-einfahrt D620' sollte immer warten im letzten Element.
+W:Route	Route 'OL3> 600' sollte immer warten im letzten Element.
+W:Route	Route 'OL3> 600~2' sollte immer warten im letzten Element.
+W:Route	Route 'OL4> 600' sollte immer warten im letzten Element.
+W:Route	Route 'auto OL1-A101' sollte immer warten im letzten Element.
+W:Weiche	Weiche 'w-100' hat keine Länge.
+W:Zubehör	Zubehör-Adresse 17 mehrfach verwendet.	'w!17_Art._>17<', 'w-17'
+W:Zubehör	Zubehör-Adresse 22 mehrfach verwendet.	'w-22', 'w-24'
+W:Zubehör	Zubehör-Adresse 25 mehrfach verwendet.	'w-25', 'W25_Art._>25<'
+W:Zubehör	Zubehör-Adresse 26 mehrfach verwendet.	'W25_Art._>25<', 'D12', 'D12 Fahrt', 'OL ES D12', 'Relais D12'
+W:Zubehör	Zubehör-Adresse 54 mehrfach verwendet.	'W 54_Art._>54', 'w-54'
+W:Zug	Zug 'Lok 05 BR111' ist leer.
+I:Lokomotive	Lokomotive 'DHG ON RAIL' hat keine Länge.
+I:Lokomotive	Lokomotive 'KATO-30' hat keine Länge.
+I:Lokomotive	Lokomotive 'LOK 10' hat keine Länge.
+I:Lokomotive	Lokomotive 'Lok 08 RE460' wird nicht detektiert von einem Melder.
+I:Rückmelderverwendung	Rückmelder '21.1' gehört nicht zu etwas.
+I:Rückmelderverwendung	Rückmelder '600xx' gehört nicht zu etwas.
+I:Rückmelderverwendung	Rückmelder '610.2' gehört nicht zu etwas.
+I:Signalverwendung	Signal 'OL ES D12' gehört zu nichts.
+I:Signalverwendung	Signal 'W 54_Art._>54' gehört zu nichts.
+I:Signalverwendung	Signal 'W25_Art._>25<' gehört zu nichts.
+I:Signalverwendung	Signal 'w!17_Art._>17<' gehört zu nichts.

@@ -1,0 +1,18 @@
+E:Utilisation des contacts	La rétrosignalisation 'RW28' est affectée au canton 'BW04.1' mais également à des aiguillages.	'W41'
+E:Utilisation des contacts	La rétrosignalisation 'SB309' est affectée au canton 'SB309' mais également à des aiguillages.	'W59'
+E:Utilisation des signaux	Le signal 'AS NBhf' est affecté à plusieurs cantons.	'NB01', 'NB02'
+A:Action	La condition de l'action 'Lok ankuppeln NBhf' ne peut pas toujours fournir un train.
+A:Action	La condition de l'action 'Umsetzen NB GL 1' ne peut pas toujours fournir un train.
+A:Action	La condition de l'action 'Umsetzen NB GL 2' ne peut pas toujours fournir un train.
+A:Action	La condition de l'action 'Zug kombinieren' ne peut pas toujours fournir un train.
+A:Action	La condition de l'action 'Zug trennen' ne peut pas toujours fournir un train.
+A:Aiguillage	Aiguillage 'W41' longueur non renseignée.
+A:Aiguillage	Aiguillage 'W58' longueur non renseignée.
+A:Locomotive	Locomotive 'DB SchiStraBus' aucune mesure de vitesse.
+I:Booster	Booster 'Booster 3' n'est pas utilisé.
+I:Utilisation des signaux	Le signal 'BS BA12.1V' n'est pas affecté.
+I:Utilisation des signaux	Le signal 'BS BA1V' n'est pas affecté.
+I:Utilisation des signaux	Le signal 'RS BHF2a' n'est pas affecté.
+I:Utilisation des signaux	Le signal 'RS BHF3e' n'est pas affecté.
+I:Utilisation des signaux	Le signal 'RS BHF5_1' n'est pas affecté.
+I:Utilisation des signaux	Le signal 'RS BHF5_2' n'est pas affecté.

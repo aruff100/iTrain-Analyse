@@ -1,0 +1,153 @@
+E:Canton	Le canton '701' n'a pas de rétrosignalisation.
+E:Canton	Le canton 'Block E30' n'a pas de rétrosignalisation.
+E:Canton: Positions	La rétrosignalisation '201.1' est à cheval sur une autre, pour le même canton.	'201 Block', '201.1'
+E:Contact	Adresse '1.1' affectée à plusieurs rétrosignalisations.	'OL-1.1', '600xx'
+E:Contact	Adresse '3.8' affectée à plusieurs rétrosignalisations.	'21.1', 'T- Automat'
+E:Contact	Adresse '6.15' affectée à plusieurs rétrosignalisations.	'610.2', '611.1'
+E:Locomotive	La locomotive '101 001-6' ne peut pas être détectée par une rétrosignalisation.
+E:Locomotive	La locomotive 'BR 89' ne peut pas être détectée par une rétrosignalisation.
+E:Locomotive	La locomotive 'LOK BR111 068-3' ne peut pas être détectée par une rétrosignalisation.
+E:Locomotive	La locomotive 'LOK3 reblau' ne peut pas être détectée par une rétrosignalisation.
+E:Locomotive	La locomotive 'Lok 05 BR111' ne peut pas être détectée par une rétrosignalisation.
+E:Locomotive	La locomotive 'Lok 06 rot' ne peut pas être détectée par une rétrosignalisation.
+E:Locomotive	La locomotive 'Lok 11neu' ne peut pas être détectée par une rétrosignalisation.
+E:Locomotive	La locomotive 'Lok 12 BUS' ne peut pas être détectée par une rétrosignalisation.
+E:Locomotive	La locomotive 'Lok 15 Kroki' ne peut pas être détectée par une rétrosignalisation.
+E:Locomotive	La locomotive 'Neu >0011<' ne peut pas être détectée par une rétrosignalisation.
+E:Locomotive	La locomotive 'PENDEL 18' ne peut pas être détectée par une rétrosignalisation.
+E:Locomotive	La locomotive 'RE 446' ne peut pas être détectée par une rétrosignalisation.
+E:Locomotive	Locomotive 'BR 89' longueur non renseignée.
+E:Locomotive	Locomotive 'LOK BR111 068-3' longueur non renseignée.
+E:Locomotive	Locomotive 'Lok 05 BR111' longueur non renseignée.
+E:Train	Train 'Lok 15 Kroki' ensemble non détecté.
+E:Train	Train 'Zug 03 Heizerlok' ensemble non détecté.
+E:Train	Train 'Zug 05 BR111' ensemble non détecté.
+E:Train	Train 'Zug 05 BR111' longueur non renseignée.
+E:Train	Train 'Zug 6 Uetliberg' ensemble non détecté.
+E:Train	Train 'Zug GTWs Pendel 12' ensemble non détecté.
+E:Utilisation des contacts	La rétrosignalisation '601.1' est affectée à plusieurs cantons.	'601', 'Gleis 601'
+E:Utilisation des contacts	La rétrosignalisation '601.2' est affectée à plusieurs cantons.	'601', 'Gleis 601'
+E:Utilisation des contacts	La rétrosignalisation '601.3' est affectée à plusieurs cantons.	'601', 'Gleis 601'
+E:Utilisation des contacts	La rétrosignalisation '602.1' est affectée à plusieurs cantons.	'602', 'Gleis 602'
+E:Utilisation des contacts	La rétrosignalisation '602.2' est affectée à plusieurs cantons.	'602', 'Gleis 602'
+E:Utilisation des contacts	La rétrosignalisation '602.3' est affectée à plusieurs cantons.	'602', 'Gleis 602'
+E:Utilisation des contacts	La rétrosignalisation '620.1' est affectée à plusieurs cantons.	'Block 620-0', 'Block 620-1'
+E:Utilisation des contacts	La rétrosignalisation '620.2' est affectée à plusieurs cantons.	'Block 620-0', 'Block 620-1'
+E:Utilisation des signaux	Le signal '502-402 Gruppe' est affecté à plusieurs cantons.	'Gleis 402', 'Gleis 502'
+E:Utilisation des signaux	Le signal 'C 602' est affecté à plusieurs cantons.	'602', 'Gleis 602'
+E:Utilisation des signaux	Le signal 'D620' est affecté à plusieurs cantons.	'Block 620-0', 'Block 620-1'
+E:Utilisation des signaux	Le signal 'E30' est affecté à plusieurs cantons.	'Block 12', 'Block E30', 'E30'
+E:Utilisation des signaux	Le signal 'F43' est affecté à plusieurs cantons.	'43', 'Block E30'
+E:Utilisation des signaux	Le signal 'G601' est affecté à plusieurs cantons.	'601', 'Gleis 601'
+A:Accessoire	L'adresse '17' est affectée à plusieurs accessoires.	'w!17_Art._>17<', 'w-17'
+A:Accessoire	L'adresse '22' est affectée à plusieurs accessoires.	'w-22', 'w-24'
+A:Accessoire	L'adresse '25' est affectée à plusieurs accessoires.	'w-25', 'W25_Art._>25<'
+A:Accessoire	L'adresse '26' est affectée à plusieurs accessoires.	'W25_Art._>25<', 'D12', 'D12 Fahrt', 'OL ES D12', 'Relais D12'
+A:Accessoire	L'adresse '54' est affectée à plusieurs accessoires.	'W 54_Art._>54', 'w-54'
+A:Aiguillage	Aiguillage 'w-100' longueur non renseignée.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '203 R'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '203 R'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '203Links'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '21 Block'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '300 Block'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '301'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '40'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '42'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '601'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '602'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '603'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '701'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton '701'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Block 11'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Block 11'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Block 12'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Block 609'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Block 610'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Block 620-0'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Block 620-1'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Block 710'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Block E30'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Gleis 102'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Gleis 102'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Gleis 402'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Gleis 41'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Gleis 601'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Gleis 602'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Gleis 602'.
+A:Canton: Positions	L'arrêt n'est pas défini dans le canton 'Gleis 611'.
+A:Canton: Positions	La rétrosignalisation '42.2' est positionnée hors canton.	'42.2'
+A:Canton: Positions	La rétrosignalisation '602.3' est positionnée hors canton.	'602.3'
+A:Canton: Positions	La rétrosignalisation '620.2' est positionnée hors canton.	'Block 620-1', '620.2'
+A:Canton: Positions	La rétrosignalisation 'F43.3' est positionnée hors canton.	'F43.3'
+A:Canton: Positions	Le quai n'est pas défini dans le canton 'Gleis 1'.
+A:Canton: Positions	Le quai n'est pas défini dans le canton 'Gleis 1'.
+A:Canton: Positions	Rétrosignalisation '300.6' longueur non renseignée.
+A:Itinéraire	Itinéraire '1-100' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire '1-12' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire '100-101' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire '24 /1-100' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire '3-100-101' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire '3-100-3' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire '600-601/604' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire '601>610' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire '602>610' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire '603>610' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire '604>610' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire '610> D620' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'A-Ausfahrt Flughafen' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'A-Einf. DB' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'A101- Altorf 202/302/402/502' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'Altdorf 201> 202' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'Altdorf 201>202' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'Altdorf 202 >200' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'Altdorf 202>203L' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'Altdorf 203>D21' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'Altdorf 302>203' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'Altdorf 402>201' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'Altdorf 502>201' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'DB 41>E30' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'DB 42>E30' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'E30 > D12' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 1-100-101' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 100-101' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 100-101' la mention « attente » inutile pour le premier item.
+A:Itinéraire	Itinéraire 'OL 2-100-101' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 200>101' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 200>3' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 200>3-4' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 200>4' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 203L > 710' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 4-200-101' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 4> DB xy' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 620>3' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 620>4' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL 710>101' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL D12>1' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL D12>2' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL D12>3' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL D21-4' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL-einfahrt D21' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL-einfahrt D21-3' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL-einfahrt D620' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL3> 600' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL3> 600~2' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'OL4> 600' la mention « attente » doit figurer pour le dernier item.
+A:Itinéraire	Itinéraire 'auto OL1-A101' la mention « attente » doit figurer pour le dernier item.
+A:Locomotive	Locomotive '101 001-6' aucune mesure de vitesse.
+A:Locomotive	Locomotive 'BR 89' aucune mesure de vitesse.
+A:Locomotive	Locomotive 'LOK BR111 068-3' aucune mesure de vitesse.
+A:Locomotive	Locomotive 'Lok 15 Kroki' aucune mesure de vitesse.
+A:Locomotive	Locomotive 'PENDEL 18' aucune mesure de vitesse.
+A:Locomotive	Locomotive 'RE 446' aucune mesure de vitesse.
+A:Train	Le train 'Lok 05 BR111' est vide.
+I:Locomotive	La locomotive 'Lok 08 RE460' ne peut pas être détectée par une rétrosignalisation.
+I:Locomotive	Locomotive 'DHG ON RAIL' longueur non renseignée.
+I:Locomotive	Locomotive 'KATO-30' longueur non renseignée.
+I:Locomotive	Locomotive 'LOK 10' longueur non renseignée.
+I:Utilisation des contacts	La rétrosignalisation '21.1' n'est pas affectée.
+I:Utilisation des contacts	La rétrosignalisation '600xx' n'est pas affectée.
+I:Utilisation des contacts	La rétrosignalisation '610.2' n'est pas affectée.
+I:Utilisation des signaux	Le signal 'OL ES D12' n'est pas affecté.
+I:Utilisation des signaux	Le signal 'W 54_Art._>54' n'est pas affecté.
+I:Utilisation des signaux	Le signal 'W25_Art._>25<' n'est pas affecté.
+I:Utilisation des signaux	Le signal 'w!17_Art._>17<' n'est pas affecté.

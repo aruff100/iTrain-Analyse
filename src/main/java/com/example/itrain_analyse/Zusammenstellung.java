@@ -88,7 +88,7 @@ public final class Zusammenstellung {
             melde.accept(new Status(FEHLT, I18n.t("status.layoutFehlt")));
             throw new IOException(I18n.t("status.layoutFehlt"));
         }
-        String basis = a.projektdatei().getFileName().toString().replaceFirst("(?i)\\.tcdz?$", "");
+        String basis = Projektdatei.basisname(a.projektdatei());
         Path ordner = a.arbeitsordner().resolve(basis);
         Files.createDirectories(ordner);
         leeren(ordner);
@@ -252,7 +252,7 @@ public final class Zusammenstellung {
         if (a.projektdatei() == null || !Files.isRegularFile(a.projektdatei())) {
             throw new IOException(I18n.t("status.layoutFehlt"));
         }
-        String basis = a.projektdatei().getFileName().toString().replaceFirst("(?i)\\.tcdz?$", "");
+        String basis = Projektdatei.basisname(a.projektdatei());
         Path ordner = a.arbeitsordner().resolve(basis).resolve(KURZ_ORDNER);
         Files.createDirectories(ordner);
         leeren(ordner);

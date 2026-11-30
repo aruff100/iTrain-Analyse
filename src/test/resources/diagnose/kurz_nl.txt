@@ -1,0 +1,18 @@
+F:Seingebruik	Sein 'AS NBhf' zit in meerdere blokken.	'NB01', 'NB02'
+F:Terugmeldergebruik	Melder 'RW28' wordt in blok 'BW04.1' en in wissels gebruikt.	'W41'
+F:Terugmeldergebruik	Melder 'SB309' wordt in blok 'SB309' en in wissels gebruikt.	'W59'
+W:Actie	Voorwaarde van actie 'Lok ankuppeln NBhf' kan niet altijd een trein leveren.
+W:Actie	Voorwaarde van actie 'Umsetzen NB GL 1' kan niet altijd een trein leveren.
+W:Actie	Voorwaarde van actie 'Umsetzen NB GL 2' kan niet altijd een trein leveren.
+W:Actie	Voorwaarde van actie 'Zug kombinieren' kan niet altijd een trein leveren.
+W:Actie	Voorwaarde van actie 'Zug trennen' kan niet altijd een trein leveren.
+W:Locomotief	Locomotief 'DB SchiStraBus' heeft geen snelheidsmetingen.
+W:Wissel	Wissel 'W41' heeft geen lengte.
+W:Wissel	Wissel 'W58' heeft geen lengte.
+I:Booster	Booster 'Booster 3' wordt niet gebruikt.
+I:Seingebruik	Sein 'BS BA12.1V' hoort nergens bij.
+I:Seingebruik	Sein 'BS BA1V' hoort nergens bij.
+I:Seingebruik	Sein 'RS BHF2a' hoort nergens bij.
+I:Seingebruik	Sein 'RS BHF3e' hoort nergens bij.
+I:Seingebruik	Sein 'RS BHF5_1' hoort nergens bij.
+I:Seingebruik	Sein 'RS BHF5_2' hoort nergens bij.

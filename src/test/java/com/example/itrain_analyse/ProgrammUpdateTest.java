@@ -9,6 +9,12 @@ import org.junit.jupiter.api.Test;
 
 class ProgrammUpdateTest {
 
+    /** Feste Sprache: Titel und Texte sind deutsch, auch auf englischen Build-Rechnern (GitHub Actions). */
+    @org.junit.jupiter.api.BeforeAll
+    static void deutsch() {
+        I18n.setSprache("de");
+    }
+
     @Test
     void versionAusAdresse() {
         URI u = URI.create("https://github.com/aruff100/iTrain-Analyse/releases/tag/v1.1");

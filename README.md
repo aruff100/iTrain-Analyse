@@ -1,9 +1,14 @@
 # iTrain-Analyse
 
-Stellt alle Dateien für den KI-Analyse-Prompt einer iTrain-Projektdatei zusammen: Prompt (von itrainplus.de),
-Layout-Datei (.tcdz entpackt), iTrain-Handbuch als Text mit Seitenangaben und die Release Notes der lokalen
-iTrain-Installation. Dateien und Text für den Chat liegen danach in der Zwischenablage oder werden per
-Drag & Drop in den Chat gezogen. Das Programm ruft selbst keine KI auf.
+Prüft iTrain-Projektdateien (.tcdz). Ab Version 2.0 in zwei Bereichen:
+
+- **Prüfung ohne KI**: Der Anfänger-Modus prüft ein neues Projekt in Runden mit höchstens drei Punkten und wertet dazu
+  die kopierte iTrain-Diagnose aus (Deutsch, Englisch, Niederländisch, Französisch). Der Fortgeschrittene Modus prüft die
+  ganze Layout-Datei auf einmal und erstellt einen Prüfbericht. Beides läuft lokal, ohne KI und ohne Upload.
+- **Weitere Prüfungen mit KI**: Stellt alle Dateien für den KI-Analyse-Prompt zusammen: Prompt (von itrainplus.de),
+  Layout-Datei (.tcdz entpackt), iTrain-Handbuch als Text mit Seitenangaben und die Release Notes der lokalen
+  iTrain-Installation. Dateien und Text für den Chat liegen danach in der Zwischenablage oder werden per Drag & Drop in
+  den Chat gezogen. Das Programm ruft selbst keine KI auf.
 
 Beschreibung und Download: https://itrainplus.de/analyse.html
 

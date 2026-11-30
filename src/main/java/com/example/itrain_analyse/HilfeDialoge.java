@@ -35,6 +35,11 @@ public final class HilfeDialoge {
         textFenster(owner, I18n.t("menu.hilfe"), I18n.datei("hilfe"), true, 780, 620, claudeZeile());
     }
 
+    /** Anleitung zum Anfänger-Modus ohne KI (Anwender 28.11.2026); Menü Hilfe und Knopf im Anfänger-Modus. */
+    public static void anfaenger(Stage owner) {
+        textFenster(owner, I18n.t("anf2.anleitung.titel"), I18n.datei("anfaenger"), true, 760, 600, null);
+    }
+
     /** "Programm, Prompt und Hilfe wurden in Zusammenarbeit mit Claude erstellt." – Claude als Link. */
     private static TextFlow claudeZeile() {
         Hyperlink claude = new Hyperlink("Claude");

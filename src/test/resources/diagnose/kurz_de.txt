@@ -1,0 +1,18 @@
+F:Rückmelderverwendung	Rückmelder 'RW28' wird in Block 'BW04.1' und in Weichen verwendet.	'W41'
+F:Rückmelderverwendung	Rückmelder 'SB309' wird in Block 'SB309' und in Weichen verwendet.	'W59'
+F:Signalverwendung	Signal 'AS NBhf' in mehreren Blöcken verwendet.	'NB01', 'NB02'
+W:Aktion	Bedingung der Aktion 'Lok ankuppeln NBhf' kann nicht immer einen Zug liefern.
+W:Aktion	Bedingung der Aktion 'Umsetzen NB GL 1' kann nicht immer einen Zug liefern.
+W:Aktion	Bedingung der Aktion 'Umsetzen NB GL 2' kann nicht immer einen Zug liefern.
+W:Aktion	Bedingung der Aktion 'Zug kombinieren' kann nicht immer einen Zug liefern.
+W:Aktion	Bedingung der Aktion 'Zug trennen' kann nicht immer einen Zug liefern.
+W:Lokomotive	Lokomotive 'DB SchiStraBus' ist nicht eingemessen.
+W:Weiche	Weiche 'W41' hat keine Länge.
+W:Weiche	Weiche 'W58' hat keine Länge.
+I:Booster	Booster 'Booster 3' wird nicht verwendet.
+I:Signalverwendung	Signal 'BS BA12.1V' gehört zu nichts.
+I:Signalverwendung	Signal 'BS BA1V' gehört zu nichts.
+I:Signalverwendung	Signal 'RS BHF2a' gehört zu nichts.
+I:Signalverwendung	Signal 'RS BHF3e' gehört zu nichts.
+I:Signalverwendung	Signal 'RS BHF5_1' gehört zu nichts.
+I:Signalverwendung	Signal 'RS BHF5_2' gehört zu nichts.

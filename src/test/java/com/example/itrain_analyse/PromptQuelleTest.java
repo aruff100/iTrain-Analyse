@@ -10,6 +10,12 @@ import org.junit.jupiter.api.Test;
 
 class PromptQuelleTest {
 
+    /** Feste Sprache: Titel und Texte sind deutsch, auch auf englischen Build-Rechnern (GitHub Actions). */
+    @org.junit.jupiter.api.BeforeAll
+    static void deutsch() {
+        I18n.setSprache("de");
+    }
+
     @Test
     void aeltereServerfassungWirdErkannt() {
         assertTrue(PromptQuelle.aelter("Prompt_Analyse_DE_NL_v2.2.txt", "Prompt_Analyse_DE_NL_v2.3.txt"));

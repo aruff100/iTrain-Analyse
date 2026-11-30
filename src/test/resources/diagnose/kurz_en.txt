@@ -1,0 +1,18 @@
+E:Feedback usage	Feedback 'RW28' used in block 'BW04.1' and in turnouts.	'W41'
+E:Feedback usage	Feedback 'SB309' used in block 'SB309' and in turnouts.	'W59'
+E:Signal usage	Signal 'AS NBhf' appears in multiple blocks.	'NB01', 'NB02'
+W:Action	Condition of action 'Lok ankuppeln NBhf' cannot always deliver a train.
+W:Action	Condition of action 'Umsetzen NB GL 1' cannot always deliver a train.
+W:Action	Condition of action 'Umsetzen NB GL 2' cannot always deliver a train.
+W:Action	Condition of action 'Zug kombinieren' cannot always deliver a train.
+W:Action	Condition of action 'Zug trennen' cannot always deliver a train.
+W:Locomotive	Locomotive 'DB SchiStraBus' has no speed measurements.
+W:Turnout	Turnout 'W41' has no length.
+W:Turnout	Turnout 'W58' has no length.
+I:Booster	Booster 'Booster 3' is not being used.
+I:Signal usage	Signal 'BS BA12.1V' does not belong to anything.
+I:Signal usage	Signal 'BS BA1V' does not belong to anything.
+I:Signal usage	Signal 'RS BHF2a' does not belong to anything.
+I:Signal usage	Signal 'RS BHF3e' does not belong to anything.
+I:Signal usage	Signal 'RS BHF5_1' does not belong to anything.
+I:Signal usage	Signal 'RS BHF5_2' does not belong to anything.

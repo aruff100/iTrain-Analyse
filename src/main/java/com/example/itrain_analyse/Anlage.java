@@ -53,7 +53,15 @@ public final class Anlage {
 
     /** Eine Richtung eines Blocks ("prev" oder "next"). Werte in cm; null, wenn nicht gesetzt. */
     public record Richtung(String seite, Double grenzzeichen, Double bremsen, Double stopp, Bahnsteig bahnsteig,
-            boolean kritisch, List<Nachbar> nachbarn, List<String> signale) {
+            boolean kritisch, List<Nachbar> nachbarn, List<String> signale, boolean stoppVerboten) {
+    }
+
+    /**
+     * Geschwindigkeitsmessung (Handbuch S. 75–77): typ "center" (zentraler Melder C mit Seitenmeldern 1 und 2),
+     * "duo" (zwei Rückmelder) oder "device"; Abstände in cm, null wenn nicht gesetzt.
+     */
+    public record Messung(String name, String typ, String melder1, String melderC, String melder2, Double abstand1,
+            Double abstand2) {
     }
 
     /** Rückmelder im Block mit Position ab Blockanfang (cm), null wenn keine Position. */
@@ -177,10 +185,20 @@ public final class Anlage {
     public final List<String> aktionenSelbstaufruf = new ArrayList<>();
     /** Lok-Funktionsschritte in Aktionen: Aktion, Lok, Funktion (nur mit genannter Lok, nur aktive Zeilen). */
     public final List<List<String>> lokAktionFunktionen = new ArrayList<>();
+    /**
+     * Schritte jeder Aktion in Reihenfolge, nur Funktionen und Zugrouten (Anwender 29.11.2026, Forum p=284697):
+     * [art, ziel, wert, zustand] mit art "LOKFUNKTION" (ziel Lok), "ZUGFUNKTION" (ziel Zug) oder "ROUTE" (ziel Zug,
+     * wert Routenname oder leer bei "starten").
+     */
+    public final Map<String, List<List<String>>> aktionSchritte = new LinkedHashMap<>();
+    /** Funktionen, die ein Zug in seinen Stopp-Aktionen ausschaltet (Zug-Editor, Registerkarte "Aktionen", S. 58). */
+    public final Map<String, Set<String>> zugStoppAus = new LinkedHashMap<>();
     /** Booster und ihr beim Speichern gesicherter Zustand (on, off, alarm), in Dateireihenfolge. */
     public final Map<String, String> boosterZustand = new LinkedHashMap<>();
     /** Blöcke je Booster (Angabe „Booster“ im Blockeditor). */
     public final Map<String, List<String>> boosterBloecke = new LinkedHashMap<>();
+    /** Geschwindigkeitsmessungen (Menü Bearbeiten > Messungen). */
+    public final List<Messung> messungen = new ArrayList<>();
 
     private Anlage(String datei, Element wurzel) {
         this.datei = datei;
@@ -229,6 +247,13 @@ public final class Anlage {
             if (bo != null && !bo.getAttribute("name").isEmpty()) {
                 boosterBloecke.computeIfAbsent(bo.getAttribute("name"), k -> new ArrayList<>()).add(b.name());
             }
+        }
+        for (Element e : kinder(kind(items, "measurements"), "measurement")) {
+            Element f = kind(e, "feedbacks");
+            messungen.add(new Messung(e.getAttribute("name"), leer(e.getAttribute("type")), melderName(f, "feedback1"),
+                    melderName(f, "feedbackC"), melderName(f, "feedback2"),
+                    f == null ? null : dezimal(f.getAttribute("distance1")),
+                    f == null ? null : dezimal(f.getAttribute("distance2"))));
         }
         for (Element e : kinder(kind(items, "boosters"), "booster")) {
             boosterZustand.put(e.getAttribute("name"), leer(e.getAttribute("state")));
@@ -348,6 +373,26 @@ public final class Anlage {
                     break;
                 }
             }
+            List<List<String>> schrittListe = new ArrayList<>();
+            for (Element x : kinder(kind(ak, "items"), null)) {
+                if ("false".equals(x.getAttribute("active"))) {
+                    continue;
+                }
+                String tag = x.getTagName();
+                Element lokZiel = kind(x, "locomotive");
+                Element zugZiel = kind(x, "train");
+                if ("locomotive-function".equals(tag) && lokZiel != null) {
+                    schrittListe.add(List.of("LOKFUNKTION", lokZiel.getAttribute("name"), x.getAttribute("name"),
+                            x.getAttribute("state")));
+                } else if ("train-function".equals(tag) && zugZiel != null) {
+                    schrittListe.add(List.of("ZUGFUNKTION", zugZiel.getAttribute("name"), x.getAttribute("name"),
+                            x.getAttribute("state")));
+                } else if ("train-route".equals(tag) && zugZiel != null) {
+                    schrittListe.add(List.of("ROUTE", zugZiel.getAttribute("name"), x.getAttribute("name"),
+                            x.getAttribute("action")));
+                }
+            }
+            aktionSchritte.put(an, schrittListe);
             NodeList lf = ak.getElementsByTagName("locomotive-function");
             for (int i = 0; i < lf.getLength(); i++) {
                 Element x = (Element) lf.item(i);
@@ -371,6 +416,15 @@ public final class Anlage {
         }
         for (Element e : kinder(kind(items, "trains"), "train")) {
             zugFunktionen.put(e.getAttribute("name"), funktionen(kind(e, "actions")));
+            Set<String> aus = new LinkedHashSet<>();
+            for (Element f : kinder(kind(kind(e, "actions"), "stop"), "train-function")) {
+                if ("off".equals(f.getAttribute("state")) && !"false".equals(f.getAttribute("active"))) {
+                    aus.add(f.getAttribute("name"));
+                }
+            }
+            if (!aus.isEmpty()) {
+                zugStoppAus.put(e.getAttribute("name"), aus);
+            }
         }
         for (Element e : kinder(kind(items, "train-routes"), "route")) {
             routenFunktionen.put(e.getAttribute("name"), funktionen(e));
@@ -487,7 +541,7 @@ public final class Anlage {
 
     private static Richtung richtung(Element e, String seite) {
         if (e == null) {
-            return new Richtung(seite, null, null, null, null, false, List.of(), List.of());
+            return new Richtung(seite, null, null, null, null, false, List.of(), List.of(), false);
         }
         Element p = kind(e, "positions");
         Bahnsteig bs = null;
@@ -512,7 +566,7 @@ public final class Anlage {
         }
         return new Richtung(seite, p == null ? null : dezimal(p.getAttribute("clearance")),
                 p == null ? null : dezimal(p.getAttribute("brake")), p == null ? null : dezimal(p.getAttribute("stop")),
-                bs, "true".equals(e.getAttribute("critical")), nb, sig);
+                bs, "true".equals(e.getAttribute("critical")), nb, sig, "true".equals(e.getAttribute("nostop")));
     }
 
     /** Alle Blöcke in verschachtelten Weichen und Drehscheiben unter einem side-block. */
@@ -636,6 +690,11 @@ public final class Anlage {
             case "m" -> v * 100;
             default -> v;
         };
+    }
+
+    private static String melderName(Element feedbacks, String tag) {
+        Element m = kind(feedbacks, tag);
+        return m == null ? null : leer(m.getAttribute("name"));
     }
 
     static Element kind(Element e, String name) {

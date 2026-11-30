@@ -1,0 +1,99 @@
+BEGINNER MODE GUIDE
+
+What is beginner mode for?
+Beginner mode helps you set up a new iTrain project correctly, step by step.
+It is meant for smaller layouts, up to about 30 blocks.
+For larger layouts the program recommends advanced mode.
+You can still continue in beginner mode.
+
+Without AI
+No AI is used in beginner mode.
+The program checks your layout file itself, on your computer.
+Nothing is uploaded, you need no account and there are no costs.
+The check with AI is in its own area “Further checks with AI” in the bar below the menu.
+
+The four steps
+The bar at the top of the window shows where you are.
+Finished steps are green with a tick, the current step is orange, open steps are grey.
+If you checked without diagnostics, “Paste diagnostics” shows a dash: the step was skipped.
+
+1. Choose the layout file
+The program lists the files from the folder shown under “Folder (default)”.
+On Windows this is usually C:\Users\<name>\iTrain\layouts.
+If your files are elsewhere, click “Change” and choose the folder.
+The program remembers the folder.
+“Browse” picks a single file from another folder.
+Save your project in iTrain before checking.
+
+2. Run the diagnostics in iTrain and paste them
+The diagnostics are the most important tool in iTrain for finding errors in the project.
+To open them: menu “View” > “Diagnostics” or Ctrl+D (on a Mac Cmd+D).
+iTrain then searches the project.
+Wait until the search has finished, otherwise lines are missing.
+The list shows errors in red, warnings in yellow and information in blue.
+
+To copy the whole list:
+Click into the diagnostics list.
+Press Ctrl+A to select all lines.
+Click “Copy” at the top of the diagnostics window or press Ctrl+C.
+On a Mac use Cmd+A and Cmd+C.
+The “Video” button next to the diagnostics field shows these steps in a short film.
+Switch to this program and click “Paste” next to the diagnostics field.
+Alternatively click into the field and press Ctrl+V.
+
+Below the field you see how many lines the program recognised.
+The program understands the diagnostics in German, English, Dutch and French.
+
+The diagnostics are recommended but not required.
+Without them only the program itself checks.
+
+3. Check
+Click “Carry out”.
+A window opens with the analysis of this round.
+At the bottom left “Print” puts it on paper, at the right “Close” closes the window.
+In the main window “Show analysis” below the round opens the window again.
+The program shows at most three points, the most important first: errors before warnings, information only at the end.
+For each point you see which objects are affected and why it matters.
+Below it, after a blank line, “How to change it:” gives the steps in iTrain.
+Red points are errors, yellow warnings, blue information.
+Below it says whether the point comes from the iTrain diagnostics or from the program check.
+
+4. Fix the points in iTrain
+Change the points shown in iTrain.
+Save the project.
+Run the diagnostics again and paste the new text.
+Click “Carry out” again.
+The program first shows what is done and what is still open, then the next points.
+When no errors and warnings are left, your project is set up well for a start.
+
+The rounds continue even if you save your project under a new name (e.g. Testkreis_2, Testkreis_3) and choose the new file.
+After a restart of the program the next round continues as well.
+Every check is saved.
+The “Previous rounds” button to the right of “Show analysis” opens a window with the running list of all rounds.
+Click a round to see its full content on the right: check, points, finding and “How to change it”.
+“Delete previous contents” removes the saved rounds; the current round count is kept.
+“Start over” resets the rounds, for example for another project.
+To the left of “Carry out” you choose under “Round” which round is carried out.
+The next round is preset.
+You can also carry out the same round again, e.g. after a correction.
+Choose an earlier round if, for example, you checked a round with the wrong file; the later rounds are then replaced.
+
+Your progress in 30 rounds
+Below the buttons a bar with 30 squares shows how many rounds you have carried out.
+Rounds carried out are green, the others grey.
+After 30 rounds your project is past the beginning.
+The program then suggests two ways: advanced mode, which checks the whole layout file at once, or the further checks with AI.
+You can also stay in beginner mode and carry out more rounds.
+
+Progress
+The “Progress” field at the bottom lists what you did and what the program checked.
+
+The areas of the program
+The bar below the menu divides the program into two areas.
+“Check without AI” contains beginner mode and advanced mode.
+Advanced mode is the quick check of the whole layout file with a test report.
+“Further checks with AI” compiles everything for an AI that additionally checks actions, sequences and your own questions.
+Your entries are kept when you switch between the areas.
+At the next start the program begins in beginner mode again.
+
+You can open this guide at any time with the “Guide” button or from the Help menu.

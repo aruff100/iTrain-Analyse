@@ -1,5 +1,7 @@
 module com.example.itrain_analyse {
     requires javafx.controls;
+    // Lehrvideo im Anfänger-Modus ("So kopieren Sie die Diagnose").
+    requires javafx.media;
     // Version aus der .tcd lesen (StAX).
     requires java.xml;
     // Einstellungen dauerhaft ueber die Java-Preferences-API.

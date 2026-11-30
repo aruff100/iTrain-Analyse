@@ -33,7 +33,7 @@ public final class Projektdatei {
      */
     public static Ergebnis entpacke(Path quelle, Path zielordner, boolean alsXml) throws IOException {
         String name = quelle.getFileName().toString();
-        String basis = name.replaceFirst("(?i)\\.tcdz?$", "");
+        String basis = basisname(quelle);
         Path ziel = zielordner.resolve(basis + (alsXml ? ".tcd.xml" : ".tcd"));
         if (istZip(quelle)) {
             try (ZipFile zip = new ZipFile(quelle.toFile())) {
@@ -57,6 +57,16 @@ public final class Projektdatei {
             Files.copy(quelle, ziel, StandardCopyOption.REPLACE_EXISTING);
         }
         return new Ergebnis(ziel, leseVersion(ziel));
+    }
+
+    /**
+     * Dateiname ohne .tcd/.tcdz als Ordner- oder Dateiname. Windows erlaubt keine Leerzeichen oder Punkte am Ende
+     * eines Namens (Anwender 28.11.2026: "BR220 .tcdz" ergab "Trailing char < >"); sie werden entfernt.
+     */
+    public static String basisname(Path datei) {
+        String b = datei.getFileName().toString().replaceFirst("(?i)\\.tcdz?$", "");
+        b = b.replaceAll("[<>:\"/\\\\|?*\\x00-\\x1f]", "_").replaceAll("[ .]+$", "").strip();
+        return b.isEmpty() ? "Layout" : b;
     }
 
     private static boolean istZip(Path datei) throws IOException {

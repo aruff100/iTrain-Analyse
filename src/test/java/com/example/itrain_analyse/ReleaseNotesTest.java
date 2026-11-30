@@ -11,6 +11,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 class ReleaseNotesTest {
 
+    /** Feste Sprache: Titel und Texte sind deutsch, auch auf englischen Build-Rechnern (GitHub Actions). */
+    @org.junit.jupiter.api.BeforeAll
+    static void deutsch() {
+        I18n.setSprache("de");
+    }
+
     private static final List<String> BEISPIEL = List.of(
             "iTrain Release Notes", "====================", "",
             "6.0.4", "-----", "- Punkt 604", "",

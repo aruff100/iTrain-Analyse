@@ -1,0 +1,99 @@
+ANLEITUNG ANFÄNGER-MODUS
+
+Wofür ist der Anfänger-Modus?
+Der Anfänger-Modus hilft Ihnen, ein neues iTrain-Projekt Schritt für Schritt richtig einzurichten.
+Er ist für kleinere Anlagen gedacht, bis etwa 30 Blöcke.
+Bei größeren Anlagen empfiehlt das Programm den Fortgeschrittenen-Modus.
+Sie können trotzdem im Anfänger-Modus weitermachen.
+
+Ohne KI
+Im Anfänger-Modus arbeitet keine KI.
+Das Programm prüft Ihre Layout-Datei selbst, auf Ihrem Rechner.
+Es wird nichts hochgeladen, Sie brauchen kein Konto und es entstehen keine Kosten.
+Die Prüfung mit KI finden Sie im eigenen Bereich „Weitere Prüfungen mit KI“ in der Leiste unter dem Menü.
+
+Der Ablauf in vier Schritten
+Die Leiste oben im Fenster zeigt, wo Sie gerade sind.
+Erledigte Schritte sind grün und haben einen Haken, der aktuelle Schritt ist orange, offene Schritte sind grau.
+Haben Sie ohne Diagnose geprüft, steht bei „Diagnose einfügen“ ein Strich: Der Schritt ist übersprungen.
+
+1. Layout-Datei wählen
+Das Programm zeigt die Dateien aus dem Ordner, der bei „Ordner (Vorgabe)“ steht.
+Unter Windows ist das normalerweise C:\Users\<Name>\iTrain\layouts.
+Liegen Ihre Dateien woanders, klicken Sie auf „Ändern“ und wählen den Ordner.
+Das Programm merkt sich den Ordner.
+Mit „Suchen“ wählen Sie eine einzelne Datei aus einem anderen Ordner.
+Speichern Sie Ihr Projekt in iTrain, bevor Sie prüfen.
+
+2. Diagnose in iTrain ausführen und einfügen
+Die Diagnose ist das wichtigste Werkzeug in iTrain, um Fehler im Projekt zu finden (Handbuch S. 187).
+So öffnen Sie sie: Menü „Anzeigen“ > „Diagnose“ oder die Tasten Strg+D (am Mac Cmd+D).
+iTrain durchsucht dann das Projekt.
+Warten Sie, bis die Suche fertig ist, sonst fehlen Zeilen.
+Die Liste zeigt Fehler in Rot, Warnungen in Gelb und Informationen in Blau.
+
+So kopieren Sie die ganze Liste:
+Klicken Sie in die Liste der Diagnose.
+Drücken Sie Strg+A, um alle Zeilen zu markieren.
+Klicken Sie oben im Diagnosefenster auf „Kopieren“ oder drücken Sie Strg+C.
+Am Mac sind es Cmd+A und Cmd+C.
+Der Knopf „Video“ neben dem Diagnosefeld zeigt diese Schritte in einem kurzen Film.
+Wechseln Sie in dieses Programm und klicken Sie auf „Einfügen“ neben dem Feld für die Diagnose.
+Alternativ klicken Sie in das Feld und drücken Strg+V.
+
+Unter dem Feld steht, wie viele Zeilen das Programm erkannt hat.
+Das Programm versteht die Diagnose auf Deutsch, Englisch, Niederländisch und Französisch.
+
+Die Diagnose ist empfohlen, aber nicht Pflicht.
+Ohne Diagnose prüft nur das Programm selbst.
+
+3. Prüfen
+Klicken Sie auf „Durchführen“.
+Es öffnet sich ein Fenster mit der Analyse dieser Runde.
+Unten links können Sie sie mit „Drucken“ auf Papier bringen, rechts schließen Sie das Fenster mit „Schließen“.
+Im Hauptfenster öffnet „Analyse anzeigen“ unter der Runde das Fenster erneut.
+Das Programm zeigt höchstens drei Punkte, die wichtigsten zuerst: Fehler vor Warnungen, Informationen erst am Ende.
+Zu jedem Punkt sehen Sie, welche Objekte betroffen sind und warum das wichtig ist.
+Darunter steht, nach einer Leerzeile, „So ändern Sie es:“ mit den Schritten in iTrain.
+Rote Punkte sind Fehler, gelbe Warnungen, blaue Informationen.
+Darunter steht, ob der Punkt aus der iTrain-Diagnose oder aus der Prüfung des Programms stammt.
+
+4. Punkte in iTrain ändern
+Ändern Sie die gezeigten Punkte in iTrain.
+Speichern Sie das Projekt.
+Führen Sie die Diagnose erneut aus und fügen Sie den neuen Text ein.
+Klicken Sie wieder auf „Durchführen“.
+Das Programm zeigt zuerst, was erledigt ist und was noch offen ist, und dann die nächsten Punkte.
+Sind keine Fehler und Warnungen mehr übrig, ist Ihr Projekt für den Anfang gut eingerichtet.
+
+Die Runden werden fortgeführt, auch wenn Sie Ihr Projekt unter einem neuen Namen speichern (z. B. Testkreis_2, Testkreis_3) und die neue Datei wählen.
+Auch nach einem Neustart des Programms geht es mit der nächsten Runde weiter.
+Jede Prüfung wird gespeichert.
+Der Knopf „Bisherige Runden“ rechts neben „Analyse anzeigen“ öffnet ein Fenster mit der fortlaufenden Liste aller Runden.
+Klicken Sie eine Runde an, sehen Sie rechts ihren vollständigen Inhalt: Kontrolle, Punkte, Befund und „So ändern Sie es“.
+Mit „Bisherige Inhalte löschen“ entfernen Sie die gespeicherten Runden; der aktuelle Rundenstand bleibt erhalten.
+Mit „Von vorn beginnen“ setzen Sie die Runden zurück, zum Beispiel für ein anderes Projekt.
+Links neben „Durchführen“ wählen Sie bei „Runde“, welche Runde durchgeführt wird.
+Vorgegeben ist die nächste Runde.
+Sie können auch dieselbe Runde noch einmal durchführen, zum Beispiel nach einer Korrektur.
+Wählen Sie eine frühere Runde, wenn Sie zum Beispiel eine Runde mit der falschen Datei geprüft haben; die späteren Runden werden dann ersetzt.
+
+Ihr Fortschritt in 30 Runden
+Unter den Knöpfen zeigt ein Balken mit 30 Feldern, wie viele Runden Sie durchgeführt haben.
+Durchgeführte Runden sind grün, die übrigen grau.
+Nach 30 Runden ist Ihr Projekt über den Anfang hinaus.
+Das Programm schlägt dann zwei Wege vor: den Fortgeschrittenen Modus, der die ganze Layout-Datei auf einmal prüft, oder die weiteren Prüfungen mit KI.
+Sie können auch im Anfänger-Modus bleiben und weitere Runden durchführen.
+
+Fortschritt
+Das Feld „Fortschritt“ unten im Fenster listet, was Sie getan haben und was das Programm geprüft hat.
+
+Die Bereiche des Programms
+Die Leiste unter dem Menü teilt das Programm in zwei Bereiche.
+„Prüfung ohne KI“ enthält den Anfänger-Modus und den Fortgeschrittenen Modus.
+Der Fortgeschrittene Modus ist die Kurzprüfung der ganzen Layout-Datei mit Prüfbericht.
+„Weitere Prüfungen mit KI“ stellt alles für eine KI zusammen, die zusätzlich Aktionen, Abläufe und eigene Fragen prüft.
+Ihre Eingaben bleiben erhalten, wenn Sie zwischen den Bereichen wechseln.
+Beim nächsten Start beginnt das Programm wieder im Anfänger-Modus.
+
+Diese Anleitung öffnen Sie jederzeit mit dem Knopf „Anleitung“ oder über das Menü Hilfe.

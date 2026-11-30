@@ -107,14 +107,29 @@ public class AnalyseApplication extends Application {
     /** Der Zusatzauftrag gilt für eine Analyse und wird nicht gespeichert (Anwender 16.11.2026). */
     private String auftragInhalt = "";
     private String letztesLayout = "";
+    /**
+     * Das Programm startet immer im Anfänger-Modus ohne KI (Anwender 28.11.2026); der Haken "Fortgeschrittenen-Modus"
+     * unter dem Menü zeigt die bisherige Oberfläche.
+     */
+    /**
+     * Zwei Bereiche (Anwender 30.11.2026): "Prüfung ohne KI" mit Anfänger-Modus (Runden) und Fortgeschrittenem Modus
+     * (Kurzprüfung), daneben der eigene Bereich "Weitere Prüfungen mit KI". Start immer im Anfänger-Modus.
+     */
+    private enum Bereich { ANFAENGER, FORTGESCHRITTEN, KI }
+
+    private Bereich bereich = Bereich.ANFAENGER;
+    private AnfaengerAnsicht anfAnsicht;
+    private HBox modusZeile;
+    private Button kiStart;
 
     @Override
     public void start(Stage stage) {
         this.stage = stage;
         ErsterStartDialog.beiBedarf();
-        // Größer als bisher, aber nie größer als der Bildschirm (Anwender 18.11.2026).
+        // Größer als bisher, aber nie größer als der Bildschirm (Anwender 18.11.2026); 920 statt 760 hoch, damit im
+        // Anfänger-Modus die Rundenleiste ohne Rollen sichtbar ist (Anwender 30.11.2026).
         javafx.geometry.Rectangle2D bild = javafx.stage.Screen.getPrimary().getVisualBounds();
-        scene = new Scene(new StackPane(), Math.min(960, bild.getWidth() * 0.95), Math.min(760, bild.getHeight() * 0.95));
+        scene = new Scene(new StackPane(), Math.min(960, bild.getWidth() * 0.95), Math.min(920, bild.getHeight() * 0.95));
         stage.setScene(scene);
         stage.setOnCloseRequest(e -> speichern());
         aufbauen();
@@ -133,9 +148,22 @@ public class AnalyseApplication extends Application {
         anfaenger.setToggleGroup(tg);
         (Einstellungen.get(Einstellungen.MODUS, "fortgeschritten").equals("anfaenger") ? anfaenger : fortgeschritten)
                 .setSelected(true);
-        HBox modusZeile = new HBox(12, new Label(I18n.t("modus.label")), fortgeschritten, anfaenger);
+        // Im Bereich "mit KI": welcher Prompt (Standard oder in Runden für Einsteiger)
+        fortgeschritten.setText(I18n.t("ki2.prompt.standard"));
+        anfaenger.setText(I18n.t("ki2.prompt.einsteiger"));
+        modusZeile = new HBox(12, new Label(I18n.t("ki2.prompt")), fortgeschritten, anfaenger);
         modusZeile.setAlignment(Pos.CENTER_LEFT);
-        modusZeile.setPadding(new Insets(12, 12, 0, 12));
+        kiStart = Oberflaeche.farbe(new Button("▶  " + I18n.t("ki2.knopf.start")), Oberflaeche.GRUEN);
+        kiStart.setStyle(kiStart.getStyle() + " -fx-font-size: 15px; -fx-font-weight: bold; -fx-padding: 8 18;");
+        kiStart.setOnAction(e -> {
+            if (layout.getValue() == null) {
+                melde(Zusammenstellung.FEHLT + " " + I18n.t("anf2.log.keineDatei"));
+                return;
+            }
+            speichern();
+            letztesLayout = layout.getValue().getFileName().toString();
+            kiFenster();
+        });
 
         layout = new ComboBox<>();
         layout.setMaxWidth(Double.MAX_VALUE);
@@ -207,8 +235,11 @@ public class AnalyseApplication extends Application {
         oeffnen = Oberflaeche.farbe(new Button(I18n.t("knopf.ordnerOeffnen")), Oberflaeche.TUERKIS);
         anleitung = Oberflaeche.farbe(new Button(I18n.t("knopf.anleitung")), Oberflaeche.ORANGE);
         anleitung.setOnAction(e -> AnfaengerDialog.zeige(stage));
-        anleitung.visibleProperty().bind(anfaenger.selectedProperty());
-        anleitung.managedProperty().bind(anfaenger.selectedProperty());
+        // Anleitung zum Einsteiger-Prompt nur im Bereich "mit KI"
+        javafx.beans.binding.BooleanBinding mitAnleitung = anfaenger.selectedProperty()
+                .and(new javafx.beans.property.SimpleBooleanProperty(bereich == Bereich.KI));
+        anleitung.visibleProperty().bind(mitAnleitung);
+        anleitung.managedProperty().bind(mitAnleitung);
         HBox knoepfe = new HBox(8, ergebnisZeigen, oeffnen, anleitung);
         protokoll = new TextArea();
         protokoll.setEditable(false);
@@ -231,7 +262,10 @@ public class AnalyseApplication extends Application {
         Label wasText = absatz(I18n.t("kurz.wasGeprueft"));
         Label wasSignale = absatz(I18n.t("kurz.signaleHinweis"));
         wasSignale.setStyle("-fx-font-style: italic;");
-        VBox formular = new VBox(10, gitter, knoepfe, Oberflaeche.linie3d(), wasTitel, wasText, wasSignale);
+        VBox formular = bereich == Bereich.KI
+                ? new VBox(10, gitter, knoepfe, Oberflaeche.linie3d(), ueberschrift(I18n.t("kurz.h.ki"), 13),
+                        absatz(I18n.t("kurz.wasKi")))
+                : new VBox(10, gitter, knoepfe, Oberflaeche.linie3d(), wasTitel, wasText, wasSignale);
         formular.setPadding(new Insets(12, 12, 0, 12));
         javafx.scene.control.ScrollPane rollen = new javafx.scene.control.ScrollPane(formular);
         rollen.setFitToWidth(true);
@@ -244,9 +278,22 @@ public class AnalyseApplication extends Application {
         mitte.setOrientation(javafx.geometry.Orientation.VERTICAL);
         mitte.setDividerPositions(0.62);
 
+        if (anfAnsicht == null) {
+            anfAnsicht = new AnfaengerAnsicht(stage, new AnfaengerAnsicht.Umschalter() {
+                @Override
+                public void fortgeschritten() {
+                    bereichWechseln(Bereich.FORTGESCHRITTEN);
+                }
+
+                @Override
+                public void ki() {
+                    bereichWechseln(Bereich.KI);
+                }
+            });
+        }
         BorderPane wurzel = new BorderPane();
-        wurzel.setTop(new VBox(menue(), modusZeile));
-        wurzel.setCenter(mitte);
+        wurzel.setTop(new VBox(menue(), bereichsLeiste()));
+        wurzel.setCenter(bereich == Bereich.ANFAENGER ? anfAnsicht.knoten() : mitte);
 
         // Werte
         boolean anf = anfaenger.isSelected();
@@ -321,6 +368,62 @@ public class AnalyseApplication extends Application {
         Farben.anwenden(scene);
     }
 
+    /** Bereich wechseln: Oberfläche umbauen, Eingaben der anderen Bereiche bleiben erhalten. */
+    private void bereichWechseln(Bereich neu) {
+        speichern();
+        bereich = neu;
+        aufbauen();
+    }
+
+    /**
+     * Leiste unter dem Menü: links "Prüfung ohne KI" mit Anfänger- und Fortgeschrittenem Modus, rechts davon
+     * "Weitere Prüfungen mit KI"; darunter ein Satz zum gewählten Bereich.
+     */
+    private VBox bereichsLeiste() {
+        ToggleGroup g = new ToggleGroup();
+        javafx.scene.control.ToggleButton anf = bereichKnopf(I18n.t("bereich.anfaenger"), Bereich.ANFAENGER, g,
+                Oberflaeche.GRUEN);
+        javafx.scene.control.ToggleButton fort = bereichKnopf(I18n.t("bereich.fortgeschritten"),
+                Bereich.FORTGESCHRITTEN, g, Oberflaeche.GRUEN);
+        javafx.scene.control.ToggleButton ki = bereichKnopf(I18n.t("bereich.ki"), Bereich.KI, g, Oberflaeche.LILA);
+        Label ohne = new Label(I18n.t("bereich.ohneKi"));
+        ohne.setStyle("-fx-font-weight: bold;");
+        Label mit = new Label(I18n.t("bereich.mitKi"));
+        mit.setStyle("-fx-font-weight: bold;");
+        javafx.scene.control.Separator trenner = new javafx.scene.control.Separator(javafx.geometry.Orientation.VERTICAL);
+        HBox zeile = new HBox(8, ohne, anf, fort, trenner, mit, ki);
+        HBox.setMargin(trenner, new Insets(0, 10, 0, 10));
+        zeile.setAlignment(Pos.CENTER_LEFT);
+        Label hinweis = new Label(I18n.t(switch (bereich) {
+            case ANFAENGER -> "bereich.hinweis.anfaenger";
+            case FORTGESCHRITTEN -> "bereich.hinweis.fortgeschritten";
+            case KI -> "bereich.hinweis.ki";
+        }));
+        hinweis.setWrapText(true);
+        hinweis.setStyle("-fx-font-size: 11px; -fx-opacity: 0.85;");
+        VBox v = new VBox(6, zeile, hinweis);
+        v.setPadding(new Insets(8, 12, 4, 12));
+        return v;
+    }
+
+    private javafx.scene.control.ToggleButton bereichKnopf(String text, Bereich b, ToggleGroup g, String farbe) {
+        javafx.scene.control.ToggleButton t = new javafx.scene.control.ToggleButton(text);
+        t.setToggleGroup(g);
+        t.setSelected(bereich == b);
+        // Gewählter Bereich in Pastellfarbe und fett, die anderen schlicht
+        t.setStyle(bereich == b
+                ? "-fx-background-color: " + farbe + "; -fx-text-fill: #1f2328; -fx-font-weight: bold; -fx-padding: 6 14;"
+                : "-fx-padding: 6 14;");
+        t.setOnAction(e -> {
+            if (bereich != b) {
+                bereichWechseln(b);
+            } else {
+                t.setSelected(true);
+            }
+        });
+        return t;
+    }
+
     private MenuBar menue() {
         MenuItem beenden = new MenuItem(I18n.t("menu.beenden"));
         beenden.setOnAction(e -> {
@@ -354,11 +457,13 @@ public class AnalyseApplication extends Application {
 
         MenuItem hilfe = new MenuItem(I18n.t("menu.hilfe"));
         hilfe.setOnAction(e -> HilfeDialoge.hilfe(stage));
+        MenuItem anfHilfe = new MenuItem(I18n.t("anf2.anleitung.titel"));
+        anfHilfe.setOnAction(e -> HilfeDialoge.anfaenger(stage));
         MenuItem pruefen = new MenuItem(I18n.t("menu.pruefen"));
         pruefen.setOnAction(e -> pruefeAktualisierungen(true));
         MenuItem ueber = new MenuItem(I18n.t("menu.ueber"));
         ueber.setOnAction(e -> HilfeDialoge.ueber(stage));
-        Menu hilfeMenue = new Menu(I18n.t("menu.hilfe"), null, hilfe, pruefen, new SeparatorMenuItem(), ueber);
+        Menu hilfeMenue = new Menu(I18n.t("menu.hilfe"), null, hilfe, anfHilfe, pruefen, new SeparatorMenuItem(), ueber);
 
         return new MenuBar(datei, einst, ansichten, hilfeMenue);
     }
@@ -450,10 +555,16 @@ public class AnalyseApplication extends Application {
         // "Neu einlesen" linksbündig unter der Liste (Anwender 16.11.2026)
         gitter.add(neuLadenKnopf, 1, z++);
         gitter.add(Oberflaeche.linie3d(), 0, z++, 3, 1);
-        gitter.add(ablauf, 0, z++, 3, 1);
-        gitter.add(kurzStart, 1, z++, 2, 1);
-        if (anfaenger.isSelected()) {
-            gitter.add(anfHinweis, 1, z++, 2, 1);
+        if (bereich == Bereich.KI) {
+            gitter.add(absatz(I18n.t("ki2.ablauf")), 0, z++, 3, 1);
+            gitter.add(modusZeile, 0, z++, 3, 1);
+            gitter.add(kiStart, 1, z++, 2, 1);
+            if (anfaenger.isSelected()) {
+                gitter.add(anfHinweis, 1, z++, 2, 1);
+            }
+        } else {
+            gitter.add(ablauf, 0, z++, 3, 1);
+            gitter.add(kurzStart, 1, z++, 2, 1);
         }
     }
 

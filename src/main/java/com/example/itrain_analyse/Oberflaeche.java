@@ -77,6 +77,11 @@ final class Oberflaeche {
         if (wurzel == null) {
             return;
         }
+        // Erst CSS anwenden: dabei entstehen die Skins, und erst dann liegt z. B. der Inhalt einer ScrollPane im
+        // Szenengraph. Sonst bleiben Knöpfe nach einem Bereichswechsel grau (Anwender 30.11.2026).
+        if (wurzel.getScene() != null) {
+            wurzel.applyCss();
+        }
         for (Node n : wurzel.lookupAll(".button")) {
             if (n instanceof ButtonBase b) {
                 pastell(b, vorgabe(b));
@@ -112,9 +117,19 @@ final class Oberflaeche {
             return;
         }
         Color c = Color.web(farbe);
-        String normal = stil(c);
-        String dunkler = stil(c.deriveColor(0, 1.15, 0.92, 1));
-        String gedrueckt = stil(c.deriveColor(0, 1.3, 0.82, 1));
+        // Eigene Angaben des Knopfs (z. B. größere Schrift bei "KI-Analyse vorbereiten") bleiben erhalten.
+        // Nur Schrift und Innenabstand, damit die Pastellfarbe nicht überschrieben wird.
+        StringBuilder eigenTeile = new StringBuilder();
+        for (String teil : (b.getStyle() == null ? "" : b.getStyle()).split(";")) {
+            String t = teil.trim();
+            if (t.startsWith("-fx-font") || t.startsWith("-fx-padding")) {
+                eigenTeile.append(' ').append(t).append(';');
+            }
+        }
+        String eigen = eigenTeile.toString();
+        String normal = stil(c) + eigen;
+        String dunkler = stil(c.deriveColor(0, 1.15, 0.92, 1)) + eigen;
+        String gedrueckt = stil(c.deriveColor(0, 1.3, 0.82, 1)) + eigen;
         Runnable setzen = () -> {
             boolean an = b instanceof ToggleButton tb && tb.isSelected();
             b.setStyle(an ? gedrueckt : b.isHover() ? dunkler : normal);
@@ -160,6 +175,17 @@ final class Oberflaeche {
         r.setStyle("-fx-border-color: " + oben + " transparent " + unten + " transparent;"
                 + "-fx-border-width: 1 0 1 0; -fx-min-height: 2; -fx-pref-height: 2; -fx-max-height: 2;");
         r.setMaxWidth(Double.MAX_VALUE);
+        return r;
+    }
+
+    /** Senkrechter 3D-Strich zwischen Knöpfen: links dunkel, rechts hell. */
+    static Region strich3d() {
+        Region r = new Region();
+        String links = Einstellungen.dunkel() ? "#1a1a1a" : "#9a9a9a";
+        String rechts = Einstellungen.dunkel() ? "#5a5a5a" : "#ffffff";
+        r.setStyle("-fx-border-color: transparent " + rechts + " transparent " + links + ";"
+                + "-fx-border-width: 0 1 0 1; -fx-min-width: 2; -fx-pref-width: 2; -fx-max-width: 2;"
+                + "-fx-min-height: 24; -fx-pref-height: 24;");
         return r;
     }
 
