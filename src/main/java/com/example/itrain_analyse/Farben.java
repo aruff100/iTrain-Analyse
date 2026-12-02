@@ -61,9 +61,47 @@ public final class Farben {
                 dialog.getDialogPane().requestLayout();
                 if (dialog.getDialogPane().getScene() != null
                         && dialog.getDialogPane().getScene().getWindow() != null) {
-                    dialog.getDialogPane().getScene().getWindow().sizeToScene();
+                    mindestGroesse(dialog);
                 }
             });
         });
+    }
+
+    /**
+     * Setzt die Mindestgröße des Dialogfensters auf die Wunschgröße seines Inhalts und vergrößert es darauf. Unter
+     * Linux übernehmen manche Fenstermanager (Cinnamon/Muffin, GNOME/Mutter) ein späteres sizeToScene() nicht oder
+     * nur beim ersten Öffnen (Meldung 02.12.2026); die Mindestgröße halten sie dagegen ein. Rahmen und Titelleiste
+     * meldet der Fenstermanager oft erst nach dem Anzeigen; deshalb wird bei jeder Größenänderung nachgerechnet.
+     */
+    static void mindestGroesse(Dialog<?> dialog) {
+        javafx.scene.control.DialogPane dp = dialog.getDialogPane();
+        javafx.scene.Scene scene = dp.getScene();
+        // Nie größer als der Bildschirm, sonst wären Knöpfe unerreichbar.
+        javafx.geometry.Rectangle2D bild = javafx.stage.Screen.getPrimary().getVisualBounds();
+        double breite = Math.min(Math.ceil(dp.prefWidth(-1)), bild.getWidth() * 0.9);
+        double hoehe = Math.min(Math.ceil(dp.prefHeight(breite)), bild.getHeight() * 0.9);
+        Runnable anpassen = () -> {
+            javafx.stage.Window w = scene.getWindow();
+            if (w == null) {
+                return;
+            }
+            // Rahmen und Titelleiste, soweit JavaFX sie gerade kennt.
+            double rahmenB = Math.max(0, w.getWidth() - scene.getWidth());
+            double rahmenH = Math.max(0, w.getHeight() - scene.getHeight());
+            if (w instanceof javafx.stage.Stage st) {
+                st.setMinWidth(breite + rahmenB);
+                st.setMinHeight(hoehe + rahmenH);
+            }
+            if (scene.getWidth() < breite - 0.5) {
+                w.setWidth(breite + rahmenB);
+            }
+            if (scene.getHeight() < hoehe - 0.5) {
+                w.setHeight(hoehe + rahmenH);
+            }
+        };
+        scene.widthProperty().addListener((o, a, n) -> anpassen.run());
+        scene.heightProperty().addListener((o, a, n) -> anpassen.run());
+        scene.getWindow().sizeToScene();
+        anpassen.run();
     }
 }
