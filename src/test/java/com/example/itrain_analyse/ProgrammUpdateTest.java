@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.net.URI;
+import java.io.IOException;
 import org.junit.jupiter.api.Test;
 
 class ProgrammUpdateTest {
@@ -16,22 +16,28 @@ class ProgrammUpdateTest {
     }
 
     @Test
-    void versionAusAdresse() {
-        URI u = URI.create("https://github.com/aruff100/iTrain-Analyse/releases/tag/v1.1");
-        assertEquals("1.1", ProgrammUpdate.ausAdresse(u).toString());
+    void versionAusText() throws IOException {
+        assertEquals("2.0.1", ProgrammUpdate.ausText("# iTrain-Analyse\nversion=2.0.1\n").toString());
+        assertEquals("2.0.1", ProgrammUpdate.ausText("version = 2.0.1 \n").toString());
     }
 
     @Test
-    void ohneTag() {
-        // Ohne Release leitet GitHub nicht auf /releases/tag/… weiter.
-        assertNull(ProgrammUpdate.ausAdresse(URI.create("https://github.com/aruff100/iTrain-Analyse/releases")));
-        assertNull(ProgrammUpdate.ausAdresse(null));
+    void ohneVersion() throws IOException {
+        assertNull(ProgrammUpdate.ausText("# leer\n"));
+        assertNull(ProgrammUpdate.ausText("version=\n"));
+        assertNull(ProgrammUpdate.ausText(null));
+    }
+
+    @Test
+    void quelleAufItrainplus() {
+        assertEquals("https://itrainplus.de/analyse-daten/programm.properties", ProgrammUpdate.QUELLE.toString());
     }
 
     @Test
     void vergleich() {
         assertTrue(Version.aus("v1.1").compareTo(Version.aus("1.0")) > 0);
         assertTrue(Version.aus("v1.10").compareTo(Version.aus("1.9")) > 0);
+        assertTrue(Version.aus("2.0.1").compareTo(Version.aus("2.0")) > 0);
         assertEquals(0, Version.aus("v1.1").compareTo(Version.aus("1.1")));
     }
 }
