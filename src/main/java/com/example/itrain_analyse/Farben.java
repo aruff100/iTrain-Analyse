@@ -39,6 +39,10 @@ public final class Farben {
 
     /** Die Scene eines Dialogs gibt es erst beim Anzeigen. */
     public static void anwenden(Dialog<?> dialog) {
+        // Unter Linux (GTK, z. B. Mint/Cinnamon) übernimmt ein nicht veränderbares Fenster die Größe aus dem ersten
+        // Layout und ignoriert das spätere sizeToScene(); die Voreinstellungen blieben so 93 Pixel hoch (Meldung
+        // 02.12.2026). Veränderbare Dialoge werden richtig vergrößert und lassen sich auch von Hand aufziehen.
+        dialog.setResizable(true);
         dialog.getDialogPane().sceneProperty().addListener((obs, alt, neu) -> anwenden(neu));
         anwenden(dialog.getDialogPane().getScene());
         // Knöpfe vor dem ersten Layout färben, damit die Knopfleiste ihre Breite mit dem breiteren Rahmen berechnet.
