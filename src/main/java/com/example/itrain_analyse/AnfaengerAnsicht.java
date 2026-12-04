@@ -10,7 +10,6 @@ import java.util.List;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
-import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -99,6 +98,33 @@ final class AnfaengerAnsicht {
         } catch (IOException ex) {
             melde("⚠ " + I18n.t("status.fehler", String.valueOf(ex.getMessage())));
         }
+    }
+
+    /** True, wenn schon Runden durchgeführt oder gespeichert sind (Frage "Neu" oder "Fortsetzen"). */
+    boolean hatVerlauf() {
+        return runde.runde() > 0 || !archiv.liste().isEmpty();
+    }
+
+    /** Zuletzt durchgeführte Runde. */
+    int letzteRunde() {
+        return runde.runde();
+    }
+
+    /**
+     * "Neu beginnen" von der Startseite: gespeicherte Runden nach {@code anfaenger/archiv-alt/<Zeit>} verschieben
+     * (nicht löschen, Anwender 04.12.2026) und die Runden auf 0 setzen.
+     */
+    void neuStart() {
+        try {
+            int n = archiv.verschieben(Einstellungen.arbeitsordner().resolve("anfaenger").resolve("archiv-alt")
+                    .resolve(new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new java.util.Date())));
+            if (n > 0) {
+                melde("✔ " + I18n.t("anf2.archiv.verschoben", n));
+            }
+        } catch (IOException ex) {
+            melde("✖ " + I18n.t("status.fehler", String.valueOf(ex.getMessage())));
+        }
+        neuBeginnen();
     }
 
     /** Baut die Ansicht (neu). */
@@ -208,17 +234,9 @@ final class AnfaengerAnsicht {
         rollen.setFitToWidth(true);
         rollen.setStyle("-fx-background-color: transparent; -fx-background-insets: 0;");
 
-        fortschritt = new TextArea(verlauf.toString());
-        fortschritt.setEditable(false);
-        fortschritt.setWrapText(true);
-        fortschritt.setStyle("-fx-font-family: 'monospaced';");
-        VBox unten = new VBox(6, new Label(I18n.t("feld.fortschritt")), fortschritt);
-        VBox.setVgrow(fortschritt, Priority.ALWAYS);
-        unten.setPadding(new Insets(0, 12, 12, 12));
-        unten.setMinHeight(110);
-        SplitPane mitte = new SplitPane(rollen, unten);
-        mitte.setOrientation(Orientation.VERTICAL);
-        mitte.setDividerPositions(0.82);
+        // Ohne Fortschrittsfeld (Anwender 04.12.2026); Meldungen sammelt nur noch der Verlauf.
+        fortschritt = null;
+        Node mitte = rollen;
 
         // Werte und Beobachter
         layoutsLaden();
@@ -424,6 +442,10 @@ final class AnfaengerAnsicht {
         rundenSpeichern();
         melde("✔ " + I18n.t("anf2.log.neu"));
         letztes = null;
+        if (ergebnis == null) {
+            // Noch keine Ansicht gebaut (Aufruf von der Startseite): sie entsteht gleich neu.
+            return;
+        }
         ergebnis.getChildren().clear();
         knopfZeileSetzen(null);
         knopfText();

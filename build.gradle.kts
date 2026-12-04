@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "com.example"
-version = "2.0.3"
+version = "2.0.5"
 
 repositories {
     mavenCentral()
@@ -49,6 +49,12 @@ tasks.processResources {
         rename { "prompt-manifest.properties" }
         into("com/example/itrain_analyse")
     }
+    // Prüfkatalog für "Ansichten" > "Prüfkatalog"; entsteht bei jedem Bauen neu aus dem Code (Anwender 04.12.2026).
+    dependsOn("pruefKatalog")
+    from("server/analyse-daten") {
+        include("Pruefkatalog_DE.txt")
+        into("com/example/itrain_analyse")
+    }
 }
 
 // Erzeugt server/analyse-daten/manifest.properties neu (Dateiname und SHA-256 je
@@ -76,6 +82,84 @@ tasks.register("promptManifest") {
         }
         file("server/analyse-daten/manifest.properties").writeText(sb.toString())
         println(sb)
+    }
+}
+
+/*
+ * Prüfkatalog der Kurzprüfung (Anwender 04.12.2026): Liste aller Prüfungen, die das Programm ohne KI macht,
+ * erzeugt aus Vorpruefung.java (befund(...) und doppelt(...)) und den Diagnose-Arten (DiagnoseText.java, nur
+ * Anfänger-Modus). Er liegt neben dem Prompt auf itrainplus.de, damit die KI Prompt und Kurzprüfung vergleichen kann.
+ */
+tasks.register("pruefKatalog") {
+    group = "itrain-analyse"
+    description = "Erzeugt server/analyse-daten/Pruefkatalog_DE.txt"
+    inputs.files("src/main/java/com/example/itrain_analyse/Vorpruefung.java",
+        "src/main/java/com/example/itrain_analyse/DiagnoseText.java", "texte/translations.properties")
+    inputs.property("version", project.version.toString())
+    outputs.file("server/analyse-daten/Pruefkatalog_DE.txt")
+    doLast {
+        val quelle = file("src/main/java/com/example/itrain_analyse/Vorpruefung.java").readText()
+        val texte = file("texte/translations.properties").readLines()
+            .filter { it.contains(".de=") }
+            .associate { it.substringBefore(".de=") to it.substringAfter(".de=") }
+        // Argumente eines Aufrufs bis zur passenden Klammer, Zeichenketten überspringen
+        fun argumente(start: Int): String {
+            var tiefe = 1
+            var i = start
+            var inText = false
+            while (tiefe > 0 && i < quelle.length) {
+                val c = quelle[i]
+                if (c == '"' && quelle[i - 1] != '\\') inText = !inText
+                else if (!inText) {
+                    if (c == '(') tiefe++ else if (c == ')') tiefe--
+                }
+                i++
+            }
+            return quelle.substring(start, i - 1)
+        }
+        val literal = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"")
+        data class Pruefung(val zeile: Int, val stufe: String, val art: String, val titel: String, val seiten: String)
+        val liste = mutableListOf<Pruefung>()
+        for (m in Regex("\\b(befund|doppelt)\\(").findAll(quelle)) {
+            val args = argumente(m.range.last + 1)
+            // Deklarationen und der Aufruf in doppelt(...) selbst (Titel kommt dort aus den Aufrufen von doppelt)
+            if (args.trimStart().matches(Regex("^(int |Map<|stufe,).*", RegexOption.DOT_MATCHES_ALL))) continue
+            val zeile = quelle.substring(0, m.range.first).count { it == '\n' } + 1
+            val teile = args.split(",").map { it.trim() }
+            val ersterText = Regex("t\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(args)?.groupValues?.get(1)
+                ?.replace("\\\"", "\"") ?: "?"
+            val seiten = literal.findAll(args).map { it.groupValues[1] }
+                .lastOrNull { it.matches(Regex("^(S\\.|Seite).*")) } ?: ""
+            val (stufe, art) = if (m.groupValues[1] == "doppelt") {
+                teile[1] to "HINWEIS"
+            } else {
+                val arten = Regex("Art\\.(\\w+)").findAll(args).map { it.groupValues[1] }.distinct().toList()
+                (if (teile[0].matches(Regex("\\d"))) teile[0] else "1/4") to arten.joinToString("/")
+            }
+            liste += Pruefung(zeile, stufe, art, ersterText, seiten)
+        }
+        val sb = StringBuilder()
+        sb.append("# iTrain-Analyse ${project.version} – Prüfkatalog der Kurzprüfung (ohne KI)\n")
+        sb.append("# Erzeugt von \"gradlew pruefKatalog\" aus dem Programmcode – nicht von Hand ändern.\n")
+        sb.append("# Zweck: Vergleich mit dem Prompt. Was hier fehlt, prüft nur die KI.\n")
+        sb.append("# Modus: F = Fortgeschrittener Modus (Kurzprüfung mit Prüfbericht), A = Anfänger-Modus (Runden).\n")
+        sb.append("# Stufe 0 = Anmerkung, 1–4 = Stufen wie im Prompt; Handbuch = Seiten im PDF-Handbuch iTrain 6.0.\n")
+        sb.append("# Anfänger-Modus: dieselben Prüfungen V.., höchstens drei Punkte je Runde, dazu die Prüfungen D.. aus\n")
+        sb.append("# der Diagnose von iTrain (Text, den der Anwender einfügt).\n\n")
+        sb.append("Kennung | Stufe | Art | Prüfung | Handbuch | Modus\n")
+        liste.forEachIndexed { i, p ->
+            sb.append("V%02d | ${p.stufe} | ${p.art} | ${p.titel} | ${p.seiten.ifEmpty { "–" }} | F, A\n".format(i + 1))
+        }
+        val diag = Regex("^\\s{8}([A-Z_]+)\\(", RegexOption.MULTILINE)
+            .findAll(file("src/main/java/com/example/itrain_analyse/DiagnoseText.java").readText())
+            .map { it.groupValues[1] }.distinct().toList()
+        diag.forEachIndexed { i, a ->
+            val titel = texte["diag.${a.lowercase()}.titel"]
+                ?: if (a == "SONSTIGE") "Weitere Diagnosemeldungen (erklärt nach Kategorie)" else a
+            sb.append("D%02d | – | DIAGNOSE | $titel | – | A\n".format(i + 1))
+        }
+        file("server/analyse-daten/Pruefkatalog_DE.txt").writeText(sb.toString())
+        println("Prüfkatalog: ${liste.size} Prüfungen der Kurzprüfung, ${diag.size} aus der Diagnose")
     }
 }
 
@@ -126,6 +210,8 @@ jlink {
         val os = OperatingSystem.current()
         val osLabel = when {
             os.isWindows -> "Windows"
+            // Intel-Macs (Runner macos-15-intel) bekommen eine eigene Datei, sonst hätten beide .dmg denselben Namen.
+            os.isMacOsX && System.getProperty("os.arch") in listOf("x86_64", "amd64") -> "macOS-Intel"
             os.isMacOsX -> "macOS"
             else -> "Linux"
         }

@@ -25,6 +25,13 @@ import javafx.stage.Stage;
 /** Einstellungen > Voreinstellungen: Pfade, Arbeitsverzeichnis, Farben, Sprache. */
 public final class VoreinstellungenDialog {
 
+    /**
+     * Beim Programmstart "Ansichten" > "Aktualisieren" ausführen: Programm, Prompts, Zusatzdateien und Handbuch auf
+     * neue Fassungen prüfen und die Dokumente bereitlegen (Anwender 04.12.2026); Vorgabe ja, braucht Internet.
+     */
+    static final String AUTO_AKTUALISIEREN = "autoAktualisieren";
+
+
     private VoreinstellungenDialog() {
     }
 
@@ -46,6 +53,8 @@ public final class VoreinstellungenDialog {
         hbSprache.getItems().setAll(HandbuchSprache.values());
         hbSprache.setValue(HandbuchSprache.aus(Einstellungen.get(Einstellungen.HANDBUCH_SPRACHE, "")));
         TextField arbeit = feld(Einstellungen.arbeitsordner().toString());
+        javafx.scene.control.CheckBox auto = new javafx.scene.control.CheckBox(I18n.t("vor.autoAktualisieren"));
+        auto.setSelected(Einstellungen.getBool(AUTO_AKTUALISIEREN, true));
         javafx.scene.control.CheckBox auszug = new javafx.scene.control.CheckBox(I18n.t("vor.handbuchAuszug"));
         auszug.setSelected(Einstellungen.getBool(Einstellungen.HANDBUCH_AUSZUG, true));
         promptAdresse.disableProperty().bind(ordner.selectedProperty());
@@ -57,6 +66,8 @@ public final class VoreinstellungenDialog {
         pfade.add(new HBox(16, server, ordner), 1, z++, 2, 1);
         pfade.addRow(z++, new Label(I18n.t("vor.promptAdresse")), promptAdresse);
         pfade.addRow(z++, new Label(I18n.t("vor.promptOrdnerFeld")), promptOrdner, waehlen(owner, promptOrdner));
+        pfade.add(auto, 1, z++, 2, 1);
+        pfade.add(hinweis(I18n.t("vor.autoAktualisierenHinweis"), 520), 1, z++, 2, 1);
         pfade.add(Oberflaeche.linie3d(), 0, z++, 3, 1);
         pfade.addRow(z++, new Label(I18n.t("vor.layouts")), layouts, waehlen(owner, layouts));
         pfade.addRow(z++, new Label(I18n.t("vor.docs")), docs, waehlen(owner, docs));
@@ -113,6 +124,7 @@ public final class VoreinstellungenDialog {
         Einstellungen.set(Einstellungen.HANDBUCH_ADRESSE, adresse.getText().trim());
         Einstellungen.set(Einstellungen.HANDBUCH_SPRACHE, hbSprache.getValue().name());
         Einstellungen.setBool(Einstellungen.HANDBUCH_AUSZUG, auszug.isSelected());
+        Einstellungen.setBool(AUTO_AKTUALISIEREN, auto.isSelected());
         Einstellungen.set(Einstellungen.ARBEITSORDNER, arbeit.getText().trim());
         Einstellungen.set(Einstellungen.FARBEN, dunkel.isSelected() ? "dunkel" : "hell");
         Einstellungen.set(Einstellungen.UI_SPRACHE, ui.getValue() == null ? "" : ui.getValue());

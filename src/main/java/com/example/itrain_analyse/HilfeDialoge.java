@@ -40,6 +40,15 @@ public final class HilfeDialoge {
         textFenster(owner, I18n.t("anf2.anleitung.titel"), I18n.datei("anfaenger"), true, 760, 600, null);
     }
 
+    /**
+     * "Ansichten" > "Prüfkatalog" (Anwender 04.12.2026): alle Prüfungen der Kurzprüfung und des Anfänger-Modus mit
+     * Kennung, Stufe und Handbuchseite. Der Katalog wird beim Bauen aus dem Code erzeugt und liegt im Programm.
+     */
+    public static void pruefkatalog(Stage owner) {
+        textFenster(owner, I18n.t("menu.ansicht.pruefkatalog"), ressource("Pruefkatalog_DE.txt"), false, 900, 640,
+                null);
+    }
+
     /** "Programm, Prompt und Hilfe wurden in Zusammenarbeit mit Claude erstellt." – Claude als Link. */
     private static TextFlow claudeZeile() {
         Hyperlink claude = new Hyperlink("Claude");

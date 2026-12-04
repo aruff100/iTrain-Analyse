@@ -1,0 +1,100 @@
+# iTrain-Analyse 2.0.5 – Prüfkatalog der Kurzprüfung (ohne KI)
+# Erzeugt von "gradlew pruefKatalog" aus dem Programmcode – nicht von Hand ändern.
+# Zweck: Vergleich mit dem Prompt. Was hier fehlt, prüft nur die KI.
+# Modus: F = Fortgeschrittener Modus (Kurzprüfung mit Prüfbericht), A = Anfänger-Modus (Runden).
+# Stufe 0 = Anmerkung, 1–4 = Stufen wie im Prompt; Handbuch = Seiten im PDF-Handbuch iTrain 6.0.
+# Anfänger-Modus: dieselben Prüfungen V.., höchstens drei Punkte je Runde, dazu die Prüfungen D.. aus
+# der Diagnose von iTrain (Text, den der Anwender einfügt).
+
+Kennung | Stufe | Art | Prüfung | Handbuch | Modus
+V01 | 1 | FEHLER | Ausschaltverzögerung unter 100 ms | S. 34, S. 94 | F, A
+V02 | 2 | HINWEIS | Ausschaltverzögerung über 500 ms | S. 34, S. 94 | F, A
+V03 | 2 | HINWEIS | Einschaltverzögerung ab 50 ms | S. 34 | F, A
+V04 | 0 | ANMERKUNG | Ausschaltverzögerung nicht in der Datei | S. 34 | F, A
+V05 | 2 | HINWEIS | Rückmelder ohne Adresse | S. 93 | F, A
+V06 | 0 | ANMERKUNG | Tasten und Sensoren ohne Adresse | S. 93 | F, A
+V07 | 2 | HINWEIS | Doppelte Rückmelder-Adressen | S. 93 | F, A
+V08 | 2 | HINWEIS | Blockmelder ist kein Belegtmelder | S. 93, S. 115 | F, A
+V09 | 2 | HINWEIS | Blöcke nur mit Punktmeldern | – | F, A
+V10 | 2 | FEHLER | Rückmelder in mehreren Blöcken | S. 115 | F, A
+V11 | 0 | ANMERKUNG | Relais ohne Adresse | S. 95 | F, A
+V12 | 0 | ANMERKUNG | Zubehör ohne Adresse | S. 95 | F, A
+V13 | 0 | ANMERKUNG | Weichen ohne Schnittstelle | S. 95 | F, A
+V14 | 4 | HINWEIS | Doppelte Zubehör-Adressen | S. 95, S. 99 | F, A
+V15 | 2 | HINWEIS | Blöcke ohne Länge | S. 115 | F, A
+V16 | 2 | HINWEIS | Ungewöhnlich lange Blöcke | S. 115 | F, A
+V17 | 2 | HINWEIS | Melderlängen passen nicht zur Blocklänge | S. 115–116 | F, A
+V18 | 2 | HINWEIS | Melderpositionen | S. 115–116 | F, A
+V19 | 2 | HINWEIS | Nachbarblock existiert nicht | S. 120 | F, A
+V20 | 2 | HINWEIS | Blockverbindung nur in einer Richtung | S. 120 | F, A
+V21 | 2 | HINWEIS | Haltepunkte außerhalb des Blocks | S. 117 | F, A
+V22 | 2 | HINWEIS | Keine Bahnsteige eingetragen | S. 55, S. 121 | F, A
+V23 | 2 | HINWEIS | Bahnsteig in einem Block, der kein Bahnhofsblock ist | S. 121 | F, A
+V24 | 3 | HINWEIS | Trägheitssimulation unter 100 ms | S. 49 | F, A
+V25 | 0 | ANMERKUNG | Hohe Anfahr- und Bremsverzögerung im Decoder | S. 49, S. 118 | F, A
+V26 | 3 | FEHLER | Aktive Loks ohne Rückmeldungs-Offset | S. 49–50 | F, A
+V27 | 3 | HINWEIS | Aktive Loks ohne Adresse | S. 42 | F, A
+V28 | 3 | HINWEIS | Aktive Loks ohne Länge | S. 42 | F, A
+V29 | 3 | HINWEIS | Aktive Loks ohne Geschwindigkeitsprofil | S. 46 | F, A
+V30 | 3 | HINWEIS | Gleiche Decoderadresse bei mehreren aktiven Loks | S. 42 | F, A
+V31 | 3 | FEHLER | Reaktionsverzögerung über 2000 ms | S. 50, S. 118 | F, A
+V32 | 3 | HINWEIS | Reaktionsverzögerung über 1500 ms | S. 50, S. 118 | F, A
+V33 | 0 | ANMERKUNG | Inaktive Loks | S. 42 | F, A
+V34 | 3 | FEHLER | Zug nennt ein Fahrzeug, das es nicht gibt | S. 57 | F, A
+V35 | 3 | HINWEIS | Spurweite von Zug und Fahrzeug verschieden | S. 27, S. 57 | F, A
+V36 | 3 | HINWEIS | Wagen in aktiven Zügen ohne Länge | S. 52 | F, A
+V37 | 1 | FEHLER | Routen nicht durchführbar | S. 155, S. 158 | F, A
+V38 | 4 | HINWEIS | Routen vermutlich nicht durchführbar | S. 155, S. 159, S. 161 | F, A
+V39 | 1 | FEHLER | Route durch Erlaubnis gesperrt | S. 50, S. 54, S. 56, S. 60, S. 159, S. 162 | F, A
+V40 | 4 | HINWEIS | Routenauswahl durch Erlaubnis eingeschränkt | S. 50, S. 54, S. 56, S. 60, S. 159, S. 162 | F, A
+V41 | 4 | HINWEIS | Wiederholte Route endet nicht am Anfang | S. 155 | F, A
+V42 | 4 | HINWEIS | Routenblöcke mit verschiedener Spurweite | S. 111 | F, A
+V43 | 4 | HINWEIS | "Kritisch" an Routeneinträgen mit Wartezeit ist wirkungslos | S. 158, S. 119 | F, A
+V44 | 0 | ANMERKUNG | Überflüssige Markierungen in Routen | S. 158, S. 161 | F, A
+V45 | 0 | ANMERKUNG | Booster beim Speichern ausgeschaltet | S. 131, S. 193 | F, A
+V46 | 2 | HINWEIS | Stopp-Position fehlt | S. 117 | F, A
+V47 | 2 | HINWEIS | Stopp-Position hinter dem Grenzzeichen der Gegenrichtung | S. 117 | F, A
+V48 | 3 | HINWEIS | Messstrecke falsch aufgebaut | S. 77 | F, A
+V49 | 4 | HINWEIS | Funktion wird am Routenende durch die Stopp-Aktion des Zuges ausgeschaltet | S. 58–59 | F, A
+V50 | 4 | HINWEIS | „Zufällig“ als einzige Bedingung | S. 168 | F, A
+V51 | 4 | HINWEIS | Aktion ruft sich selbst auf | S. 180 | F, A
+V52 | 0 | ANMERKUNG | Bahnhofsblöcke ohne Bahnsteig | S. 55, S. 121 | F, A
+V53 | 2 | HINWEIS | Polarität „Unbekannt“ bei aktiver RailCom-Korrektur | S. 29, S. 112–113 | F, A
+V54 | 4 | HINWEIS | Stumpfgleis mit „Richtungswechsel verboten“ | S. 112 | F, A
+V55 | 3 | HINWEIS | Funktionen in Aktionen, die kein Fahrzeug des Zuges hat | S. 58 | F, A
+V56 | 2 | HINWEIS | Bremsposition hinter oder auf der Stopp-Position | S. 117 | F, A
+V57 | 1/4 | FEHLER/HINWEIS | Routen mit inaktiven Blöcken | – | F, A
+V58 | 0 | ANMERKUNG | Bahnhofsblöcke in keinem Bahnhof | S. 111, S. 121 | F, A
+V59 | 0 | ANMERKUNG | Blöcke ohne jede Verbindung | S. 120 | F, A
+V60 | 0 | ANMERKUNG | Option "Kurzer Block" ohne NS- oder NMBS-Signale | S. 112 | F, A
+V61 | 0 | ANMERKUNG | Namen mit Leerzeichen am Anfang oder Ende | S. 116 | F, A
+V62 | 4 | FEHLER | Signal im falschen Feld des Blockeditors | S. 118–119 | F, A
+V63 | 0 | ANMERKUNG | Hauptsignal in mehreren Blöcken oder Richtungen | S. 118 | F, A
+D01 | – | DIAGNOSE | Rückmelder in Block und Weiche zugleich | – | A
+D02 | – | DIAGNOSE | Signal in mehreren Blöcken | – | A
+D03 | – | DIAGNOSE | Rückmelder in mehreren Blöcken | – | A
+D04 | – | DIAGNOSE | Signal ohne Zuordnung | – | A
+D05 | – | DIAGNOSE | Rückmelder ohne Zuordnung | – | A
+D06 | – | DIAGNOSE | Gleiche Adresse bei mehreren Rückmeldern | – | A
+D07 | – | DIAGNOSE | Gleiche Adresse bei mehreren Zubehörartikeln | – | A
+D08 | – | DIAGNOSE | Block ohne Rückmelder | – | A
+D09 | – | DIAGNOSE | Stopp-Position hinter dem Grenzzeichen | – | A
+D10 | – | DIAGNOSE | Schnittstelle fehlt | – | A
+D11 | – | DIAGNOSE | Rückmelder überlappen sich | – | A
+D12 | – | DIAGNOSE | Stopp-Position fehlt | – | A
+D13 | – | DIAGNOSE | Rückmelder außerhalb des Blocks | – | A
+D14 | – | DIAGNOSE | Bahnsteigseite nicht gewählt | – | A
+D15 | – | DIAGNOSE | Lok wird von keinem Melder erkannt | – | A
+D16 | – | DIAGNOSE | Lok nicht eingemessen | – | A
+D17 | – | DIAGNOSE | Zug als Ganzes nicht erkennbar | – | A
+D18 | – | DIAGNOSE | Leerer Zug | – | A
+D19 | – | DIAGNOSE | Aktion liefert nicht immer einen Zug | – | A
+D20 | – | DIAGNOSE | Route: am Ende nicht immer warten | – | A
+D21 | – | DIAGNOSE | Route: Warten im ersten Element | – | A
+D22 | – | DIAGNOSE | Booster wird nicht verwendet | – | A
+D23 | – | DIAGNOSE | Block ohne Länge | – | A
+D24 | – | DIAGNOSE | Rückmelder ohne Länge | – | A
+D25 | – | DIAGNOSE | Lok ohne Länge | – | A
+D26 | – | DIAGNOSE | Zug ohne Länge | – | A
+D27 | – | DIAGNOSE | Weiche ohne Länge | – | A
+D28 | – | DIAGNOSE | Weitere Diagnosemeldungen (erklärt nach Kategorie) | – | A

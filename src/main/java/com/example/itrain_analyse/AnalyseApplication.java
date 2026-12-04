@@ -21,7 +21,6 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.RadioButton;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -51,8 +50,13 @@ public class AnalyseApplication extends Application {
     private Stage stage;
     private Scene scene;
 
-    private RadioButton fortgeschritten;
-    private RadioButton anfaenger;
+    /** Prompt für die KI: "Standard (ganze Anlage)" oder "Einsteiger (in Runden)" (Knöpfe seit 2.0.5). */
+    private javafx.scene.control.ToggleButton fortgeschritten;
+    private javafx.scene.control.ToggleButton anfaenger;
+    /** Gewählter Prompt nur für diese Sitzung; bei jedem Start ist "Standard" vorgewählt (Anwender 04.12.2026). */
+    private boolean einsteigerPrompt;
+    /** Zeigt im Bereich "mit KI", welche Prompt-Datei verwendet wird (Anwender 04.12.2026). */
+    private Label promptAnzeige;
     private ComboBox<Path> layout;
     private ComboBox<Sprachgruppe> gruppe;
     private CheckBox alsXml;
@@ -115,9 +119,13 @@ public class AnalyseApplication extends Application {
      * Zwei Bereiche (Anwender 30.11.2026): "Prüfung ohne KI" mit Anfänger-Modus (Runden) und Fortgeschrittenem Modus
      * (Kurzprüfung), daneben der eigene Bereich "Weitere Prüfungen mit KI". Start immer im Anfänger-Modus.
      */
-    private enum Bereich { ANFAENGER, FORTGESCHRITTEN, KI }
+    private enum Bereich { START, ANFAENGER, FORTGESCHRITTEN, KI }
 
-    private Bereich bereich = Bereich.ANFAENGER;
+    /**
+     * Das Programm startet mit der Startseite (Anwender 04.12.2026): drei Knöpfe Anfänger, Fortgeschritten und KI.
+     * Zurück geht es über "Datei" > "Startseite".
+     */
+    private Bereich bereich = Bereich.START;
     private AnfaengerAnsicht anfAnsicht;
     private HBox modusZeile;
     private Button kiStart;
@@ -134,25 +142,50 @@ public class AnalyseApplication extends Application {
         stage.setOnCloseRequest(e -> speichern());
         aufbauen();
         stage.show();
-        pruefeAktualisierungen(false);
+        // "Prompts, Release Notes automatisch aktualisieren" (Voreinstellungen, Vorgabe ja): beim Start wie
+        // "Ansichten" > "Aktualisieren", dazu die Prüfung auf eine neue Programmversion (Anwender 04.12.2026).
+        // Ausgeschaltet greift das Programm beim Start nicht auf das Internet zu.
+        if (Einstellungen.getBool(VoreinstellungenDialog.AUTO_AKTUALISIEREN, true)) {
+            aktualisieren(false);
+        }
     }
 
     /** Baut den Fensterinhalt (neu), z. B. nach einem Wechsel der Sprache oder der Farben. */
     private void aufbauen() {
         stage.setTitle("iTrain-Analyse " + AppVersion.text());
 
-        fortgeschritten = new RadioButton(I18n.t("modus.fortgeschritten"));
-        anfaenger = new RadioButton(I18n.t("modus.anfaenger"));
+        // Im Bereich "mit KI": welcher Prompt (Standard oder in Runden für Einsteiger). Zwei Pastellknöpfe
+        // untereinander statt Auswahlpunkten; "Standard" ist bei jedem Start vorgewählt (Anwender 04.12.2026).
+        fortgeschritten = Oberflaeche.farbe(new javafx.scene.control.ToggleButton(), Oberflaeche.GRUEN);
+        anfaenger = Oberflaeche.farbe(new javafx.scene.control.ToggleButton(), Oberflaeche.ORANGE);
         ToggleGroup tg = new ToggleGroup();
         fortgeschritten.setToggleGroup(tg);
         anfaenger.setToggleGroup(tg);
-        (Einstellungen.get(Einstellungen.MODUS, "fortgeschritten").equals("anfaenger") ? anfaenger : fortgeschritten)
-                .setSelected(true);
-        // Im Bereich "mit KI": welcher Prompt (Standard oder in Runden für Einsteiger)
-        fortgeschritten.setText(I18n.t("ki2.prompt.standard"));
-        anfaenger.setText(I18n.t("ki2.prompt.einsteiger"));
-        modusZeile = new HBox(12, new Label(I18n.t("ki2.prompt")), fortgeschritten, anfaenger);
-        modusZeile.setAlignment(Pos.CENTER_LEFT);
+        (einsteigerPrompt ? anfaenger : fortgeschritten).setSelected(true);
+        // Ein Klick auf den gewählten Knopf darf die Wahl nicht aufheben.
+        tg.selectedToggleProperty().addListener((o, alt, neu) -> {
+            if (neu == null && alt != null) {
+                alt.setSelected(true);
+            }
+        });
+        for (javafx.scene.control.ToggleButton t : List.of(fortgeschritten, anfaenger)) {
+            t.setMaxWidth(Double.MAX_VALUE);
+            t.setAlignment(Pos.CENTER_LEFT);
+            t.selectedProperty().addListener((o, alt, neu) -> promptKnopfTexte());
+        }
+        promptKnopfTexte();
+        promptAnzeige = new Label();
+        promptAnzeige.setWrapText(true);
+        promptAnzeige.setMaxWidth(Double.MAX_VALUE);
+        promptAnzeige.setMinHeight(Region.USE_PREF_SIZE);
+        promptAnzeige.setStyle("-fx-border-color: #9a9a9a; -fx-border-width: 1; -fx-border-radius: 4; "
+                + "-fx-background-color: rgba(127,127,127,0.10); -fx-background-radius: 4; -fx-padding: 8 10; "
+                + "-fx-font-family: 'monospaced';");
+        VBox promptKnoepfe = new VBox(6, fortgeschritten, anfaenger, promptAnzeige);
+        promptKnoepfe.setFillWidth(true);
+        modusZeile = new HBox(promptKnoepfe);
+        modusZeile.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(promptKnoepfe, Priority.ALWAYS);
         kiStart = Oberflaeche.farbe(new Button("▶  " + I18n.t("ki2.knopf.start")), Oberflaeche.GRUEN);
         kiStart.setStyle(kiStart.getStyle() + " -fx-font-size: 15px; -fx-font-weight: bold; -fx-padding: 8 18;");
         kiStart.setOnAction(e -> {
@@ -270,13 +303,28 @@ public class AnalyseApplication extends Application {
         javafx.scene.control.ScrollPane rollen = new javafx.scene.control.ScrollPane(formular);
         rollen.setFitToWidth(true);
         rollen.setStyle("-fx-background-color: transparent; -fx-background-insets: 0;");
-        protokollFeld.setMinHeight(170);
         VBox unten = new VBox(6, fortschritt, protokollFeld);
         unten.setPadding(new Insets(0, 12, 12, 12));
-        VBox.setVgrow(protokollFeld, Priority.ALWAYS);
-        javafx.scene.control.SplitPane mitte = new javafx.scene.control.SplitPane(rollen, unten);
-        mitte.setOrientation(javafx.geometry.Orientation.VERTICAL);
-        mitte.setDividerPositions(0.62);
+        javafx.scene.Node mitte;
+        if (bereich == Bereich.FORTGESCHRITTEN) {
+            // Fortgeschrittener Modus: Fortschritt nur 4 Zeilen hoch (Anwender 04.12.2026)
+            protokoll.setPrefRowCount(4);
+            symbol.setFitWidth(56);
+            symbol.setFitHeight(56);
+            protokollFeld.setMinHeight(92);
+            protokollFeld.setPrefHeight(92);
+            protokollFeld.setMaxHeight(92);
+            BorderPane bp = new BorderPane(rollen);
+            bp.setBottom(unten);
+            mitte = bp;
+        } else {
+            protokollFeld.setMinHeight(170);
+            VBox.setVgrow(protokollFeld, Priority.ALWAYS);
+            javafx.scene.control.SplitPane sp = new javafx.scene.control.SplitPane(rollen, unten);
+            sp.setOrientation(javafx.geometry.Orientation.VERTICAL);
+            sp.setDividerPositions(0.62);
+            mitte = sp;
+        }
 
         if (anfAnsicht == null) {
             anfAnsicht = new AnfaengerAnsicht(stage, new AnfaengerAnsicht.Umschalter() {
@@ -292,13 +340,20 @@ public class AnalyseApplication extends Application {
             });
         }
         BorderPane wurzel = new BorderPane();
-        wurzel.setTop(new VBox(menue(), bereichsLeiste()));
-        wurzel.setCenter(bereich == Bereich.ANFAENGER ? anfAnsicht.knoten() : mitte);
+        wurzel.setTop(bereich == Bereich.START ? menue() : new VBox(menue(), bereichsLeiste()));
+        wurzel.setCenter(switch (bereich) {
+            case START -> startSeite();
+            case ANFAENGER -> anfAnsicht.knoten();
+            default -> mitte;
+        });
 
         // Werte
         boolean anf = anfaenger.isSelected();
         gruppe.getItems().setAll(Sprachgruppe.von(anf));
-        gruppe.setOnAction(e -> sprachenSetzen());
+        gruppe.setOnAction(e -> {
+            sprachenSetzen();
+            promptAnzeigen();
+        });
         format.getItems().setAll(Sprachgruppe.FORMATE);
         direkt.setOnAction(e -> {
             // Beim Ein- und Ausschalten sind alle Zusätze aus; der Anwender wählt sie selbst (Anwender 16.11.2026,
@@ -345,10 +400,12 @@ public class AnalyseApplication extends Application {
             gruppe.setValue((vorher == null ? Sprachgruppe.DE_NL : vorher).fuer(neu));
             sprachenSetzen();
             gitterFuellen();
+            promptAnzeigen();
             if (neu) {
                 Platform.runLater(() -> AnfaengerDialog.beiWahl(stage));
             }
         });
+        promptAnzeigen();
 
         ergebnisZeigen.setOnAction(e -> {
             if (letztes != null) {
@@ -376,28 +433,22 @@ public class AnalyseApplication extends Application {
     }
 
     /**
-     * Leiste unter dem Menü: links "Prüfung ohne KI" mit Anfänger- und Fortgeschrittenem Modus, rechts davon
-     * "Weitere Prüfungen mit KI"; darunter ein Satz zum gewählten Bereich.
+     * Kopf unter dem Menü (seit 2.0.5): Name des Bereichs und ein Satz dazu. Gewechselt wird über die Startseite
+     * ("Datei" > "Startseite"), nicht mehr über eine Knopfleiste (Anwender 04.12.2026).
      */
     private VBox bereichsLeiste() {
-        ToggleGroup g = new ToggleGroup();
-        javafx.scene.control.ToggleButton anf = bereichKnopf(I18n.t("bereich.anfaenger"), Bereich.ANFAENGER, g,
-                Oberflaeche.GRUEN);
-        javafx.scene.control.ToggleButton fort = bereichKnopf(I18n.t("bereich.fortgeschritten"),
-                Bereich.FORTGESCHRITTEN, g, Oberflaeche.GRUEN);
-        javafx.scene.control.ToggleButton ki = bereichKnopf(I18n.t("bereich.ki"), Bereich.KI, g, Oberflaeche.LILA);
-        Label ohne = new Label(I18n.t("bereich.ohneKi"));
-        ohne.setStyle("-fx-font-weight: bold;");
-        Label mit = new Label(I18n.t("bereich.mitKi"));
-        mit.setStyle("-fx-font-weight: bold;");
-        javafx.scene.control.Separator trenner = new javafx.scene.control.Separator(javafx.geometry.Orientation.VERTICAL);
-        HBox zeile = new HBox(8, ohne, anf, fort, trenner, mit, ki);
-        HBox.setMargin(trenner, new Insets(0, 10, 0, 10));
+        Label name = new Label(I18n.t(switch (bereich) {
+            case ANFAENGER -> "bereich.anfaenger";
+            case FORTGESCHRITTEN -> "bereich.fortgeschritten";
+            default -> "bereich.ki";
+        }));
+        name.setStyle("-fx-font-weight: bold; -fx-font-size: 15px;");
+        HBox zeile = new HBox(10, name);
         zeile.setAlignment(Pos.CENTER_LEFT);
         Label hinweis = new Label(I18n.t(switch (bereich) {
             case ANFAENGER -> "bereich.hinweis.anfaenger";
             case FORTGESCHRITTEN -> "bereich.hinweis.fortgeschritten";
-            case KI -> "bereich.hinweis.ki";
+            default -> "bereich.hinweis.ki";
         }));
         hinweis.setWrapText(true);
         hinweis.setStyle("-fx-font-size: 11px; -fx-opacity: 0.85;");
@@ -406,22 +457,78 @@ public class AnalyseApplication extends Application {
         return v;
     }
 
-    private javafx.scene.control.ToggleButton bereichKnopf(String text, Bereich b, ToggleGroup g, String farbe) {
-        javafx.scene.control.ToggleButton t = new javafx.scene.control.ToggleButton(text);
-        t.setToggleGroup(g);
-        t.setSelected(bereich == b);
-        // Gewählter Bereich in Pastellfarbe und fett, die anderen schlicht
-        t.setStyle(bereich == b
-                ? "-fx-background-color: " + farbe + "; -fx-text-fill: #1f2328; -fx-font-weight: bold; -fx-padding: 6 14;"
-                : "-fx-padding: 6 14;");
-        t.setOnAction(e -> {
-            if (bereich != b) {
-                bereichWechseln(b);
-            } else {
-                t.setSelected(true);
+    /** Startseite (Anwender 04.12.2026): drei große Pastellknöpfe mit je einem erklärenden Satz. */
+    private javafx.scene.Node startSeite() {
+        Label titel = ueberschrift(I18n.t("start.titel"), 20);
+        Label einl = absatz(I18n.t("start.einleitung"));
+        VBox v = new VBox(14, titel, einl, Oberflaeche.linie3d(),
+                startKnopf(I18n.t("bereich.anfaenger"), I18n.t("start.anfaenger"), Oberflaeche.GRUEN,
+                        this::anfaengerWaehlen),
+                Oberflaeche.linie3d(),
+                startKnopf(I18n.t("bereich.fortgeschritten"), I18n.t("start.fortgeschritten"), Oberflaeche.BLAU,
+                        () -> bereichWechseln(Bereich.FORTGESCHRITTEN)),
+                Oberflaeche.linie3d(),
+                startKnopf(I18n.t("bereich.ki"), I18n.t("start.ki"), Oberflaeche.LILA,
+                        () -> bereichWechseln(Bereich.KI)));
+        // Unten das Programmsymbol (Anwender 04.12.2026)
+        ImageView symbol = new ImageView(Oberflaeche.symbolGross());
+        symbol.setFitWidth(112);
+        symbol.setFitHeight(112);
+        symbol.setPreserveRatio(true);
+        HBox symbolZeile = new HBox(symbol);
+        symbolZeile.setAlignment(Pos.CENTER);
+        symbolZeile.setPadding(new Insets(18, 0, 0, 0));
+        v.getChildren().add(symbolZeile);
+        v.setMaxWidth(640);
+        v.setPadding(new Insets(28, 24, 24, 24));
+        VBox aussen = new VBox(v);
+        aussen.setAlignment(Pos.TOP_CENTER);
+        javafx.scene.control.ScrollPane sp = new javafx.scene.control.ScrollPane(aussen);
+        sp.setFitToWidth(true);
+        sp.setStyle("-fx-background-color: transparent; -fx-background-insets: 0;");
+        return sp;
+    }
+
+    private VBox startKnopf(String text, String erklaerung, String farbe, Runnable aktion) {
+        Button b = Oberflaeche.farbe(new Button(text), farbe);
+        b.setStyle("-fx-font-size: 17px; -fx-font-weight: bold; -fx-padding: 14 20;");
+        b.setMaxWidth(Double.MAX_VALUE);
+        b.setOnAction(e -> aktion.run());
+        Label l = absatz(erklaerung);
+        l.setPadding(new Insets(0, 4, 0, 4));
+        return new VBox(6, b, l);
+    }
+
+    /**
+     * Anfänger-Modus von der Startseite: Gibt es schon Runden, fragt das Programm, ob sie fortgesetzt oder neu
+     * begonnen werden. "Neu" verschiebt die gespeicherten Runden ins Archiv "archiv-alt" und setzt die Runden auf 0
+     * (Anwender 04.12.2026: verschieben statt löschen).
+     */
+    private void anfaengerWaehlen() {
+        if (anfAnsicht != null && anfAnsicht.hatVerlauf()) {
+            javafx.scene.control.ButtonType weiter = new javafx.scene.control.ButtonType(I18n.t("anf2.start.weiter"),
+                    javafx.scene.control.ButtonBar.ButtonData.YES);
+            javafx.scene.control.ButtonType neu = new javafx.scene.control.ButtonType(I18n.t("anf2.start.neu"),
+                    javafx.scene.control.ButtonBar.ButtonData.OTHER);
+            javafx.scene.control.ButtonType abbruch = new javafx.scene.control.ButtonType(I18n.t("knopf.abbrechen"),
+                    javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+            javafx.scene.control.Alert a = new javafx.scene.control.Alert(
+                    javafx.scene.control.Alert.AlertType.CONFIRMATION,
+                    I18n.t("anf2.start.text", anfAnsicht.letzteRunde()), weiter, neu, abbruch);
+            a.initOwner(stage);
+            a.setTitle(I18n.t("bereich.anfaenger"));
+            a.setHeaderText(I18n.t("anf2.start.titel"));
+            Oberflaeche.farbe((Button) a.getDialogPane().lookupButton(neu), Oberflaeche.ORANGE);
+            Farben.anwenden(a);
+            javafx.scene.control.ButtonType w = a.showAndWait().orElse(abbruch);
+            if (w == abbruch) {
+                return;
             }
-        });
-        return t;
+            if (w == neu) {
+                anfAnsicht.neuStart();
+            }
+        }
+        bereichWechseln(Bereich.ANFAENGER);
     }
 
     private MenuBar menue() {
@@ -430,7 +537,10 @@ public class AnalyseApplication extends Application {
             speichern();
             Platform.exit();
         });
-        Menu datei = new Menu(I18n.t("menu.datei"), null, beenden);
+        // "Startseite" führt zurück zur Auswahl Anfänger, Fortgeschritten oder KI (Anwender 04.12.2026).
+        MenuItem startseite = new MenuItem(I18n.t("menu.startseite"));
+        startseite.setOnAction(e -> bereichWechseln(Bereich.START));
+        Menu datei = new Menu(I18n.t("menu.datei"), null, startseite, new SeparatorMenuItem(), beenden);
 
         MenuItem vor = new MenuItem(I18n.t("menu.voreinstellungen"));
         vor.setOnAction(e -> {
@@ -443,7 +553,7 @@ public class AnalyseApplication extends Application {
 
         // "Aktualisieren" prüft die Fassungen und stellt die Dokumente bereit (Anwender 16.11.2026).
         ansichtAktualisieren = new MenuItem(I18n.t("menu.ansicht.aktualisieren"));
-        ansichtAktualisieren.setOnAction(e -> aktualisieren());
+        ansichtAktualisieren.setOnAction(e -> aktualisieren(true));
         ansichtPrompt = new MenuItem(I18n.t("menu.ansicht.prompt"));
         ansichtPrompt.setOnAction(e -> ansicht(Bearbeitet.Art.PROMPT));
         ansichtSignale = new MenuItem(I18n.t("menu.ansicht.signale"));
@@ -452,8 +562,12 @@ public class AnalyseApplication extends Application {
         ansichtRelease.setOnAction(e -> ansicht(Bearbeitet.Art.RELEASE));
         ansichtHandbuch = new MenuItem(I18n.t("menu.ansicht.handbuch"));
         ansichtHandbuch.setOnAction(e -> ansicht(Bearbeitet.Art.HANDBUCH));
+        // Prüfkatalog: immer verfügbar, er liegt im Programm (Anwender 04.12.2026).
+        MenuItem ansichtKatalog = new MenuItem(I18n.t("menu.ansicht.pruefkatalog"));
+        ansichtKatalog.setOnAction(e -> HilfeDialoge.pruefkatalog(stage));
         Menu ansichten = new Menu(I18n.t("menu.ansichten"), null, ansichtAktualisieren, new SeparatorMenuItem(),
-                ansichtPrompt, ansichtSignale, ansichtRelease, ansichtHandbuch);
+                ansichtPrompt, ansichtSignale, ansichtRelease, ansichtHandbuch, new SeparatorMenuItem(),
+                ansichtKatalog);
 
         MenuItem hilfe = new MenuItem(I18n.t("menu.hilfe"));
         hilfe.setOnAction(e -> HilfeDialoge.hilfe(stage));
@@ -529,6 +643,7 @@ public class AnalyseApplication extends Application {
             return;
         }
         Einstellungen.set(Einstellungen.MODUS, anfaenger.isSelected() ? "anfaenger" : "fortgeschritten");
+        einsteigerPrompt = anfaenger.isSelected();
         Einstellungen.set(Einstellungen.LETZTES_LAYOUT, layout.getValue() == null ? "" : layout.getValue().toString());
         Einstellungen.set("gruppe", gruppe.getValue().fuer(false).name());
         Einstellungen.set("sprache", sprache.getValue());
@@ -556,16 +671,44 @@ public class AnalyseApplication extends Application {
         gitter.add(neuLadenKnopf, 1, z++);
         gitter.add(Oberflaeche.linie3d(), 0, z++, 3, 1);
         if (bereich == Bereich.KI) {
-            gitter.add(absatz(I18n.t("ki2.ablauf")), 0, z++, 3, 1);
-            gitter.add(modusZeile, 0, z++, 3, 1);
-            gitter.add(kiStart, 1, z++, 2, 1);
+            // Prompt-Wahl unter "Neu einlesen", so breit wie die Liste der Layout-Dateien (Anwender 04.12.2026)
+            Label promptLabel = new Label(I18n.t("ki2.prompt"));
+            gitter.add(promptLabel, 0, z);
+            GridPane.setValignment(promptLabel, javafx.geometry.VPos.TOP);
+            gitter.add(modusZeile, 1, z++);
             if (anfaenger.isSelected()) {
-                gitter.add(anfHinweis, 1, z++, 2, 1);
+                gitter.add(anfHinweis, 1, z++);
             }
+            gitter.add(Oberflaeche.linie3d(), 0, z++, 3, 1);
+            gitter.add(absatz(I18n.t("ki2.ablauf")), 0, z++, 3, 1);
+            gitter.add(kiStart, 1, z++, 2, 1);
         } else {
             gitter.add(ablauf, 0, z++, 3, 1);
             gitter.add(kurzStart, 1, z++, 2, 1);
         }
+    }
+
+    /** Beschriftung der Prompt-Knöpfe; der gewählte bekommt einen Haken. */
+    private void promptKnopfTexte() {
+        fortgeschritten.setText((fortgeschritten.isSelected() ? "✔  " : "     ") + I18n.t("ki2.prompt.standard"));
+        anfaenger.setText((anfaenger.isSelected() ? "✔  " : "     ") + I18n.t("ki2.prompt.einsteiger"));
+    }
+
+    /**
+     * Zeigt, welche Prompt-Datei die Zusammenstellung verwenden wird (Anwender 04.12.2026: transparent darstellen,
+     * ändert sich sofort beim Umschalten zwischen Standard und Einsteiger).
+     */
+    private void promptAnzeigen() {
+        if (promptAnzeige == null || gruppe == null || gruppe.getValue() == null) {
+            return;
+        }
+        String name;
+        try {
+            name = PromptQuelle.aktuell(gruppe.getValue().fuer(anfaenger.isSelected())).getFileName().toString();
+        } catch (IOException | RuntimeException ex) {
+            name = "–  (" + (ex.getMessage() == null ? ex.toString() : ex.getMessage()) + ")";
+        }
+        promptAnzeige.setText(I18n.t("ki2.promptDatei", name));
     }
 
     // ---------------------------------------------------------------- Schrittfenster
@@ -653,24 +796,16 @@ public class AnalyseApplication extends Application {
         Button pdf = Oberflaeche.farbe(new Button("📄  " + I18n.t("knopf.berichtAnsehen")), Oberflaeche.TUERKIS);
         pdf.setOnAction(x -> Oberflaeche.oeffne(k.pruefbericht().toFile(), null, false));
         Button fertig = Oberflaeche.farbe(new Button(I18n.t("knopf.fertig")), Oberflaeche.ROSA);
-        Button weiter = Oberflaeche.farbe(new Button(I18n.t("knopf.weiterKi") + "  ▶"), Oberflaeche.GRUEN);
-        weiter.setDefaultButton(true);
-        weiter.setOnAction(x -> kiFenster());
-        fertig.setOnAction(x -> {
-            // Die Kurzprüfung ist oberflächlich und kann Fehler machen (Anwender 18.11.2026).
-            if (frage(I18n.t("dialog.kurzFertig.titel"), I18n.t("dialog.kurzFertig.text"), I18n.t("knopf.dochKi"),
-                    I18n.t("knopf.beenden"))) {
-                kiFenster();
-            } else {
-                schritt.close();
-            }
-        });
+        // Kein "Weiter zur KI-Analyse" mehr: Wer mit KI weitermachen will, wählt über "Datei" > "Startseite" den
+        // Bereich KI (Anwender 04.12.2026).
+        fertig.setDefaultButton(true);
+        fertig.setOnAction(x -> schritt.close());
         zeigeSchritt(I18n.t("kurz.titel") + " – " + letztesLayout, v,
-                new HBox(8, drucken, pdf, luecke(), fertig, weiter), 980, 1000);
+                new HBox(8, drucken, pdf, luecke(), fertig), 980, 1000);
     }
 
     private int schritte() {
-        return anfaenger.isSelected() ? 2 : 3;
+        return anfaenger.isSelected() ? 1 : 2;
     }
 
     /** Fenster 2: Prompt-Sprache, Direktmodus, Sprache, Format, Zusätze. */
@@ -698,12 +833,13 @@ public class AnalyseApplication extends Application {
                 Oberflaeche.linie3d(), g);
         Button abbruch = Oberflaeche.farbe(new Button(I18n.t("knopf.abbrechen")), Oberflaeche.ROSA);
         abbruch.setOnAction(x -> schritt.close());
-        Button weiter = Oberflaeche.farbe(new Button(I18n.t("knopf.weiter") + "  ▶"), Oberflaeche.GRUEN);
+        Button weiter = Oberflaeche.farbe(new Button(I18n.t(anfaenger.isSelected() ? "knopf.zusammenstellen"
+                : "knopf.weiter") + "  ▶"), Oberflaeche.GRUEN);
         weiter.setDefaultButton(true);
         weiter.setOnAction(x -> {
             speichern();
             if (anfaenger.isSelected()) {
-                zusammenFenster();
+                zusammenstellenImHauptfenster();
             } else {
                 auftragFenster();
             }
@@ -732,53 +868,31 @@ public class AnalyseApplication extends Application {
                 Oberflaeche.linie3d(), g);
         Button abbruch = Oberflaeche.farbe(new Button(I18n.t("knopf.abbrechen")), Oberflaeche.ROSA);
         abbruch.setOnAction(x -> schritt.close());
-        Button weiter = Oberflaeche.farbe(new Button(I18n.t("knopf.weiter") + "  ▶"), Oberflaeche.GRUEN);
+        Button weiter = Oberflaeche.farbe(new Button(I18n.t("knopf.zusammenstellen") + "  ▶"), Oberflaeche.GRUEN);
         weiter.setDefaultButton(true);
         weiter.setOnAction(x -> {
             speichern();
-            zusammenFenster();
+            zusammenstellenImHauptfenster();
         });
         zeigeSchritt(I18n.t("ki.titel") + " – " + letztesLayout, v, new HBox(8, abbruch, luecke(), weiter), 900, 760);
     }
 
     /**
-     * Letztes Fenster: "Zusammenstellen" füllt nur den Ordner und den Fortschritt; "Ausführen" legt das Paket in
-     * die Zwischenablage und öffnet das Fenster für den Chat.
+     * Zusammenstellen ohne eigenes Fenster (seit 2.0.5, Anwender 04.12.2026): Das Schrittfenster schließt, der
+     * Fortschritt läuft im Hauptfenster (mit der verwendeten Prompt-Datei), danach liegt das Paket in der
+     * Zwischenablage und das Fenster "Analysepaket" öffnet sich.
      */
-    private void zusammenFenster() {
-        TextArea p = new TextArea();
-        p.setEditable(false);
-        p.setWrapText(true);
-        p.setStyle("-fx-font-family: 'monospaced';");
-        VBox.setVgrow(p, Priority.ALWAYS);
-        Button ordner = Oberflaeche.farbe(new Button(I18n.t("knopf.ordnerOeffnen")), Oberflaeche.TUERKIS);
-        ordner.setOnAction(x -> {
-            Path o = letztes != null ? letztes.ordner() : Einstellungen.arbeitsordner();
-            Oberflaeche.oeffne(o.toFile(), null, false);
-        });
-        HBox oben = new HBox(8, start, ordner);
-        VBox v = inhalt(ueberschrift(I18n.t("ki.titel"), 18),
-                absatz(I18n.t("ki.schritt", schritte(), schritte(), I18n.t("ki.s3"))),
-                absatz(I18n.t("ki.einleitung3")), oben, new Label(I18n.t("feld.fortschritt")), p);
-        Button abbruch = Oberflaeche.farbe(new Button(I18n.t("knopf.abbrechen")), Oberflaeche.ROSA);
-        abbruch.setOnAction(x -> schritt.close());
-        Button ausfuehren = Oberflaeche.farbe(new Button(I18n.t("knopf.ausfuehren") + "  ▶"), Oberflaeche.GRUEN);
-        ausfuehren.setDisable(true);
-        ausfuehren.setOnAction(x -> {
+    private void zusammenstellenImHauptfenster() {
+        if (schritt != null) {
+            schritt.close();
+        }
+        protokoll.clear();
+        zusammenstellen(() -> {
             if (letztes != null) {
                 zwischenablage(letztes);
-                schritt.close();
                 ErgebnisFenster.zeige(stage, letztes, letztesLayout);
             }
         });
-        start.setDisable(false);
-        start.setOnAction(x -> zusammenstellen(() -> {
-            ausfuehren.setDisable(false);
-            ausfuehren.setDefaultButton(true);
-        }));
-        zeigeSchritt(I18n.t("ki.titel") + " – " + letztesLayout, v, new HBox(8, abbruch, luecke(), ausfuehren),
-                900, 780);
-        schrittProtokoll = p;
     }
 
     private static GridPane raster() {
@@ -927,7 +1041,7 @@ public class AnalyseApplication extends Application {
      * nach Rückfrage laden), und legt die Dokumente in {@code <Arbeitsordner>/Dokumente} bereit. Danach lassen sie
      * sich wie nach dem Zusammenstellen ansehen und bearbeiten.
      */
-    private void aktualisieren() {
+    private void aktualisieren(boolean vonHand) {
         speichern();
         protokoll.clear();
         boolean anf = anfaenger.isSelected();
@@ -938,7 +1052,8 @@ public class AnalyseApplication extends Application {
                 HandbuchSprache.aus(Einstellungen.get(Einstellungen.HANDBUCH_SPRACHE, "")), false, false);
         ansichtAktualisieren.setDisable(true);
         Thread t = new Thread(() -> {
-            pruefung(true, false);
+            // Von Hand: nur Prompt, Zusatzdateien und Handbuch; beim Start auch die Programmversion, still.
+            pruefung(vonHand, !vonHand);
             try {
                 Zusammenstellung.Ergebnis e = Zusammenstellung.dokumente(a, this::frage, this::meldeFx);
                 Platform.runLater(() -> {

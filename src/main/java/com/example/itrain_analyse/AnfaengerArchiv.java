@@ -130,6 +130,19 @@ final class AnfaengerArchiv {
                 zahl(p, "fehler"), zahl(p, "warnungen"), zahl(p, "infos"));
     }
 
+    /** "Neu beginnen": alle gespeicherten Runden in den Ordner {@code ziel} verschieben; liefert die Anzahl. */
+    int verschieben(Path ziel) throws IOException {
+        List<Kopf> l = liste();
+        if (l.isEmpty()) {
+            return 0;
+        }
+        Files.createDirectories(ziel);
+        for (Kopf k : l) {
+            Files.move(k.pfad(), ziel.resolve(k.pfad().getFileName()));
+        }
+        return l.size();
+    }
+
     /** "Bisherige Inhalte löschen": alle gespeicherten Runden entfernen. */
     int loeschen() throws IOException {
         int n = 0;
