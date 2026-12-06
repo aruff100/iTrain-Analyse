@@ -115,7 +115,29 @@ class VorpruefungTest {
     void doppelteAdresseUndMelderlaenge(@TempDir Path dir) throws IOException {
         Vorpruefung.Ergebnis e = pruefe(dir);
         assertTrue(befund(e, "Doppelte Rückmelder-Adressen").tabelle().zeilen().get(0).get(2).contains("M-A"));
+        // Block B (100 cm) mit einem 80-cm-Melder: kürzerer Belegtabschnitt, kein Befund (Handbuch S. 115)
+        assertTrue(e.befunde().stream().noneMatch(x -> x.titel().equals("Melderlängen passen nicht zur Blocklänge")));
+    }
+
+    @Test
+    void melderLaengerAlsBlockIstBefund(@TempDir Path dir) throws IOException {
+        Path f = dir.resolve("Lang.tcd");
+        Files.writeString(f, TCD.replace("<feedback name=\"M-B\" type=\"occupancy\"><interface name=\"Z21\" address=\"1\"/><length unit=\"cm\">80.0</length>",
+                "<feedback name=\"M-B\" type=\"occupancy\"><interface name=\"Z21\" address=\"1\"/><length unit=\"cm\">120.0</length>"),
+                StandardCharsets.UTF_8);
+        Vorpruefung.Ergebnis e = Vorpruefung.pruefe(Anlage.lies(f), true, true, true);
         assertEquals("B", befund(e, "Melderlängen passen nicht zur Blocklänge").tabelle().zeilen().get(0).get(0));
+    }
+
+    @Test
+    void zweiKurzeKontaktgleiseImLangenBlockKeinBefund(@TempDir Path dir) throws IOException {
+        // Forum 06.12.2026: Block 186 cm mit zwei Meldern zu je 26,7 cm
+        Path f = dir.resolve("Kontakt.tcd");
+        Files.writeString(f, TCD.replace("<length unit=\"cm\">80.0</length>", "<length unit=\"cm\">26.7</length>")
+                .replace("<block name=\"B\"><length unit=\"cm\">100.0</length>",
+                        "<block name=\"B\"><length unit=\"cm\">186.0</length>"), StandardCharsets.UTF_8);
+        Vorpruefung.Ergebnis e = Vorpruefung.pruefe(Anlage.lies(f), true, true, true);
+        assertTrue(e.befunde().stream().noneMatch(x -> x.titel().equals("Melderlängen passen nicht zur Blocklänge")));
     }
 
     @Test

@@ -476,10 +476,15 @@ public final class Vorpruefung {
             } else if (median > 0 && l >= 10 * median && l >= 500) {
                 ausreisser.add(b.name() + " (" + zahl(l) + " cm)");
             }
-            // Summe der Melderlängen
+            // Summe der Melderlängen. Das Handbuch verlangt keine gleiche Summe: Kurze Belegtabschnitte oder
+            // Kontaktgleise in einem langen Block sind zulässig (S. 115–116). Die gleiche Summe ist nur nötig,
+            // damit "Ausfüllen" bei drei und mehr Meldern die Positionen einträgt (S. 115; Forum 06.12.2026).
+            // Befund daher nur, wenn die Melder zusammen länger sind als der Block, oder wenn bei drei und mehr
+            // Meldern Positionen fehlen und die Summe nicht passt.
             if (l != null && l > 0 && !b.melder().isEmpty() && !weichenblock) {
                 double summe = 0;
                 boolean alle = true;
+                boolean ohnePosition = false;
                 for (Anlage.BlockMelder bm : b.melder()) {
                     Anlage.Melder m = mi.get(bm.name());
                     if (m == null || m.laenge() == null) {
@@ -487,8 +492,13 @@ public final class Vorpruefung {
                     } else {
                         summe += m.laenge();
                     }
+                    if (bm.position() == null) {
+                        ohnePosition = true;
+                    }
                 }
-                if (alle && Math.abs(summe - l) > 1.0) {
+                boolean zuLang = summe > l + 1.0;
+                boolean ausfuellenNichtMoeglich = b.melder().size() > 2 && ohnePosition && Math.abs(summe - l) > 1.0;
+                if (alle && (zuLang || ausfuellenNichtMoeglich)) {
                     summen.add(List.of(b.name(), zahl(l), zahl(summe), b.melder().stream()
                             .map(Anlage.BlockMelder::name).collect(Collectors.joining(", "))));
                 }
@@ -560,9 +570,15 @@ public final class Vorpruefung {
         if (!summen.isEmpty()) {
             befund(2, Art.HINWEIS, t("Melderlängen passen nicht zur Blocklänge",
                     "Feedback lengths do not match the block length"),
-                    t("Bei " + summen.size() + " Blöcken ist die Summe der Melderlängen nicht gleich der "
-                            + "Blocklänge.", "For " + summen.size() + " blocks the sum of the feedback lengths "
-                                    + "differs from the block length."), "S. 115–116", false,
+                    t("Bei " + summen.size() + " Blöcken sind die Rückmelder zusammen länger als der Block, oder "
+                            + "bei drei und mehr Rückmeldern fehlen Positionen und die Summe der Melderlängen passt "
+                            + "nicht zur Blocklänge; dann trägt „Ausfüllen“ die Positionen nicht ein. Kürzere "
+                            + "Belegtabschnitte oder Kontaktgleise in einem längeren Block sind kein Befund.",
+                            "For " + summen.size() + " blocks the feedbacks together are longer than the block, or "
+                                    + "with three or more feedbacks positions are missing and the sum of the feedback "
+                                    + "lengths does not match the block length; then “Fill” does not enter the "
+                                    + "positions. Shorter occupancy sections or contact tracks in a longer block are "
+                                    + "not a finding."), "S. 115–116", false,
                     new Tabelle(List.of(t("Block", "Block"), t("Block (cm)", "Block (cm)"),
                             t("Summe Melder (cm)", "Sum feedbacks (cm)"), t("Rückmelder", "Feedbacks")), summen));
         }
