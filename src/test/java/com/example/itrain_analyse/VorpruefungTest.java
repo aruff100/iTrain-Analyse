@@ -120,6 +120,50 @@ class VorpruefungTest {
     }
 
     @Test
+    void gleisbildPfeilGruppenUndWeichen(@TempDir Path dir) throws IOException {
+        // Forum 06.12.2026 (t=30682): Pfeil je Block (S. 109), Gleise ohne Gruppe, zwei Weichen in einer Gruppe (S. 108)
+        String gleisbild = """
+                  <switchboards count="1">
+                    <switchboard title="Haupt">
+                      <track>
+                        <grid gridX="1" gridY="1"/>
+                        <straight-item direction="E"/>
+                        <block name="A">
+                          <grid gridX="2" gridY="1"/>
+                          <block-item direction="E"/>
+                          <direction-item direction="E"/>
+                        </block>
+                        <block name="B">
+                          <grid gridX="5" gridY="1"/>
+                          <block-item direction="E"/>
+                        </block>
+                        <turnout name="W1">
+                          <grid gridX="8" gridY="1"/>
+                          <turnout-item direction="W" type="left"/>
+                          <turnout-item direction="E" type="right"/>
+                        </turnout>
+                      </track>
+                    </switchboard>
+                  </switchboards>
+                </train-control>""";
+        Path f = dir.resolve("Gleisbild.tcd");
+        Files.writeString(f, TCD.replace("</train-control>", gleisbild), StandardCharsets.UTF_8);
+        Vorpruefung.Ergebnis e = Vorpruefung.pruefe(Anlage.lies(f), true, true, true);
+        assertTrue(befund(e, "Blöcke ohne Richtungspfeil").text().endsWith(": B."));
+        assertTrue(befund(e, "Mehrere Weichen in einer Gruppe").text().contains("W1"));
+        assertTrue(befund(e, "Gleise ohne Gruppe im Gleisbild").text().contains("„Haupt“: 1"));
+    }
+
+    @Test
+    void ohneGleisbildKeineGleisbildBefunde(@TempDir Path dir) throws IOException {
+        Path f = dir.resolve("Ohne.tcd");
+        Files.writeString(f, TCD, StandardCharsets.UTF_8);
+        Vorpruefung.Ergebnis e = Vorpruefung.pruefe(Anlage.lies(f), true, true, true);
+        assertTrue(e.befunde().stream().noneMatch(x -> x.titel().startsWith("Blöcke ohne Richtungspfeil")
+                || x.titel().startsWith("Gleise ohne Gruppe")));
+    }
+
+    @Test
     void melderLaengerAlsBlockIstBefund(@TempDir Path dir) throws IOException {
         Path f = dir.resolve("Lang.tcd");
         Files.writeString(f, TCD.replace("<feedback name=\"M-B\" type=\"occupancy\"><interface name=\"Z21\" address=\"1\"/><length unit=\"cm\">80.0</length>",

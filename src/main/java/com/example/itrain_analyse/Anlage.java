@@ -197,6 +197,14 @@ public final class Anlage {
     public final Map<String, String> boosterZustand = new LinkedHashMap<>();
     /** Blöcke je Booster (Angabe „Booster“ im Blockeditor). */
     public final Map<String, List<String>> boosterBloecke = new LinkedHashMap<>();
+    /** Blöcke, die im Gleisbild als Blockgruppe gezeichnet sind (switchboards/track/block). */
+    public final Set<String> bloeckeGezeichnet = new LinkedHashSet<>();
+    /** Blöcke mit einem Pfeilelement in ihrer Blockgruppe (Handbuch S. 109). */
+    public final Set<String> bloeckeMitPfeil = new LinkedHashSet<>();
+    /** Gleiselemente ohne Gruppe (weder Block noch Weiche) je Gleisbild: Titel -> Anzahl (Handbuch S. 108). */
+    public final Map<String, Integer> gleiseOhneGruppe = new LinkedHashMap<>();
+    /** Weichengruppen, die mehr als ein Weichenelement enthalten (Handbuch S. 108: nie zwei Weichen gruppieren). */
+    public final List<String> weichenGruppenMehrfach = new ArrayList<>();
     /** Geschwindigkeitsmessungen (Menü Bearbeiten > Messungen). */
     public final List<Messung> messungen = new ArrayList<>();
 
@@ -208,6 +216,7 @@ public final class Anlage {
         Element zug = settings == null ? null : kind(settings, "train");
         this.spurweite = zug == null ? null : leer(zug.getAttribute("gauge"));
         this.railcomKorrektur = zug != null && optionen(zug).contains("correct_with_railcom");
+        liesGleisbild(kind(wurzel, "switchboards"));
         Element items = kind(wurzel, "control-items");
         if (items == null) {
             this.aktionen = 0;
@@ -504,6 +513,43 @@ public final class Anlage {
             }
         }
         return true;
+    }
+
+    /**
+     * Gleisbild: Gruppen unter switchboard/track. Direkte Kinder von track sind entweder Gruppen (block, turnout,
+     * signal, ...) mit grid und Elementen oder freie Elemente mit vorangehendem grid. Frei liegende Gleise sind im
+     * Editor schwarz; in einem gut definierten Gleisbild hat jedes Nicht-Weichen-Element eine Farbe (S. 108).
+     */
+    private void liesGleisbild(Element switchboards) {
+        Set<String> gleis = Set.of("straight-item", "curve-item", "buffer-item");
+        for (Element sb : kinder(switchboards, "switchboard")) {
+            Element track = kind(sb, "track");
+            if (track == null) {
+                continue;
+            }
+            int frei = 0;
+            for (Element k : kinder(track, null)) {
+                String tag = k.getTagName();
+                if (gleis.contains(tag)) {
+                    frei++;
+                } else if (tag.equals("block")) {
+                    String n = k.getAttribute("name");
+                    bloeckeGezeichnet.add(n);
+                    if (!kinder(k, "direction-item").isEmpty()) {
+                        bloeckeMitPfeil.add(n);
+                    }
+                } else if (tag.equals("turnout")) {
+                    String n = k.getAttribute("name");
+                    if (kinder(k, "turnout-item").size() > 1 && !weichenGruppenMehrfach.contains(n)) {
+                        weichenGruppenMehrfach.add(n);
+                    }
+                }
+            }
+            if (frei > 0) {
+                String titel = leer(sb.getAttribute("title"));
+                gleiseOhneGruppe.merge(titel == null ? "?" : titel, frei, Integer::sum);
+            }
+        }
     }
 
     public static Anlage lies(Path tcd) throws IOException {

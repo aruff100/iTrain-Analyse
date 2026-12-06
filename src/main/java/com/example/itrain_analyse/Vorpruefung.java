@@ -94,6 +94,7 @@ public final class Vorpruefung {
         v.pruefungStoppPositionen();
         v.pruefungMessungen();
         v.pruefungFunktionAmRoutenende();
+        v.pruefungGleisbild();
         int routen = v.routen();
         Tabelle zt = null;
         List<String> zh = new ArrayList<>();
@@ -2208,6 +2209,66 @@ public final class Vorpruefung {
     }
 
     // --- Hilfen ---------------------------------------------------------------------------------------------------
+
+    /**
+     * Gleisbild (Forum 06.12.2026, t=30682): Pfeil je Block (S. 109), Gleise ohne Gruppe und mehrere Weichen in einer
+     * Gruppe (S. 108). Die Lage im Raster (welche Seite der Weiche, Gleise zwischen zwei Weichen) wird nicht geprüft.
+     */
+    void pruefungGleisbild() {
+        if (a.bloeckeGezeichnet.isEmpty()) {
+            return;
+        }
+        List<String> ohnePfeil = new ArrayList<>();
+        for (Anlage.Block b : a.bloecke.values()) {
+            if (b.aktiv() && a.bloeckeGezeichnet.contains(b.name()) && !a.bloeckeMitPfeil.contains(b.name())) {
+                ohnePfeil.add(b.name());
+            }
+        }
+        if (!ohnePfeil.isEmpty()) {
+            boolean alle = a.bloeckeMitPfeil.isEmpty();
+            befund(4, Art.HINWEIS, t("Blöcke ohne Richtungspfeil", "Blocks without a direction arrow"),
+                    t((alle ? "Keiner der " + ohnePfeil.size() + " Blöcke hat im Gleisbild ein Pfeilelement"
+                            : ohnePfeil.size() + " Blöcke haben im Gleisbild kein Pfeilelement")
+                            + " in der Blockgruppe. Das Handbuch empfiehlt den Pfeil "
+                            + "für jeden Block: Er zeigt die Fahrtrichtung des Zuges an und hilft beim automatischen "
+                            + "Ausfüllen der Blockeinstellungen. Handlung: Im Gleisbildeditor in jeden Block ein "
+                            + "Pfeilelement setzen, mit „G“ zur Blockgruppe hinzufügen und so drehen, dass es von "
+                            + "„Vorherige“ nach „Nächste“ zeigt" + (alle ? "." : ": " + liste(ohnePfeil) + "."),
+                            (alle ? "None of the " + ohnePfeil.size() + " blocks has an arrow element"
+                                    : ohnePfeil.size() + " blocks have no arrow element")
+                                    + " in the block group in the track plan. The manual "
+                                    + "recommends the arrow for every block: it shows the direction of the train "
+                                    + "and helps to fill in the block settings automatically. Action: in the track "
+                                    + "plan editor put an arrow element in every block, add it to the block group "
+                                    + "with “G” and turn it so that it points from “Previous” to “Next”"
+                                    + (alle ? "." : ": " + liste(ohnePfeil) + ".")),
+                    "S. 109", false, null);
+        }
+        if (!a.weichenGruppenMehrfach.isEmpty()) {
+            befund(4, Art.HINWEIS, t("Mehrere Weichen in einer Gruppe", "Several turnouts in one group"),
+                    t("In diesen Weichengruppen stehen mehrere Weichenelemente. Das Handbuch erlaubt nicht, zwei "
+                            + "oder mehr Weichen zusammen zu gruppieren. Handlung: Im Gleisbildeditor die Weiche "
+                            + "auswählen, die zusätzlichen Weichen mit „Umschalt“ + „G“ aus der Gruppe nehmen: ",
+                            "These turnout groups contain several turnout elements. The manual does not allow "
+                                    + "grouping two or more turnouts together. Action: in the track plan editor select "
+                                    + "the turnout and remove the other turnouts from the group with “Shift” + “G”: ")
+                            + liste(a.weichenGruppenMehrfach) + ".", "S. 108", false, null);
+        }
+        if (!a.gleiseOhneGruppe.isEmpty()) {
+            List<String> teile = new ArrayList<>();
+            a.gleiseOhneGruppe.forEach((g, n) -> teile.add("„" + g + "“: " + n));
+            befund(0, Art.ANMERKUNG, t("Gleise ohne Gruppe im Gleisbild", "Tracks without a group in the track plan"),
+                    t("Diese Gleiselemente gehören weder zu einem Block noch zu einer Weiche und erscheinen im "
+                            + "Editor schwarz. In einem gut definierten Gleisbild hat jedes Gleis außer den Weichen "
+                            + "eine Farbe; Gleise zwischen Weichen werden einer Weiche zugeordnet, möglichst auf der "
+                            + "spitzen Seite. Reine Ziergleise ohne Verbindung sind kein Fehler. Anzahl je Gleisbild: ",
+                            "These track elements belong neither to a block nor to a turnout and appear black in "
+                                    + "the editor. In a well-defined track plan every track except the turnouts has a "
+                                    + "colour; tracks between turnouts are assigned to a turnout, preferably on the "
+                                    + "pointed side. Decorative tracks without a connection are not a fault. Number "
+                                    + "per track plan: ") + String.join("; ", teile) + ".", "S. 107–108", false, null);
+        }
+    }
 
     private void befund(int stufe, Art art, String titel, String text, String quelle, boolean vermutlich,
             Tabelle tabelle) {

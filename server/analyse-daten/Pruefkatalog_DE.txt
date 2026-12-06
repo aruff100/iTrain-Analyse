@@ -1,4 +1,4 @@
-# iTrain-Analyse 2.0.6 – Prüfkatalog der Kurzprüfung (ohne KI)
+# iTrain-Analyse 2.0.7 – Prüfkatalog der Kurzprüfung (ohne KI)
 # Erzeugt von "gradlew pruefKatalog" aus dem Programmcode – nicht von Hand ändern.
 # Zweck: Vergleich mit dem Prompt. Was hier fehlt, prüft nur die KI.
 # Modus: F = Fortgeschrittener Modus (Kurzprüfung mit Prüfbericht), A = Anfänger-Modus (Runden).
@@ -70,6 +70,9 @@ V60 | 0 | ANMERKUNG | Option "Kurzer Block" ohne NS- oder NMBS-Signale | S. 112 
 V61 | 0 | ANMERKUNG | Namen mit Leerzeichen am Anfang oder Ende | S. 116 | F, A
 V62 | 4 | FEHLER | Signal im falschen Feld des Blockeditors | S. 118–119 | F, A
 V63 | 0 | ANMERKUNG | Hauptsignal in mehreren Blöcken oder Richtungen | S. 118 | F, A
+V64 | 4 | HINWEIS | Blöcke ohne Richtungspfeil | S. 109 | F, A
+V65 | 4 | HINWEIS | Mehrere Weichen in einer Gruppe | S. 108 | F, A
+V66 | 0 | ANMERKUNG | Gleise ohne Gruppe im Gleisbild | S. 107–108 | F, A
 D01 | – | DIAGNOSE | Rückmelder in Block und Weiche zugleich | – | A
 D02 | – | DIAGNOSE | Signal in mehreren Blöcken | – | A
 D03 | – | DIAGNOSE | Rückmelder in mehreren Blöcken | – | A
