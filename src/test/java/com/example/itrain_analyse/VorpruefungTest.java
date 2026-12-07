@@ -142,6 +142,18 @@ class VorpruefungTest {
                           <turnout-item direction="W" type="left"/>
                           <turnout-item direction="E" type="right"/>
                         </turnout>
+                        <turnout name="W2">
+                          <grid gridX="12" gridY="1"/>
+                          <turnout-item direction="E" type="left"/>
+                        </turnout>
+                        <block name="A">
+                          <grid gridX="2" gridY="5"/>
+                          <straight-item direction="E"/>
+                          <feedback-item direction="E"><feedback name="M-A"/></feedback-item>
+                          <block-item direction="E"/>
+                          <straight-item direction="E"/>
+                          <straight-item direction="E"/>
+                        </block>
                       </track>
                     </switchboard>
                   </switchboards>
@@ -152,6 +164,8 @@ class VorpruefungTest {
         assertTrue(befund(e, "Blöcke ohne Richtungspfeil").text().endsWith(": B."));
         assertTrue(befund(e, "Mehrere Weichen in einer Gruppe").text().contains("W1"));
         assertTrue(befund(e, "Gleise ohne Gruppe im Gleisbild").text().contains("„Haupt“: 1"));
+        assertTrue(befund(e, "Weiche als gruppiert gespeichert, ohne zugeordnete Gleise").text().contains("W2"));
+        assertTrue(befund(e, "Rückmeldesymbol direkt neben dem Blocksymbol").text().contains("A (M-A)"));
     }
 
     @Test

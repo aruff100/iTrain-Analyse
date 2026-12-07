@@ -201,8 +201,14 @@ public final class Anlage {
     public final Set<String> bloeckeGezeichnet = new LinkedHashSet<>();
     /** Blöcke mit einem Pfeilelement in ihrer Blockgruppe (Handbuch S. 109). */
     public final Set<String> bloeckeMitPfeil = new LinkedHashSet<>();
-    /** Gleiselemente ohne Gruppe (weder Block noch Weiche) je Gleisbild: Titel -> Anzahl (Handbuch S. 108). */
+    /** Gleiselemente ohne Gruppe (weder Block noch Weiche) je Gleisbild: Titel -> Anzahl Felder (Handbuch S. 108). */
     public final Map<String, Integer> gleiseOhneGruppe = new LinkedHashMap<>();
+    /** Das Gleisbild enthält mindestens einen Abschnitt switchboard/track. */
+    public boolean gleisbildVorhanden;
+    /** Weichen, die als Gruppe gespeichert sind, aber kein Gleis zugeordnet haben (Forum t=30682, Punkt 3a). */
+    public final List<String> weichenGruppeOhneGleis = new ArrayList<>();
+    /** Block -> Rückmelder, deren Symbol in derselben Zeile bzw. Spalte direkt neben dem Blocksymbol liegt. */
+    public final Map<String, List<String>> melderNebenBlock = new LinkedHashMap<>();
     /** Weichengruppen, die mehr als ein Weichenelement enthalten (Handbuch S. 108: nie zwei Weichen gruppieren). */
     public final List<String> weichenGruppenMehrfach = new ArrayList<>();
     /** Geschwindigkeitsmessungen (Menü Bearbeiten > Messungen). */
@@ -519,35 +525,183 @@ public final class Anlage {
      * Gleisbild: Gruppen unter switchboard/track. Direkte Kinder von track sind entweder Gruppen (block, turnout,
      * signal, ...) mit grid und Elementen oder freie Elemente mit vorangehendem grid. Frei liegende Gleise sind im
      * Editor schwarz; in einem gut definierten Gleisbild hat jedes Nicht-Weichen-Element eine Farbe (S. 108).
+     * Eine einzelne Weiche steht als turnout-item mit turnout name; eine gruppierte Weiche als Gruppe turnout name,
+     * ihre Gleise in derselben Gruppe (spitze Seite) oder in einer Gruppe mit state (Zweig). Lage im Raster: grid
+     * setzt das Feld, jedes weitere Element folgt in Richtung follow bzw. direction, size zählt die Felder.
      */
     private void liesGleisbild(Element switchboards) {
         Set<String> gleis = Set.of("straight-item", "curve-item", "buffer-item");
+        Map<String, Boolean> weicheMitGleis = new LinkedHashMap<>();
         for (Element sb : kinder(switchboards, "switchboard")) {
             Element track = kind(sb, "track");
             if (track == null) {
                 continue;
             }
+            gleisbildVorhanden = true;
             int frei = 0;
+            Raster r = new Raster();
             for (Element k : kinder(track, null)) {
                 String tag = k.getTagName();
-                if (gleis.contains(tag)) {
-                    frei++;
-                } else if (tag.equals("block")) {
-                    String n = k.getAttribute("name");
-                    bloeckeGezeichnet.add(n);
-                    if (!kinder(k, "direction-item").isEmpty()) {
-                        bloeckeMitPfeil.add(n);
-                    }
-                } else if (tag.equals("turnout")) {
-                    String n = k.getAttribute("name");
-                    if (kinder(k, "turnout-item").size() > 1 && !weichenGruppenMehrfach.contains(n)) {
-                        weichenGruppenMehrfach.add(n);
-                    }
+                if (tag.equals("grid")) {
+                    r.setze(k);
+                    continue;
                 }
+                if (k.hasAttribute("name") && !tag.endsWith("-item")) {
+                    // Gruppe: beginnt mit grid oder setzt die Zeichnung fort
+                    String n = k.getAttribute("name");
+                    if (kinder(k, null).isEmpty() || !kinder(k, null).get(0).getTagName().equals("grid")) {
+                        r.fortsetzen();
+                    }
+                    for (Element e : kinder(k, null)) {
+                        if (e.getTagName().equals("grid")) {
+                            r.setze(e);
+                        } else {
+                            r.lege(e, tag.equals("block") ? n : null);
+                        }
+                    }
+                    if (tag.equals("block")) {
+                        bloeckeGezeichnet.add(n);
+                        if (!kinder(k, "direction-item").isEmpty()) {
+                            bloeckeMitPfeil.add(n);
+                        }
+                    } else if (tag.equals("turnout")) {
+                        if (kinder(k, "turnout-item").size() > 1 && !weichenGruppenMehrfach.contains(n)) {
+                            weichenGruppenMehrfach.add(n);
+                        }
+                        boolean gleise = kinder(k, null).stream().anyMatch(e -> gleis.contains(e.getTagName()));
+                        weicheMitGleis.merge(n, gleise, Boolean::logicalOr);
+                    }
+                    continue;
+                }
+                if (gleis.contains(tag)) {
+                    frei += groesse(k);
+                }
+                r.lege(k, null);
             }
             if (frei > 0) {
                 String titel = leer(sb.getAttribute("title"));
                 gleiseOhneGruppe.merge(titel == null ? "?" : titel, frei, Integer::sum);
+            }
+            r.melderNebenBlock(melderNebenBlock);
+        }
+        weicheMitGleis.forEach((n, g) -> {
+            if (!g) {
+                weichenGruppeOhneGleis.add(n);
+            }
+        });
+    }
+
+    private static int groesse(Element e) {
+        try {
+            return Math.max(1, Integer.parseInt(e.getAttribute("size")));
+        } catch (NumberFormatException ex) {
+            return 1;
+        }
+    }
+
+    /** Rasterfelder der Gleisbildelemente eines Gleisbilds (nur gerade Richtungen werden für den Abstand genutzt). */
+    private static final class Raster {
+        private int x, y;
+        private boolean gesetzt;
+        private int[] schritt;
+        private final List<Object[]> bloecke = new ArrayList<>();   // name, richtung, felder
+        private final List<Object[]> melder = new ArrayList<>();    // name, felder
+
+        private static int[] vektor(String r) {
+            if (r == null) {
+                return null;
+            }
+            return switch (r) {
+                case "E" -> new int[]{1, 0};
+                case "W" -> new int[]{-1, 0};
+                case "N" -> new int[]{0, -1};
+                case "S" -> new int[]{0, 1};
+                case "NE" -> new int[]{1, -1};
+                case "NW" -> new int[]{-1, -1};
+                case "SE" -> new int[]{1, 1};
+                case "SW" -> new int[]{-1, 1};
+                default -> null;
+            };
+        }
+
+        void setze(Element grid) {
+            try {
+                x = Integer.parseInt(grid.getAttribute("gridX"));
+                y = Integer.parseInt(grid.getAttribute("gridY"));
+                gesetzt = true;
+            } catch (NumberFormatException ex) {
+                gesetzt = false;
+            }
+            schritt = null;
+        }
+
+        void fortsetzen() {
+            // Position und Schritt bleiben vom vorigen Element erhalten
+        }
+
+        void lege(Element e, String block) {
+            if (!gesetzt) {
+                return;
+            }
+            if (schritt != null) {
+                x += schritt[0];
+                y += schritt[1];
+            }
+            String richtung = e.getAttribute("direction");
+            int[] d = vektor(richtung);
+            if (d == null) {
+                d = new int[]{1, 0};
+            }
+            int n = groesse(e);
+            List<int[]> felder = new ArrayList<>();
+            for (int k = 0; k < n; k++) {
+                felder.add(new int[]{x + d[0] * k, y + d[1] * k});
+            }
+            int[] letztes = felder.get(felder.size() - 1);
+            x = letztes[0];
+            y = letztes[1];
+            int[] f = vektor(e.hasAttribute("follow") ? e.getAttribute("follow") : richtung);
+            schritt = f == null ? d : f;
+            String tag = e.getTagName();
+            if (tag.equals("block-item") && block != null) {
+                bloecke.add(new Object[]{block, richtung, felder});
+            } else if (tag.equals("feedback-item")) {
+                Element fb = kind(e, "feedback");
+                if (fb != null && fb.hasAttribute("name")) {
+                    melder.add(new Object[]{fb.getAttribute("name"), felder});
+                }
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        void melderNebenBlock(Map<String, List<String>> ziel) {
+            for (Object[] b : bloecke) {
+                String r = (String) b[1];
+                boolean waagerecht = r.equals("E") || r.equals("W");
+                boolean senkrecht = r.equals("N") || r.equals("S");
+                if (!waagerecht && !senkrecht) {
+                    continue;   // diagonal: Lage nicht sicher genug
+                }
+                List<int[]> bf = (List<int[]>) b[2];
+                for (Object[] m : melder) {
+                    for (int[] mf : (List<int[]>) m[1]) {
+                        boolean neben = false;
+                        for (int[] f : bf) {
+                            if (waagerecht && mf[1] == f[1] && Math.abs(mf[0] - f[0]) == 1) {
+                                neben = true;
+                            } else if (senkrecht && mf[0] == f[0] && Math.abs(mf[1] - f[1]) == 1) {
+                                neben = true;
+                            }
+                        }
+                        boolean aufBlock = bf.stream().anyMatch(f -> f[0] == mf[0] && f[1] == mf[1]);
+                        if (neben && !aufBlock) {
+                            List<String> l = ziel.computeIfAbsent((String) b[0], k -> new ArrayList<>());
+                            if (!l.contains((String) m[0])) {
+                                l.add((String) m[0]);
+                            }
+                        }
+                    }
+                }
             }
         }
     }

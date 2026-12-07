@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<train-control xmlns="http://www.berros.eu/xml/train" version="6.0.5-b311" os="Windows 11" arch="amd64" cores="24" java="21.0.13.1" vendor="BellSoft">
+  <settings>
+    <scale>160.0</scale>
+    <options/>
+    <train control="automatic" gauge="n">
+      <speeds max="100.0" expected-stop="30.0" restricted="50.0" brake="20.0" station="40.0" shunt="30.0" unit="km_h" factor="10.0"/>
+      <options>
+        <option>correct_with_railcom</option>
+      </options>
+    </train>
+    <car>
+      <options/>
+    </car>
+  </settings>
+  <clock day="saturday" time="00:36:43">
+    <configuration factor="1" start="05:00:00" end="01:00:00"/>
+  </clock>
+  <control-items>
+    <interfaces count="1">
+      <interface name="sdfsdfdf" type="demo">
+        <control>
+          <type>vehicles</type>
+          <type>accessories</type>
+          <type>feedbacks</type>
+          <type>boosters</type>
+        </control>
+        <options>
+          <option>stop_on_disconnect</option>
+          <option>init_vehicles</option>
+          <option>init_accessories</option>
+        </options>
+        <accessory protocol="dcc" switching-time="250" switch-pause="25"/>
+        <feedback-delay off="250" unit="ms"/>
+      </interface>
+    </interfaces>
+    <accessories count="1">
+      <turnout name="sfsdfsdf" type="left" state="straight">
+        <interface name="sdfsdfdf" address="5"/>
+        <options/>
+      </turnout>
+    </accessories>
+  </control-items>
+  <control-state sound-muted="false"/>
+  <switchboards count="1">
+    <switchboard gridWidth="20" gridHeight="10" count="2" title="Haupt" active="true">
+      <key-mappings/>
+      <track>
+        <turnout name="sfsdfsdf">
+          <grid gridX="8" gridY="4"/>
+          <turnout-item direction="E" type="left"/>
+        </turnout>
+        <turnout name="sfsdfsdf" state="straight">
+          <straight-item direction="W"/>
+        </turnout>
+      </track>
+    </switchboard>
+  </switchboards>
+</train-control>

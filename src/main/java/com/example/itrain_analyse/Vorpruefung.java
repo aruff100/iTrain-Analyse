@@ -2215,7 +2215,7 @@ public final class Vorpruefung {
      * Gruppe (S. 108). Die Lage im Raster (welche Seite der Weiche, Gleise zwischen zwei Weichen) wird nicht geprüft.
      */
     void pruefungGleisbild() {
-        if (a.bloeckeGezeichnet.isEmpty()) {
+        if (!a.gleisbildVorhanden) {
             return;
         }
         List<String> ohnePfeil = new ArrayList<>();
@@ -2261,12 +2261,45 @@ public final class Vorpruefung {
                     t("Diese Gleiselemente gehören weder zu einem Block noch zu einer Weiche und erscheinen im "
                             + "Editor schwarz. In einem gut definierten Gleisbild hat jedes Gleis außer den Weichen "
                             + "eine Farbe; Gleise zwischen Weichen werden einer Weiche zugeordnet, möglichst auf der "
-                            + "spitzen Seite. Reine Ziergleise ohne Verbindung sind kein Fehler. Anzahl je Gleisbild: ",
+                            + "spitzen Seite. Reine Ziergleise ohne Verbindung sind kein Fehler. Anzahl Felder je "
+                            + "Gleisbild: ",
                             "These track elements belong neither to a block nor to a turnout and appear black in "
                                     + "the editor. In a well-defined track plan every track except the turnouts has a "
                                     + "colour; tracks between turnouts are assigned to a turnout, preferably on the "
-                                    + "pointed side. Decorative tracks without a connection are not a fault. Number "
-                                    + "per track plan: ") + String.join("; ", teile) + ".", "S. 107–108", false, null);
+                                    + "pointed side. Decorative tracks without a connection are not a fault. Number of "
+                                    + "cells per track plan: ") + String.join("; ", teile) + ".", "S. 107–108", false, null);
+        }
+        if (!a.weichenGruppeOhneGleis.isEmpty()) {
+            befund(0, Art.ANMERKUNG, t("Weiche als gruppiert gespeichert, ohne zugeordnete Gleise",
+                            "Turnout saved as grouped, without assigned tracks"),
+                    t(a.weichenGruppeOhneGleis.size() + " Weichen sind im Gleisbild als Gruppe gespeichert und "
+                            + "erscheinen im Editor lila, ihnen ist aber kein Gleis zugeordnet. Laut Handbuch sind "
+                            + "Weichen schwarz, oder lila, wenn ihnen Gleiselemente zugeordnet sind. Handlung: Im "
+                            + "Gleisbildeditor die Weiche auswählen, Umschalt + G drücken, „Übernehmen“ und speichern "
+                            + "(vermutlich; danach ist die Weiche wieder als Einzelelement gespeichert): ",
+                            a.weichenGruppeOhneGleis.size() + " turnouts are saved as a group in the track plan "
+                                    + "and appear purple in the editor, but no track is assigned to them. According to "
+                                    + "the manual turnouts are black, or purple if track elements are assigned. Action: "
+                                    + "in the track plan editor select the turnout, press Shift + G, “Apply” and save "
+                                    + "(presumably; the turnout is then saved as a single element again): ")
+                            + liste(a.weichenGruppeOhneGleis) + ".", "S. 108", false, null);
+        }
+        if (!a.melderNebenBlock.isEmpty()) {
+            List<String> teile = new ArrayList<>();
+            a.melderNebenBlock.forEach((b, m) -> teile.add(b + " (" + String.join(", ", m) + ")"));
+            befund(0, Art.ANMERKUNG, t("Rückmeldesymbol direkt neben dem Blocksymbol",
+                            "Feedback symbol directly next to the block symbol"),
+                    t("Bei " + teile.size() + " Blöcken liegt ein Rückmeldesymbol direkt neben dem Blocksymbol. "
+                            + "Steht ein Zug im Block, kann sein Name das Symbol verdecken; in der Simulation lässt "
+                            + "sich der Rückmelder dann nicht anklicken. Erfahrung aus dem Forum, nicht aus dem "
+                            + "Handbuch: links und rechts des Blocksymbols zwei normale Gleise zeichnen. Handlung: Im "
+                            + "Gleisbildeditor Blocksymbol oder Rückmelder um mindestens ein Feld verschieben: ",
+                            "For " + teile.size() + " blocks a feedback symbol lies directly next to the block "
+                                    + "symbol. When a train is in the block, its name can cover the symbol; in "
+                                    + "simulation the feedback can then not be clicked. Experience from the forum, not "
+                                    + "from the manual: draw two normal tracks left and right of the block symbol. "
+                                    + "Action: in the track plan editor move the block symbol or the feedback by at "
+                                    + "least one cell: ") + liste(teile) + ".", "S. 107", false, null);
         }
     }
 
