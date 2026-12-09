@@ -533,4 +533,32 @@ class VorpruefungTest {
         assertTrue(befund(Vorpruefung.pruefe(Anlage.lies(f), true, false, false),
                 "Funktion wird am Routenende durch die Stopp-Aktion des Zuges ausgeschaltet") == null);
     }
+
+    @Test
+    void freigabeDurchMelderOhneMelderHinterDerEinfahrt(@TempDir Path dir) throws IOException {
+        // B: einziger Rückmelder an Position 0, „Freigabe durch Rückmelder“ auf Next -> Hinweis
+        // A: Rückmelder an Position -0.64 -> Anmerkung negative Position
+        Path f = dir.resolve("a.tcd");
+        Files.writeString(f, TCD
+                .replace("<next><side-block><turnout name=\"W1\">", "<next feedback_release=\"true\"><side-block><turnout name=\"W1\">")
+                .replace("<feedback name=\"M-A\" position=\"0.0\"/>", "<feedback name=\"M-A\" position=\"-0.64\"/>"),
+                StandardCharsets.UTF_8);
+        Vorpruefung.Ergebnis e = Vorpruefung.pruefe(Anlage.lies(f), true, false, false);
+        Vorpruefung.Befund fr = befund(e, "„Freigabe durch Rückmelder“ ohne Rückmelder hinter der Einfahrt");
+        assertEquals("B", fr.tabelle().zeilen().get(0).get(0));
+        assertEquals(1, fr.tabelle().zeilen().size());
+        assertTrue(befund(e, "Rückmelder mit negativer Position").text().contains("A (M-A: -0.64 cm)"));
+    }
+
+    @Test
+    void freigabeDurchMelderMitMelderHintenKeinBefund(@TempDir Path dir) throws IOException {
+        // Rückmelder bei 50 cm: Freigabe über Rückmelder möglich
+        Path f = dir.resolve("a.tcd");
+        Files.writeString(f, TCD
+                .replace("<next><side-block><turnout name=\"W1\">", "<next feedback_release=\"true\"><side-block><turnout name=\"W1\">")
+                .replace("<feedback name=\"M-B\" position=\"0.0\"/>", "<feedback name=\"M-B\" position=\"50.0\"/>"),
+                StandardCharsets.UTF_8);
+        Vorpruefung.Ergebnis e = Vorpruefung.pruefe(Anlage.lies(f), true, false, false);
+        assertFalse(e.befunde().stream().anyMatch(b -> b.titel().startsWith("„Freigabe durch Rückmelder“")));
+    }
 }

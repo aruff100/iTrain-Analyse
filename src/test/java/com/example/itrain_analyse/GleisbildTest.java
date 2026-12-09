@@ -51,4 +51,26 @@ class GleisbildTest {
         assertTrue(b.weichenGruppeOhneGleis.isEmpty());
         assertTrue(hat(Vorpruefung.pruefe(b, true, false, false), "Gleise ohne Gruppe im Gleisbild"));
     }
+
+    @Test
+    void verlaengerterMelderZeigtSymbolNurImErstenFeld() throws IOException {
+        // B1: Melder mit 3 Feldern vor und 1 Feld hinter dem Block (3 Felder): je 2 Gleisstücke Abstand
+        // B2: Melder mit 1 Feld unmittelbar vor dem Blocksymbol
+        Anlage a = lies("melder_verlaengert");
+        assertTrue(!a.melderNebenBlock.containsKey("B1"));
+        assertEquals(java.util.List.of("R3"), a.melderNebenBlock.get("B2"));
+    }
+
+    @Test
+    void bahnhofOhneBloeckeUndRahmenNebenDenGleisen() throws IOException {
+        // S1: Rahmen umfasst B1; S2: Rahmen liegt neben B2; S3: Bahnhof ohne Blöcke
+        Anlage a = lies("bahnhof_rahmen");
+        assertTrue(a.bahnhofRahmenBloecke.get("S1").contains("B1"));
+        assertTrue(a.bahnhofRahmenBloecke.get("S2").isEmpty());
+        Vorpruefung.Ergebnis e = Vorpruefung.pruefe(a, true, false, false);
+        assertTrue(e.befunde().stream().anyMatch(b -> b.titel().equals("Bahnhof ohne Blöcke")
+                && b.text().contains("S3") && !b.text().contains("S1")));
+        assertTrue(e.befunde().stream().anyMatch(b -> b.titel().equals("Bahnhofsrahmen umfasst keinen Block des Bahnhofs")
+                && b.text().contains("S2") && !b.text().contains("S1")));
+    }
 }

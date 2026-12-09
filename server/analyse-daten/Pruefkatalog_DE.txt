@@ -1,4 +1,4 @@
-# iTrain-Analyse 2.0.8 – Prüfkatalog der Kurzprüfung (ohne KI)
+# iTrain-Analyse 2.0.9 – Prüfkatalog der Kurzprüfung (ohne KI)
 # Erzeugt von "gradlew pruefKatalog" aus dem Programmcode – nicht von Hand ändern.
 # Zweck: Vergleich mit dem Prompt. Was hier fehlt, prüft nur die KI.
 # Modus: F = Fortgeschrittener Modus (Kurzprüfung mit Prüfbericht), A = Anfänger-Modus (Runden).
@@ -75,6 +75,10 @@ V65 | 4 | HINWEIS | Mehrere Weichen in einer Gruppe | S. 108 | F, A
 V66 | 0 | ANMERKUNG | Gleise ohne Gruppe im Gleisbild | S. 107–108 | F, A
 V67 | 0 | ANMERKUNG | Weiche als gruppiert gespeichert, ohne zugeordnete Gleise | S. 108 | F, A
 V68 | 0 | ANMERKUNG | Rückmeldesymbol direkt neben dem Blocksymbol | S. 107 | F, A
+V69 | 4 | HINWEIS | Bahnhof ohne Blöcke | S. 123–124 | F, A
+V70 | 0 | ANMERKUNG | Bahnhofsrahmen umfasst keinen Block des Bahnhofs | S. 123–124 | F, A
+V71 | 2 | HINWEIS | „Freigabe durch Rückmelder“ ohne Rückmelder hinter der Einfahrt | S. 117–118 | F, A
+V72 | 0 | ANMERKUNG | Rückmelder mit negativer Position | S. 115 | F, A
 D01 | – | DIAGNOSE | Rückmelder in Block und Weiche zugleich | – | A
 D02 | – | DIAGNOSE | Signal in mehreren Blöcken | – | A
 D03 | – | DIAGNOSE | Rückmelder in mehreren Blöcken | – | A

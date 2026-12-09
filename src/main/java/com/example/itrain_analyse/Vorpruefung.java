@@ -95,6 +95,8 @@ public final class Vorpruefung {
         v.pruefungMessungen();
         v.pruefungFunktionAmRoutenende();
         v.pruefungGleisbild();
+        v.pruefungBahnhoefe();
+        v.pruefungFreigabeDurchMelder();
         int routen = v.routen();
         Tabelle zt = null;
         List<String> zh = new ArrayList<>();
@@ -2300,6 +2302,131 @@ public final class Vorpruefung {
                                     + "from the manual: draw two normal tracks left and right of the block symbol. "
                                     + "Action: in the track plan editor move the block symbol or the feedback by at "
                                     + "least one cell: ") + liste(teile) + ".", "S. 107", false, null);
+        }
+    }
+
+    /** Bahnhöfe ohne Blöcke und Bahnhofselemente, deren Rahmen keinen Block des Bahnhofs umfasst (S. 123–124). */
+    void pruefungBahnhoefe() {
+        List<String> leer = a.bahnhoefe.stream().filter(b -> b.bloecke().isEmpty()).map(Anlage.Bahnhof::name)
+                .toList();
+        if (!leer.isEmpty()) {
+            befund(4, Art.HINWEIS, t("Bahnhof ohne Blöcke", "Station without blocks"),
+                    t("Diese Bahnhöfe enthalten keinen Block. Ein Bahnhof besteht aus einer Menge an Blöcken; ohne "
+                            + "Block ist er ohne Funktion, Routen mit diesem Bahnhof finden kein Ziel. Handlung: Bahnhof "
+                            + "öffnen und auf der Registerkarte „Blöcke“ die Blöcke eintragen oder „Automatisches "
+                            + "Ausfüllen“ nutzen, oder den Bahnhof löschen: ",
+                            "These stations contain no block. A station consists of a set of blocks; without a block "
+                                    + "it has no function, and routes with this station find no destination. Action: "
+                                    + "open the station and enter the blocks on the “Blocks” tab or use “Automatic "
+                                    + "fill”, or delete the station: ") + liste(leer) + ".", "S. 123–124", false, null);
+        }
+        List<String> rahmen = new ArrayList<>();
+        for (Anlage.Bahnhof b : a.bahnhoefe) {
+            Set<String> eigene = new LinkedHashSet<>();
+            b.bloecke().forEach(x -> eigene.add(x.block()));
+            Set<String> gezeichnet = a.bahnhofRahmenGleisbildBloecke.getOrDefault(b.name(), Set.of());
+            Set<String> drin = a.bahnhofRahmenBloecke.getOrDefault(b.name(), Set.of());
+            boolean imGleisbild = eigene.stream().anyMatch(gezeichnet::contains);
+            boolean imRahmen = eigene.stream().anyMatch(drin::contains);
+            if (imGleisbild && !imRahmen) {
+                rahmen.add(b.name());
+            }
+        }
+        if (!rahmen.isEmpty()) {
+            befund(0, Art.ANMERKUNG, t("Bahnhofsrahmen umfasst keinen Block des Bahnhofs",
+                            "Station frame encloses no block of the station"),
+                    t("Der Rahmen des Bahnhofselements liegt im Gleisbild neben den Gleisen und umfasst keinen der "
+                            + "Blöcke dieses Bahnhofs. Der Bahnhof selbst ist davon nicht betroffen, der Rahmen zeigt "
+                            + "dann aber nicht an, wo er liegt, und „Automatisches Ausfüllen“ findet keine Blöcke im "
+                            + "Gebiet des Bahnhofs. Handlung: Im Gleisbildeditor das Bahnhofselement so vergrößern oder "
+                            + "verschieben, dass es die Bahnhofsgleise umfasst: ",
+                            "The frame of the station element lies next to the tracks in the track plan and encloses "
+                                    + "none of the blocks of this station. The station itself is not affected, but the "
+                                    + "frame then does not show where it is, and “Automatic fill” finds no blocks in the "
+                                    + "station area. Action: in the track plan editor enlarge or move the station element "
+                                    + "so that it encloses the station tracks: ") + liste(rahmen) + ".",
+                    "S. 123–124", false, null);
+        }
+    }
+
+    /**
+     * „Freigabe durch Rückmelder“: Der Block dahinter wird erst frei, wenn der Zug einen Rückmelder erreicht, dessen
+     * Position größer ist als die Zuglänge (Handbuch S. 117–118). Liegt kein Rückmelder des Blocks in Fahrtrichtung
+     * hinter der Einfahrt, geschieht das nie; nur nach einem Halt im Block rechnet iTrain über die Position (Forum
+     * t=30687). Dazu Rückmelder mit negativer Position (vor dem Blockanfang).
+     */
+    void pruefungFreigabeDurchMelder() {
+        Map<String, Double> melderLaenge = new HashMap<>();
+        a.melder.forEach(m -> {
+            if (m.laenge() != null) {
+                melderLaenge.put(m.name(), m.laenge());
+            }
+        });
+        List<List<String>> ohne = new ArrayList<>();
+        a.freigabeDurchMelder.forEach((name, seiten) -> {
+            Anlage.Block b = a.bloecke.get(name);
+            if (b == null || !b.aktiv() || b.melder().isEmpty()
+                    || b.melder().stream().anyMatch(m -> m.position() == null)) {
+                return;
+            }
+            for (String seite : seiten) {
+                double weitester = Double.NEGATIVE_INFINITY;
+                boolean bekannt = true;
+                for (Anlage.BlockMelder m : b.melder()) {
+                    if (seite.equals("next")) {
+                        weitester = Math.max(weitester, m.position());
+                    } else {
+                        Double l = melderLaenge.get(m.name());
+                        if (l == null || b.laenge() == null) {
+                            bekannt = false;
+                            break;
+                        }
+                        weitester = Math.max(weitester, b.laenge() - m.position() - l);
+                    }
+                }
+                if (bekannt && weitester <= 0.5) {
+                    ohne.add(List.of(name, seite(seite), b.melder().size() + ""));
+                }
+            }
+        });
+        if (!ohne.isEmpty()) {
+            Tabelle tab = new Tabelle(List.of(t("Block", "Block"), t("Blockseite", "Block side"),
+                    t("Rückmelder", "Feedbacks")), ohne);
+            befund(2, Art.HINWEIS, t("„Freigabe durch Rückmelder“ ohne Rückmelder hinter der Einfahrt",
+                            "“Release by feedback” without a feedback beyond the entry"),
+                    t("Bei diesen Blockseiten ist „Freigabe durch Rückmelder“ angehakt. Der Block dahinter wird dann erst "
+                            + "frei, wenn der Zug einen Rückmelder erreicht, dessen Position größer ist als die "
+                            + "Zuglänge. Hier liegen alle Rückmelder des Blocks an der Einfahrt, das geschieht also "
+                            + "nie; nur wenn der Zug im Block hält, gibt iTrain über die Position frei. Fährt der Zug "
+                            + "durch, bleibt der Block dahinter belegt. Handlung: im Blockeditor auf dieser Seite "
+                            + "„Freigabe durch Rückmelder“ abwählen oder einen Rückmelder kurz vor der Stopp-Position "
+                            + "einbauen.",
+                            "On these block sides “Release by feedback” is checked. The block behind is then only "
+                                    + "released when the train reaches a feedback whose position is greater than the "
+                                    + "train length. Here all feedbacks of the block lie at the entry, so this never "
+                                    + "happens; only if the train stops in the block does iTrain release by position. "
+                                    + "If the train runs through, the block behind stays occupied. Action: in the block "
+                                    + "editor uncheck “Release by feedback” on this side or add a feedback shortly "
+                                    + "before the stop position."), "S. 117–118", false, tab);
+        }
+        List<String> negativ = new ArrayList<>();
+        for (Anlage.Block b : a.bloecke.values()) {
+            for (Anlage.BlockMelder m : b.melder()) {
+                if (m.position() != null && m.position() < 0) {
+                    negativ.add(b.name() + " (" + m.name() + ": " + String.format(Locale.ROOT, "%.2f", m.position())
+                            + " cm)");
+                }
+            }
+        }
+        if (!negativ.isEmpty()) {
+            befund(0, Art.ANMERKUNG, t("Rückmelder mit negativer Position", "Feedback with a negative position"),
+                    t("Diese Rückmelder beginnen vor dem Blockanfang. Meist ist das ein Mess- oder Eingabefehler; "
+                            + "iTrain rechnet die Position des Zuges ab dem Rückmelder. Handlung: Position im Blockeditor "
+                            + "prüfen, in der Regel 0: ",
+                            "These feedbacks start before the beginning of the block. Usually this is a measuring or "
+                                    + "input error; iTrain calculates the train position from the feedback. Action: check "
+                                    + "the position in the block editor, usually 0: ") + liste(negativ) + ".",
+                    "S. 115", true, null);
         }
     }
 

@@ -209,6 +209,12 @@ public final class Anlage {
     public final List<String> weichenGruppeOhneGleis = new ArrayList<>();
     /** Block -> Rückmelder, deren Symbol in derselben Zeile bzw. Spalte direkt neben dem Blocksymbol liegt. */
     public final Map<String, List<String>> melderNebenBlock = new LinkedHashMap<>();
+    /** Block -> Seiten ("prev"/"next") mit der Option „Freigabe durch Rückmelder“ (feedback_release, S. 117–118). */
+    public final Map<String, Set<String>> freigabeDurchMelder = new LinkedHashMap<>();
+    /** Bahnhof -> Blöcke, die im Rahmen seines Bahnhofselements liegen (Handbuch S. 123–124). */
+    public final Map<String, Set<String>> bahnhofRahmenBloecke = new LinkedHashMap<>();
+    /** Bahnhof -> alle Blöcke, die in einem Gleisbild mit seinem Bahnhofselement gezeichnet sind. */
+    public final Map<String, Set<String>> bahnhofRahmenGleisbildBloecke = new LinkedHashMap<>();
     /** Weichengruppen, die mehr als ein Weichenelement enthalten (Handbuch S. 108: nie zwei Weichen gruppieren). */
     public final List<String> weichenGruppenMehrfach = new ArrayList<>();
     /** Geschwindigkeitsmessungen (Menü Bearbeiten > Messungen). */
@@ -258,6 +264,12 @@ public final class Anlage {
                     richtung(kind(e, "next"), "next"), optionen(e), leer(e.getAttribute("direction")),
                     leer(e.getAttribute("polarity")));
             bloecke.put(b.name(), b);
+            for (String seite : List.of("prev", "next")) {
+                Element r = kind(e, seite);
+                if (r != null && "true".equals(r.getAttribute("feedback_release"))) {
+                    freigabeDurchMelder.computeIfAbsent(b.name(), k -> new LinkedHashSet<>()).add(seite);
+                }
+            }
             Element bo = kind(e, "booster");
             if (bo != null && !bo.getAttribute("name").isEmpty()) {
                 boosterBloecke.computeIfAbsent(bo.getAttribute("name"), k -> new ArrayList<>()).add(b.name());
@@ -583,6 +595,16 @@ public final class Anlage {
                 gleiseOhneGruppe.merge(titel == null ? "?" : titel, frei, Integer::sum);
             }
             r.melderNebenBlock(melderNebenBlock);
+            // Bahnhofselemente stehen unter switchboard/other, mit eigenem grid vor jedem Element
+            int[] pos = null;
+            for (Element k : kinder(kind(sb, "other"), null)) {
+                if (k.getTagName().equals("grid")) {
+                    pos = new int[]{Raster.zahl0(k.getAttribute("gridX")), Raster.zahl0(k.getAttribute("gridY"))};
+                } else if (k.getTagName().equals("station-item") && pos != null) {
+                    r.rahmen(k, pos[0], pos[1]);
+                }
+            }
+            r.bahnhofRahmen(bahnhofRahmenBloecke, bahnhofRahmenGleisbildBloecke);
         }
         weicheMitGleis.forEach((n, g) -> {
             if (!g) {
@@ -606,6 +628,8 @@ public final class Anlage {
         private int[] schritt;
         private final List<Object[]> bloecke = new ArrayList<>();   // name, richtung, felder
         private final List<Object[]> melder = new ArrayList<>();    // name, felder
+        private final Map<String, List<int[]>> blockFelder = new LinkedHashMap<>();
+        private final List<Object[]> rahmen = new ArrayList<>();    // bahnhof, x, y, breite, höhe
 
         private static int[] vektor(String r) {
             if (r == null) {
@@ -662,14 +686,65 @@ public final class Anlage {
             y = letztes[1];
             int[] f = vektor(e.hasAttribute("follow") ? e.getAttribute("follow") : richtung);
             schritt = f == null ? d : f;
+            // Bei verlängerten Elementen (size > 1) zeichnet iTrain das Symbol nur im ersten Feld,
+            // die übrigen Felder sind normale Gleisstücke (geprüft am Gleisbild, 09.12.2026).
+            List<int[]> symbol = List.of(felder.get(0));
             String tag = e.getTagName();
+            if (tag.equals("station-item")) {
+                rahmen(e, felder.get(0)[0], felder.get(0)[1]);
+            }
+            if (block != null) {
+                blockFelder.computeIfAbsent(block, k -> new ArrayList<>()).addAll(felder);
+            }
             if (tag.equals("block-item") && block != null) {
-                bloecke.add(new Object[]{block, richtung, felder});
+                bloecke.add(new Object[]{block, richtung, symbol});
             } else if (tag.equals("feedback-item")) {
                 Element fb = kind(e, "feedback");
                 if (fb != null && fb.hasAttribute("name")) {
-                    melder.add(new Object[]{fb.getAttribute("name"), felder});
+                    melder.add(new Object[]{fb.getAttribute("name"), symbol});
                 }
+            }
+        }
+
+        static int zahl0(String w) {
+            try {
+                return Integer.parseInt(w);
+            } catch (NumberFormatException ex) {
+                return Integer.MIN_VALUE / 2;
+            }
+        }
+
+        void rahmen(Element e, int x0, int y0) {
+            Element st = kind(e, "station");
+            if (st != null && st.hasAttribute("name")) {
+                rahmen.add(new Object[]{st.getAttribute("name"), x0, y0,
+                        zahl(e.getAttribute("gridWidth")), zahl(e.getAttribute("gridHeight"))});
+            }
+        }
+
+        private static int zahl(String w) {
+            try {
+                return Math.max(1, Integer.parseInt(w));
+            } catch (NumberFormatException ex) {
+                return 1;
+            }
+        }
+
+        /** Welche Blöcke (beliebiges Feld der Blockgruppe) liegen im Rahmen eines Bahnhofselements. */
+        void bahnhofRahmen(Map<String, Set<String>> imRahmen, Map<String, Set<String>> imGleisbild) {
+            for (Object[] f : rahmen) {
+                String st = (String) f[0];
+                int x0 = (Integer) f[1], y0 = (Integer) f[2], w = (Integer) f[3], h = (Integer) f[4];
+                Set<String> drin = imRahmen.computeIfAbsent(st, k -> new LinkedHashSet<>());
+                imGleisbild.computeIfAbsent(st, k -> new LinkedHashSet<>()).addAll(blockFelder.keySet());
+                blockFelder.forEach((b, fs) -> {
+                    for (int[] c : fs) {
+                        if (c[0] >= x0 && c[0] < x0 + w && c[1] >= y0 && c[1] < y0 + h) {
+                            drin.add(b);
+                            break;
+                        }
+                    }
+                });
             }
         }
 

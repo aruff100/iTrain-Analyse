@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<train-control xmlns="http://www.berros.eu/xml/train" version="6.0.5-b311" os="Windows 11" arch="amd64" cores="24" java="21.0.13.1" vendor="BellSoft">
+  <settings>
+    <scale>160.0</scale>
+    <options/>
+    <train control="automatic" gauge="n">
+      <speeds max="100.0" expected-stop="30.0" restricted="50.0" brake="20.0" station="40.0" shunt="30.0" unit="km_h" factor="10.0"/>
+      <options>
+        <option>correct_with_railcom</option>
+      </options>
+    </train>
+    <car>
+      <options/>
+    </car>
+  </settings>
+  <clock day="saturday" time="00:35:49">
+    <configuration factor="1" start="05:00:00" end="01:00:00"/>
+  </clock>
+  <control-items>
+    <interfaces count="1">
+      <interface name="sdfsdfdf" type="demo">
+        <control>
+          <type>vehicles</type>
+          <type>accessories</type>
+          <type>feedbacks</type>
+          <type>boosters</type>
+        </control>
+        <options>
+          <option>stop_on_disconnect</option>
+          <option>init_vehicles</option>
+          <option>init_accessories</option>
+        </options>
+        <accessory protocol="dcc" switching-time="250" switch-pause="25"/>
+        <feedback-delay off="250" unit="ms"/>
+      </interface>
+    </interfaces>
+    <accessories count="1">
+      <turnout name="sfsdfsdf" type="left" state="straight">
+        <interface name="sdfsdfdf" address="5"/>
+        <options/>
+      </turnout>
+    </accessories>
+    <stations count="3">
+      <station name="S1" type="passengers" selection="order" state="normal">
+        <blocks count="1"><block name="B1" track="1"/></blocks>
+      </station>
+      <station name="S2" type="passengers" selection="order" state="normal">
+        <blocks count="1"><block name="B2" track="1"/></blocks>
+      </station>
+      <station name="S3" type="passengers" selection="order" state="normal">
+        <options/>
+      </station>
+    </stations>
+  </control-items>
+  <control-state sound-muted="false"/>
+  <switchboards count="1">
+    <switchboard gridWidth="20" gridHeight="10" count="1" title="Haupt" active="true">
+      <key-mappings/>
+      <track>
+        <block name="B1">
+          <grid gridX="2" gridY="2"/>
+          <straight-item size="2" direction="E"/>
+          <block-item size="3" direction="E"/>
+          <direction-item direction="E"/>
+        </block>
+        <block name="B2">
+          <grid gridX="2" gridY="8"/>
+          <straight-item size="2" direction="E"/>
+          <block-item size="3" direction="E"/>
+          <direction-item direction="E"/>
+        </block>
+      </track>
+      <other>
+        <grid gridX="3" gridY="1"/>
+        <station-item gridWidth="6" gridHeight="3">
+          <station name="S1"/>
+        </station-item>
+        <grid gridX="12" gridY="4"/>
+        <station-item gridWidth="3">
+          <station name="S2"/>
+        </station-item>
+      </other>
+    </switchboard>
+  </switchboards>
+</train-control>
