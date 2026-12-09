@@ -1,4 +1,4 @@
-# iTrain-Analyse 2.0.9 – Prüfkatalog der Kurzprüfung (ohne KI)
+# iTrain-Analyse 2.0.10 – Prüfkatalog der Kurzprüfung (ohne KI)
 # Erzeugt von "gradlew pruefKatalog" aus dem Programmcode – nicht von Hand ändern.
 # Zweck: Vergleich mit dem Prompt. Was hier fehlt, prüft nur die KI.
 # Modus: F = Fortgeschrittener Modus (Kurzprüfung mit Prüfbericht), A = Anfänger-Modus (Runden).
@@ -78,7 +78,10 @@ V68 | 0 | ANMERKUNG | Rückmeldesymbol direkt neben dem Blocksymbol | S. 107 | F
 V69 | 4 | HINWEIS | Bahnhof ohne Blöcke | S. 123–124 | F, A
 V70 | 0 | ANMERKUNG | Bahnhofsrahmen umfasst keinen Block des Bahnhofs | S. 123–124 | F, A
 V71 | 2 | HINWEIS | „Freigabe durch Rückmelder“ ohne Rückmelder hinter der Einfahrt | S. 117–118 | F, A
-V72 | 0 | ANMERKUNG | Rückmelder mit negativer Position | S. 115 | F, A
+V72 | 0 | ANMERKUNG | Rückmelder mit negativer Position | S. 117 | F, A
+V73 | 2 | FEHLER | Weiche innerhalb eines Blocks | S. 107 | F, A
+V74 | 2 | HINWEIS | Weichenweg endet ohne Block | S. 107; Forum (Xander Berkhout) | F, A
+V75 | 0 | ANMERKUNG | Mehrere Schnittstellen am selben Anschluss | – | F, A
 D01 | – | DIAGNOSE | Rückmelder in Block und Weiche zugleich | – | A
 D02 | – | DIAGNOSE | Signal in mehreren Blöcken | – | A
 D03 | – | DIAGNOSE | Rückmelder in mehreren Blöcken | – | A

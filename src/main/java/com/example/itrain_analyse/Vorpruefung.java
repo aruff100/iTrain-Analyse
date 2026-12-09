@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -97,6 +98,7 @@ public final class Vorpruefung {
         v.pruefungGleisbild();
         v.pruefungBahnhoefe();
         v.pruefungFreigabeDurchMelder();
+        v.pruefungBlockgrenzen();
         int routen = v.routen();
         Tabelle zt = null;
         List<String> zh = new ArrayList<>();
@@ -340,7 +342,8 @@ public final class Vorpruefung {
             }
         }
         List<String> freieBelegtmelder = a.melder.stream()
-                .filter(m -> !imBlock.contains(m.name()) && (m.typ() == null || m.typ().equals("occupancy")))
+                .filter(m -> !imBlock.contains(m.name()) && !a.zubehoerMelder.contains(m.name())
+                        && (m.typ() == null || m.typ().equals("occupancy")))
                 .map(Anlage.Melder::name).toList();
         List<List<String>> mehrfach = new ArrayList<>();
         bloeckeJeMelder.forEach((m, bl) -> {
@@ -365,10 +368,14 @@ public final class Vorpruefung {
         }
         long ohneBlock = a.melder.stream().filter(m -> !imBlock.contains(m.name())).count();
         ohne.add(t("Rückmelder: Adressen und doppelte Adressen je Schnittstelle geprüft; " + ohneBlock
-                + " Rückmelder ohne Block (bei Tasten-, Weichen- oder Systemmeldern kein Fehler)"
+                + " Rückmelder ohne Block (kein Fehler bei Rückmeldern, die nicht vom Typ Belegtmelder sind, z. B. "
+                + "Taste oder Sonstige, und bei Rückmeldern, die beim Zubehör eingetragen sind, z. B. Endposition "
+                + "einer Drehscheibe)"
                 + (freieBelegtmelder.isEmpty() ? "" : ", davon Belegtmelder: " + liste(freieBelegtmelder)) + ".",
                 "Feedbacks: addresses and duplicate addresses per interface checked; " + ohneBlock
-                        + " feedbacks without block (no error for key, turnout or system feedbacks)"
+                        + " feedbacks without block (no error for feedbacks that are not of type occupancy, e.g. "
+                        + "button or other, and for feedbacks entered at an accessory, e.g. end position of a "
+                        + "turntable)"
                         + (freieBelegtmelder.isEmpty() ? "" : ", of which occupancy feedbacks: "
                                 + liste(freieBelegtmelder)) + "."));
     }
@@ -2222,7 +2229,8 @@ public final class Vorpruefung {
         }
         List<String> ohnePfeil = new ArrayList<>();
         for (Anlage.Block b : a.bloecke.values()) {
-            if (b.aktiv() && a.bloeckeGezeichnet.contains(b.name()) && !a.bloeckeMitPfeil.contains(b.name())) {
+            if (b.aktiv() && a.bloeckeGezeichnet.contains(b.name()) && !a.bloeckeMitPfeil.contains(b.name())
+                    && !a.bloeckeBuehne.contains(b.name())) {
                 ohnePfeil.add(b.name());
             }
         }
@@ -2426,7 +2434,71 @@ public final class Vorpruefung {
                             "These feedbacks start before the beginning of the block. Usually this is a measuring or "
                                     + "input error; iTrain calculates the train position from the feedback. Action: check "
                                     + "the position in the block editor, usually 0: ") + liste(negativ) + ".",
-                    "S. 115", true, null);
+                    "S. 117", true, null);
+        }
+    }
+
+    /** Weichen im Block, Weichenwege ohne Block, mehrere Schnittstellen am selben Anschluss (Forum t=30687). */
+    void pruefungBlockgrenzen() {
+        List<List<String>> imBlock = new ArrayList<>();
+        a.weichenImBlock.forEach((b, w) -> {
+            Anlage.Block bl = a.bloecke.get(b);
+            if (bl == null || !"turnout".equals(bl.typ())) {
+                imBlock.add(List.of(b, String.join(", ", w)));
+            }
+        });
+        if (!imBlock.isEmpty()) {
+            Tabelle tab = new Tabelle(List.of(t("Block", "Block"), t("Weichen", "Turnouts")), imBlock);
+            befund(2, Art.FEHLER, t("Weiche innerhalb eines Blocks", "Turnout inside a block"),
+                    t("Im Gleisbild liegen diese Weichen zwischen Gleisen derselben Blockgruppe. Das Handbuch "
+                            + "verlangt, dass Weichen nicht zu einem Block gehören und immer die Grenze zwischen "
+                            + "zwei Blöcken bilden; sonst stimmen Belegung, Reservierung und Freigabe nicht. "
+                            + "Handlung: Blockgruppe im Gleisbildeditor so aufteilen, dass jede Weiche zwischen zwei "
+                            + "Blöcken liegt, und die Blockverbindungen neu ausfüllen.",
+                            "In the track plan these turnouts lie between tracks of the same block group. The manual "
+                                    + "requires that turnouts do not belong to a block and always form the border "
+                                    + "between two blocks; otherwise occupancy, reservation and release are wrong. "
+                                    + "Action: split the block group in the track plan editor so that every turnout "
+                                    + "lies between two blocks, and fill in the block connections again."),
+                    "S. 107", false, tab);
+        }
+        Map<String, Set<String>> ohneBlock = new TreeMap<>();
+        for (String[] w : a.weichenwegOhneBlock) {
+            ohneBlock.computeIfAbsent(w[2], k -> new TreeSet<>()).add(w[0] + " (" + seite(w[1]) + ")");
+        }
+        if (!ohneBlock.isEmpty()) {
+            List<List<String>> zeilen = new ArrayList<>();
+            ohneBlock.forEach((w, b) -> zeilen.add(List.of(w, String.join(", ", b))));
+            Tabelle tab = new Tabelle(List.of(t("Weiche", "Turnout"), t("Blockseiten", "Block sides")), zeilen);
+            befund(2, Art.HINWEIS, t("Weichenweg endet ohne Block", "Turnout path ends without a block"),
+                    t("In den Blockverbindungen endet ein Weg an dieser Weiche, ohne dass ein Block folgt. Meist "
+                            + "liegen dahinter Gleise zwischen Weichen, die zu keinem Block gehören, oder die Weichen "
+                            + "führen im Kreis zurück; für iTrain kann das wie ein Kurzschluss wirken. Ein Stumpfgleis "
+                            + "ist damit nicht gemeint. Handlung: zwischen den Weichen einen Block mit mindestens "
+                            + "einem Rückmelder anlegen und die Blockverbindungen neu ausfüllen.",
+                            "In the block connections a path ends at this turnout without a following block. Usually "
+                                    + "there are tracks between turnouts that belong to no block, or the turnouts lead "
+                                    + "back in a loop; for iTrain this can act like a short circuit. A dead-end track is "
+                                    + "not meant. Action: create a block with at least one feedback between the turnouts "
+                                    + "and fill in the block connections again."),
+                    "S. 107; Forum (Xander Berkhout)", true,
+                    tab);
+        }
+        List<String> doppelt = new ArrayList<>();
+        a.schnittstellenJeAnschluss.forEach((an, s) -> {
+            if (s.size() > 1) {
+                doppelt.add(an + ": " + String.join(", ", s));
+            }
+        });
+        if (!doppelt.isEmpty()) {
+            befund(0, Art.ANMERKUNG, t("Mehrere Schnittstellen am selben Anschluss",
+                            "Several interfaces on the same connection"),
+                    t("Diese Schnittstellen nutzen denselben Anschluss. Aktiv kann nur eine davon arbeiten; "
+                            + "doppelte Einträge sind verwirrend. Handlung: nicht benötigte Schnittstellen löschen: ",
+                            "These interfaces use the same connection. Only one of them can work when active; "
+                                    + "duplicate entries are confusing. Action: delete interfaces that are not needed: ")
+                            + liste(doppelt) + ".", "Forum (Xander Berkhout)", false,
+                    null);
         }
     }
 

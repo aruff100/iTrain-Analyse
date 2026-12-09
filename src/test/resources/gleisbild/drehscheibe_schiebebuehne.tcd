@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<train-control xmlns="http://www.berros.eu/xml/train" version="6.0.5-b311" os="Windows 11" arch="amd64" cores="24" java="21.0.13.1" vendor="BellSoft">
+  <settings>
+    <scale>160.0</scale>
+    <options/>
+    <train control="automatic" gauge="n">
+      <speeds max="100.0" expected-stop="30.0" restricted="50.0" brake="20.0" station="40.0" shunt="30.0" unit="km_h" factor="10.0"/>
+      <options>
+        <option>correct_with_railcom</option>
+      </options>
+    </train>
+    <car>
+      <options/>
+    </car>
+  </settings>
+  <clock day="saturday" time="05:02:04">
+    <configuration factor="1" start="05:00:00" end="01:00:00"/>
+  </clock>
+  <control-items>
+    <feedbacks count="4">
+      <feedback name="Endpos" type="occupancy" selected="false">
+        <interface/>
+        <options/>
+      </feedback>
+      <feedback name="B&#252;hne" type="occupancy" selected="false">
+        <length unit="cm">25.0</length>
+        <interface/>
+        <options/>
+      </feedback>
+      <feedback name="rm1" type="occupancy" selected="false">
+        <length unit="cm">80.0</length>
+        <interface/>
+        <options/>
+      </feedback>
+      <feedback name="R&gt;m2" type="occupancy" selected="false">
+        <length unit="cm">80.0</length>
+        <interface/>
+        <options/>
+      </feedback>
+      <feedback name="Schiebe1" type="occupancy" selected="false">
+        <length unit="cm">25.0</length>
+        <interface/>
+        <options/>
+      </feedback>
+    </feedbacks>
+    <accessories count="2">
+      <turntable name="sdfsdf" decoder="default" step-delay="1500" initial-state="1" state="37" state-delay="1000">
+        <interface>
+          <address nr="25" count="24"/>
+        </interface>
+        <options/>
+        <configuration count="2">
+          <parameter nr="13"/>
+          <parameter nr="37"/>
+        </configuration>
+        <connections max="48">
+          <connection step="12"/>
+          <connection step="36"/>
+        </connections>
+        <feedback name="Endpos"/>
+      </turntable>
+      <transfer-table name="Schib" decoder="bidib" step-delay="1500" state="1">
+        <interface address="30"/>
+        <options/>
+        <connections max="20">
+          <connection step="9" side="both"/>
+        </connections>
+      </transfer-table>
+    </accessories>
+    <blocks count="4">
+      <block name="Block links" direction="preferred" gauge="n" polarity="unknown">
+        <length unit="cm">80.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="1" unit="cm">
+          <feedback name="rm1" position="0.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="0.0" stop="0.0"/>
+          <side-block/>
+        </prev>
+        <next>
+          <positions unit="cm" clearance="0.0" stop="0.0"/>
+          <side-block/>
+        </next>
+      </block>
+      <block name="sfsdfdf" direction="preferred" gauge="n" polarity="unknown">
+        <length unit="cm">80.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="1" unit="cm">
+          <feedback name="R&gt;m2" position="0.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="0.0" stop="0.0"/>
+          <side-block/>
+        </prev>
+        <next>
+          <positions unit="cm" clearance="0.0" stop="0.0"/>
+          <side-block/>
+        </next>
+      </block>
+      <block name="Scheibe" direction="preferred" gauge="n" polarity="unknown">
+        <length unit="cm">25.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="1" unit="cm">
+          <feedback name="B&#252;hne" position="0.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="0.0" stop="0.0"/>
+          <side-block>
+            <turntable name="sdfsdf" side="prev">
+              <block name="sfsdfdf" choice="preferred"/>
+              <block name="Block links" choice="preferred"/>
+            </turntable>
+          </side-block>
+        </prev>
+        <next>
+          <positions unit="cm" clearance="0.0" stop="0.0"/>
+          <side-block>
+            <turntable name="sdfsdf" side="next">
+              <block name="sfsdfdf" choice="preferred"/>
+              <block name="Block links" choice="preferred"/>
+            </turntable>
+          </side-block>
+        </next>
+      </block>
+      <block name="Schiebeb&#252;hne" direction="preferred" gauge="n" polarity="unknown">
+        <length unit="cm">25.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="1" unit="cm">
+          <feedback name="Schiebe1" position="0.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="0.0" stop="0.0"/>
+          <side-block/>
+        </prev>
+        <next>
+          <positions unit="cm" clearance="0.0" stop="0.0"/>
+          <side-block/>
+        </next>
+      </block>
+    </blocks>
+  </control-items>
+  <control-state sound-muted="false">
+    <blocks count="4"/>
+  </control-state>
+  <switchboards count="1">
+    <switchboard gridWidth="41" gridHeight="16" count="17" title="Haupt" active="true">
+      <key-mappings/>
+      <track>
+        <block name="Block links">
+          <grid gridX="14" gridY="6"/>
+          <straight-item size="3" direction="W"/>
+          <feedback-item size="3" direction="W">
+            <feedback name="rm1"/>
+          </feedback-item>
+          <block-item size="3" direction="W"/>
+        </block>
+        <block name="Scheibe">
+          <grid gridX="14" gridY="3"/>
+          <turntable-item gridWidth="9" gridHeight="7" side="left">
+            <turntable name="sdfsdf"/>
+            <feedback name="B&#252;hne"/>
+          </turntable-item>
+        </block>
+        <block name="Schiebeb&#252;hne">
+          <grid gridX="28" gridY="3"/>
+          <transfer-table-item gridWidth="8" gridHeight="7" direction="N">
+            <transfer-table name="Schib"/>
+            <feedback name="Schiebe1"/>
+          </transfer-table-item>
+        </block>
+        <block name="sfsdfdf">
+          <grid gridX="27" gridY="6"/>
+          <block-item size="2" direction="W"/>
+          <feedback-item size="4" direction="W">
+            <feedback name="R&gt;m2"/>
+          </feedback-item>
+        </block>
+      </track>
+    </switchboard>
+  </switchboards>
+</train-control>

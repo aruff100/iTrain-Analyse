@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -201,6 +202,16 @@ public final class Anlage {
     public final Set<String> bloeckeGezeichnet = new LinkedHashSet<>();
     /** Blöcke mit einem Pfeilelement in ihrer Blockgruppe (Handbuch S. 109). */
     public final Set<String> bloeckeMitPfeil = new LinkedHashSet<>();
+    /** Blöcke, deren Gruppe eine Drehscheibe oder Schiebebühne enthält (Pfeil im Element enthalten, S. 138–145). */
+    public final Set<String> bloeckeBuehne = new LinkedHashSet<>();
+    /** Block -> Weichen, die im Gleisbild zwischen zwei Feldern dieser Blockgruppe liegen (S. 107). */
+    public final Map<String, Set<String>> weichenImBlock = new LinkedHashMap<>();
+    /** Rückmelder, die beim Zubehör eingetragen sind (Endposition, Lage- oder Weichenbelegtmelder). */
+    public final Set<String> zubehoerMelder = new LinkedHashSet<>();
+    /** Blockseiten, deren Weichenweg an einer Weiche ohne folgenden Block endet: [Block, Seite, Weiche]. */
+    public final List<String[]> weichenwegOhneBlock = new ArrayList<>();
+    /** Anschluss (serieller Port oder Host:Port) -> Schnittstellen, die ihn nutzen. */
+    public final Map<String, List<String>> schnittstellenJeAnschluss = new LinkedHashMap<>();
     /** Gleiselemente ohne Gruppe (weder Block noch Weiche) je Gleisbild: Titel -> Anzahl Felder (Handbuch S. 108). */
     public final Map<String, Integer> gleiseOhneGruppe = new LinkedHashMap<>();
     /** Das Gleisbild enthält mindestens einen Abschnitt switchboard/track. */
@@ -239,6 +250,16 @@ public final class Anlage {
             schnittstellen.add(new Schnittstelle(e.getAttribute("name"), e.getAttribute("type"),
                     d == null ? null : zahl(d.getAttribute("on")), d == null ? null : zahl(d.getAttribute("off")),
                     d != null));
+            Element ser = kind(e, "serial");
+            Element net = kind(e, "network");
+            String anschluss = ser != null && !ser.getAttribute("port").isEmpty() ? ser.getAttribute("port")
+                    : net != null && !net.getAttribute("host").isEmpty()
+                            ? net.getAttribute("host") + (net.getAttribute("port").isEmpty() ? ""
+                                    : ":" + net.getAttribute("port"))
+                            : null;
+            if (anschluss != null && !"demo".equals(e.getAttribute("type"))) {
+                schnittstellenJeAnschluss.computeIfAbsent(anschluss, k -> new ArrayList<>()).add(e.getAttribute("name"));
+            }
         }
         for (Element e : kinder(kind(items, "feedbacks"), "feedback")) {
             Element i = kind(e, "interface");
@@ -249,6 +270,13 @@ public final class Anlage {
                     laenge(e)));
         }
         for (Element e : kinder(kind(items, "accessories"), null)) {
+            NodeList fl = e.getElementsByTagName("feedback");
+            for (int j = 0; j < fl.getLength(); j++) {
+                String fn = ((Element) fl.item(j)).getAttribute("name");
+                if (!fn.isEmpty()) {
+                    zubehoerMelder.add(fn);
+                }
+            }
             Element i = kind(e, "interface");
             zubehoer.add(new Zubehoer(e.getTagName(), e.getAttribute("name"), leer(e.getAttribute("type")),
                     i == null ? null : leer(i.getAttribute("name")), adresse(e, i), optionen(e),
@@ -264,6 +292,19 @@ public final class Anlage {
                     richtung(kind(e, "next"), "next"), optionen(e), leer(e.getAttribute("direction")),
                     leer(e.getAttribute("polarity")));
             bloecke.put(b.name(), b);
+            for (String seite : List.of("prev", "next")) {
+                Element sd = kind(e, seite);
+                if (sd == null) {
+                    continue;
+                }
+                NodeList tl = sd.getElementsByTagName("turnout");
+                for (int j = 0; j < tl.getLength(); j++) {
+                    Element t = (Element) tl.item(j);
+                    if (kinder(t, null).isEmpty() && !t.getAttribute("name").isEmpty()) {
+                        weichenwegOhneBlock.add(new String[]{b.name(), seite, t.getAttribute("name")});
+                    }
+                }
+            }
             for (String seite : List.of("prev", "next")) {
                 Element r = kind(e, seite);
                 if (r != null && "true".equals(r.getAttribute("feedback_release"))) {
@@ -576,6 +617,9 @@ public final class Anlage {
                         if (!kinder(k, "direction-item").isEmpty()) {
                             bloeckeMitPfeil.add(n);
                         }
+                        if (!kinder(k, "turntable-item").isEmpty() || !kinder(k, "transfer-table-item").isEmpty()) {
+                            bloeckeBuehne.add(n);
+                        }
                     } else if (tag.equals("turnout")) {
                         if (kinder(k, "turnout-item").size() > 1 && !weichenGruppenMehrfach.contains(n)) {
                             weichenGruppenMehrfach.add(n);
@@ -605,6 +649,7 @@ public final class Anlage {
                 }
             }
             r.bahnhofRahmen(bahnhofRahmenBloecke, bahnhofRahmenGleisbildBloecke);
+            r.weichenImBlock(weichenImBlock);
         }
         weicheMitGleis.forEach((n, g) -> {
             if (!g) {
@@ -630,6 +675,7 @@ public final class Anlage {
         private final List<Object[]> melder = new ArrayList<>();    // name, felder
         private final Map<String, List<int[]>> blockFelder = new LinkedHashMap<>();
         private final List<Object[]> rahmen = new ArrayList<>();    // bahnhof, x, y, breite, höhe
+        private final List<Object[]> weichen = new ArrayList<>();   // name, felder
 
         private static int[] vektor(String r) {
             if (r == null) {
@@ -696,6 +742,12 @@ public final class Anlage {
             if (block != null) {
                 blockFelder.computeIfAbsent(block, k -> new ArrayList<>()).addAll(felder);
             }
+            if (tag.equals("turnout-item")) {
+                Element w = kind(e, "turnout");
+                if (w != null && w.hasAttribute("name")) {
+                    weichen.add(new Object[]{w.getAttribute("name"), felder});
+                }
+            }
             if (tag.equals("block-item") && block != null) {
                 bloecke.add(new Object[]{block, richtung, symbol});
             } else if (tag.equals("feedback-item")) {
@@ -727,6 +779,28 @@ public final class Anlage {
                 return Math.max(1, Integer.parseInt(w));
             } catch (NumberFormatException ex) {
                 return 1;
+            }
+        }
+
+        /** Weichen, deren Feld auf einer Linie zwischen zwei Feldern derselben Blockgruppe liegt. */
+        @SuppressWarnings("unchecked")
+        void weichenImBlock(Map<String, Set<String>> ziel) {
+            Map<String, String> feldBlock = new HashMap<>();
+            blockFelder.forEach((b, fs) -> fs.forEach(c -> feldBlock.put(c[0] + "," + c[1], b)));
+            int[][] linien = {{1, 0}, {0, 1}, {1, 1}, {1, -1}};
+            for (Object[] w : weichen) {
+                for (int[] c : (List<int[]>) w[1]) {
+                    if (feldBlock.containsKey(c[0] + "," + c[1])) {
+                        continue;
+                    }
+                    for (int[] d : linien) {
+                        String vor = feldBlock.get((c[0] - d[0]) + "," + (c[1] - d[1]));
+                        String nach = feldBlock.get((c[0] + d[0]) + "," + (c[1] + d[1]));
+                        if (vor != null && vor.equals(nach)) {
+                            ziel.computeIfAbsent(vor, k -> new TreeSet<>()).add((String) w[0]);
+                        }
+                    }
+                }
             }
         }
 

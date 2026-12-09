@@ -73,4 +73,30 @@ class GleisbildTest {
         assertTrue(e.befunde().stream().anyMatch(b -> b.titel().equals("Bahnhofsrahmen umfasst keinen Block des Bahnhofs")
                 && b.text().contains("S2") && !b.text().contains("S1")));
     }
+
+    @Test
+    void drehscheibeUndSchiebebuehneOhnePfeilUndEndpositionsmelder() throws IOException {
+        Anlage a = lies("drehscheibe_schiebebuehne");
+        assertTrue(a.bloeckeBuehne.containsAll(java.util.List.of("Scheibe", "Schiebebühne")));
+        assertTrue(a.zubehoerMelder.contains("Endpos"));
+        Vorpruefung.Ergebnis e = Vorpruefung.pruefe(a, true, false, false);
+        Vorpruefung.Befund pfeil = e.befunde().stream().filter(b -> b.titel().equals("Blöcke ohne Richtungspfeil"))
+                .findFirst().orElseThrow();
+        assertTrue(!pfeil.text().contains("Scheibe") && !pfeil.text().contains("Schiebebühne"));
+        assertTrue(e.ohneBefund().stream().noneMatch(z -> z.contains("Belegtmelder: Endpos")));
+    }
+
+    @Test
+    void weicheImBlockWegOhneBlockUndDoppelterAnschluss() throws IOException {
+        // B1: Gleisgruppe links und rechts der Weiche sfsdfsdf; Weg von B1 endet an W9; Z1 und Z2 an COM3
+        Anlage a = lies("blockgrenzen");
+        assertEquals(java.util.Set.of("sfsdfsdf"), a.weichenImBlock.get("B1"));
+        Vorpruefung.Ergebnis e = Vorpruefung.pruefe(a, true, false, false);
+        assertTrue(e.befunde().stream().anyMatch(b -> b.titel().equals("Weiche innerhalb eines Blocks")
+                && b.tabelle().zeilen().get(0).equals(java.util.List.of("B1", "sfsdfsdf"))));
+        assertTrue(e.befunde().stream().anyMatch(b -> b.titel().equals("Weichenweg endet ohne Block")
+                && b.tabelle().zeilen().get(0).get(0).equals("W9")));
+        assertTrue(e.befunde().stream().anyMatch(b -> b.titel().equals("Mehrere Schnittstellen am selben Anschluss")
+                && b.text().contains("COM3: Z1, Z2")));
+    }
 }
