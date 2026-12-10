@@ -544,7 +544,7 @@ class VorpruefungTest {
                 .replace("<feedback name=\"M-A\" position=\"0.0\"/>", "<feedback name=\"M-A\" position=\"-0.64\"/>"),
                 StandardCharsets.UTF_8);
         Vorpruefung.Ergebnis e = Vorpruefung.pruefe(Anlage.lies(f), true, false, false);
-        Vorpruefung.Befund fr = befund(e, "„Freigabe durch Rückmelder“ ohne Rückmelder hinter der Einfahrt");
+        Vorpruefung.Befund fr = befund(e, "„Freigabe durch Rückmelder“ bei Block ohne Rückmelder hinter der Einfahrt");
         assertEquals("B", fr.tabelle().zeilen().get(0).get(0));
         assertEquals(1, fr.tabelle().zeilen().size());
         assertTrue(befund(e, "Rückmelder mit negativer Position").text().contains("A (M-A: -0.64 cm)"));

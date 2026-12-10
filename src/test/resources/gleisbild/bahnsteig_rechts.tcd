@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<train-control xmlns="http://www.berros.eu/xml/train" version="6.0.5-b311" os="Windows 11" arch="amd64" cores="24" java="21.0.13.1" vendor="BellSoft">
+  <settings>
+    <scale>160.0</scale>
+    <options/>
+    <train control="automatic" gauge="n">
+      <speeds max="100.0" expected-stop="30.0" restricted="50.0" brake="20.0" station="40.0" shunt="30.0" unit="km_h" factor="10.0"/>
+      <options>
+        <option>correct_with_railcom</option>
+      </options>
+    </train>
+    <car>
+      <options/>
+    </car>
+  </settings>
+  <clock day="saturday" time="05:07:36">
+    <configuration factor="1" start="05:00:00" end="01:00:00"/>
+  </clock>
+  <control-items>
+    <feedbacks count="1">
+      <feedback name="RM1" type="occupancy" selected="false">
+        <length unit="cm">100.0</length>
+        <interface/>
+        <options/>
+      </feedback>
+    </feedbacks>
+    <blocks count="1">
+      <block name="Blck1" type="station" direction="preferred" gauge="n" polarity="unknown">
+        <length unit="cm">100.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="1" unit="cm">
+          <feedback name="RM1" position="0.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="0.0" stop="0.0">
+            <platform start="10.0" length="80.0" side="right"/>
+          </positions>
+          <side-block/>
+        </prev>
+        <next>
+          <positions unit="cm" clearance="0.0" stop="0.0"/>
+          <side-block/>
+        </next>
+      </block>
+    </blocks>
+  </control-items>
+  <control-state sound-muted="false">
+    <blocks count="1"/>
+  </control-state>
+  <switchboards count="1">
+    <switchboard gridWidth="20" gridHeight="10" count="14" title="Haupt" active="true">
+      <key-mappings/>
+      <track>
+        <block name="Blck1">
+          <grid gridX="15" gridY="4"/>
+          <straight-item size="7" direction="W"/>
+          <block-item size="4" direction="W"/>
+          <feedback-item size="3" direction="W">
+            <feedback name="RM1"/>
+          </feedback-item>
+        </block>
+      </track>
+    </switchboard>
+  </switchboards>
+</train-control>

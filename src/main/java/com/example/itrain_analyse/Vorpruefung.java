@@ -2400,22 +2400,24 @@ public final class Vorpruefung {
         if (!ohne.isEmpty()) {
             Tabelle tab = new Tabelle(List.of(t("Block", "Block"), t("Blockseite", "Block side"),
                     t("Rückmelder", "Feedbacks")), ohne);
-            befund(2, Art.HINWEIS, t("„Freigabe durch Rückmelder“ ohne Rückmelder hinter der Einfahrt",
-                            "“Release by feedback” without a feedback beyond the entry"),
-                    t("Bei diesen Blockseiten ist „Freigabe durch Rückmelder“ angehakt. Der Block dahinter wird dann erst "
-                            + "frei, wenn der Zug einen Rückmelder erreicht, dessen Position größer ist als die "
-                            + "Zuglänge. Hier liegen alle Rückmelder des Blocks an der Einfahrt, das geschieht also "
-                            + "nie; nur wenn der Zug im Block hält, gibt iTrain über die Position frei. Fährt der Zug "
-                            + "durch, bleibt der Block dahinter belegt. Handlung: im Blockeditor auf dieser Seite "
+            befund(0, Art.ANMERKUNG, t("„Freigabe durch Rückmelder“ bei Block ohne Rückmelder hinter der Einfahrt",
+                            "“Release by feedback” in a block without a feedback beyond the entry"),
+                    t("Bei diesen Blockseiten ist „Freigabe durch Rückmelder“ angehakt. Die Option ist laut Handbuch "
+                            + "für Blöcke mit mehreren Rückmeldern gedacht: Der Block dahinter wird erst frei, wenn der "
+                            + "Zug einen Rückmelder erreicht, dessen Position größer ist als die Zuglänge. Hier liegen "
+                            + "alle Rückmelder des Blocks an der Einfahrt. Der Block dahinter wird deshalb erst "
+                            + "freigegeben, wenn der Zug im übernächsten Block einen Rückmelder erreicht oder im Block "
+                            + "anhält; das verzögert die Freigabe stark. Handlung: im Blockeditor auf dieser Seite "
                             + "„Freigabe durch Rückmelder“ abwählen oder einen Rückmelder kurz vor der Stopp-Position "
                             + "einbauen.",
-                            "On these block sides “Release by feedback” is checked. The block behind is then only "
-                                    + "released when the train reaches a feedback whose position is greater than the "
-                                    + "train length. Here all feedbacks of the block lie at the entry, so this never "
-                                    + "happens; only if the train stops in the block does iTrain release by position. "
-                                    + "If the train runs through, the block behind stays occupied. Action: in the block "
-                                    + "editor uncheck “Release by feedback” on this side or add a feedback shortly "
-                                    + "before the stop position."), "S. 117–118", false, tab);
+                            "On these block sides “Release by feedback” is checked. According to the manual the option "
+                                    + "is meant for blocks with several feedbacks: the block behind is only released "
+                                    + "when the train reaches a feedback whose position is greater than the train "
+                                    + "length. Here all feedbacks of the block lie at the entry. The block behind is "
+                                    + "therefore only released when the train reaches a feedback in the block after "
+                                    + "next or stops in the block; this delays the release considerably. Action: in the "
+                                    + "block editor uncheck “Release by feedback” on this side or add a feedback "
+                                    + "shortly before the stop position."), "S. 117–118; Forum (Ludwig)", false, tab);
         }
         List<String> negativ = new ArrayList<>();
         for (Anlage.Block b : a.bloecke.values()) {

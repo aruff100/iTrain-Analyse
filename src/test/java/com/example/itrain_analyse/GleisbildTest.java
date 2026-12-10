@@ -99,4 +99,15 @@ class GleisbildTest {
         assertTrue(e.befunde().stream().anyMatch(b -> b.titel().equals("Mehrere Schnittstellen am selben Anschluss")
                 && b.text().contains("COM3: Z1, Z2")));
     }
+
+    @Test
+    void bahnsteigKeinerWirdNichtAlsBahnsteigGelesen() throws IOException {
+        // gleiche Datei, einmal Bahnsteig rechts, einmal „keiner“ (iTrain lässt Start und Länge stehen, ohne side)
+        boolean rechts = lies("bahnsteig_rechts").bloecke.values().stream()
+                .anyMatch(b -> b.prev().bahnsteig() != null || b.next().bahnsteig() != null);
+        boolean keiner = lies("bahnsteig_keiner").bloecke.values().stream()
+                .anyMatch(b -> b.prev().bahnsteig() != null || b.next().bahnsteig() != null);
+        assertTrue(rechts);
+        assertTrue(!keiner);
+    }
 }

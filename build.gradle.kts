@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "com.example"
-version = "2.0.10"
+version = "2.0.11"
 
 repositories {
     mavenCentral()

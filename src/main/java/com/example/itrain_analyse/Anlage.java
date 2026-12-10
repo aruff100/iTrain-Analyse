@@ -894,7 +894,9 @@ public final class Anlage {
         }
         Element p = kind(e, "positions");
         Bahnsteig bs = null;
-        if (p != null && kind(p, "platform") != null) {
+        // Ohne Attribut side steht „Bahnsteig: keiner“; Start und Länge bleiben dann aus früheren Einträgen stehen
+        // (geprüft mit iTrain 6.0.5, 10.12.2026).
+        if (p != null && kind(p, "platform") != null && !kind(p, "platform").getAttribute("side").isEmpty()) {
             Element pl = kind(p, "platform");
             Double s = dezimal(pl.getAttribute("start"));
             Double l = dezimal(pl.getAttribute("length"));
