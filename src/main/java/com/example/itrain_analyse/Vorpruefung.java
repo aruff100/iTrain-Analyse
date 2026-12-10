@@ -2266,7 +2266,7 @@ public final class Vorpruefung {
         }
         if (!a.gleiseOhneGruppe.isEmpty()) {
             List<String> teile = new ArrayList<>();
-            a.gleiseOhneGruppe.forEach((g, n) -> teile.add("„" + g + "“: " + n));
+            a.gleiseOhneGruppe.forEach((g, n) -> teile.add(t("„", "“") + g + t("“", "”") + ": " + n));
             befund(0, Art.ANMERKUNG, t("Gleise ohne Gruppe im Gleisbild", "Tracks without a group in the track plan"),
                     t("Diese Gleiselemente gehören weder zu einem Block noch zu einer Weiche und erscheinen im "
                             + "Editor schwarz. In einem gut definierten Gleisbild hat jedes Gleis außer den Weichen "

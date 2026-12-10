@@ -326,7 +326,8 @@ final class AnfaengerRunde {
         if (l.isEmpty()) {
             return "";
         }
-        String s = "„" + String.join("“, „", l.subList(0, Math.min(MAX_NAMEN, l.size()))) + "“";
+        String auf = I18n.t("zitat.auf"), zu = I18n.t("zitat.zu");
+        String s = auf + String.join(zu + ", " + auf, l.subList(0, Math.min(MAX_NAMEN, l.size()))) + zu;
         return l.size() > MAX_NAMEN ? s + " " + I18n.t("anf2.undWeitere", l.size() - MAX_NAMEN) : s;
     }
 }
