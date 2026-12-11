@@ -40,8 +40,9 @@ public final class Anlage {
 
     /** Zubehör (Weiche, Signal, Relais …); adresse null, wenn keine eingetragen ist. */
     /** datei: Sound mit eigener Audiodatei (spielt der Rechner ab, braucht keine Adresse). */
+    /** ausgaenge: Ausgänge aus {@code <state-mappings><mapping output>}; ein einziger Ausgang = halbe Adresse. */
     public record Zubehoer(String art, String name, String typ, String schnittstelle, String adresse,
-            Set<String> optionen, boolean datei) {
+            Set<String> optionen, boolean datei, Set<String> ausgaenge) {
     }
 
     /** Nachbarblock in einer Blockrichtung: Name und die Seite des Nachbarn, die anliegt (prev/next/both/null). */
@@ -280,7 +281,7 @@ public final class Anlage {
             Element i = kind(e, "interface");
             zubehoer.add(new Zubehoer(e.getTagName(), e.getAttribute("name"), leer(e.getAttribute("type")),
                     i == null ? null : leer(i.getAttribute("name")), adresse(e, i), optionen(e),
-                    !e.getAttribute("file").isEmpty()));
+                    !e.getAttribute("file").isEmpty(), ausgaenge(e)));
         }
         for (Element e : kinder(kind(items, "blocks"), "block")) {
             List<BlockMelder> bm = new ArrayList<>();
@@ -433,10 +434,16 @@ public final class Anlage {
                     aktionenNurZufall.add(an);
                 }
             }
-            NodeList schritte = ak.getElementsByTagName("action");
-            for (int i = 0; i < schritte.getLength(); i++) {
+            // Nur "Aktion ausführen" zählt (<action name> direkt in <items>). "Aktion aktiv/inaktiv schalten"
+            // (<action-active>) und "Aktion stoppen" (<action-stop>) nennen die Aktion auch, rufen sie aber nicht
+            // auf (Forum t=30438, WalterHz).
+            Element itemsAk = kind(ak, "items");
+            NodeList schritte = itemsAk == null ? null : itemsAk.getElementsByTagName("action");
+            for (int i = 0; schritte != null && i < schritte.getLength(); i++) {
                 Element x = (Element) schritte.item(i);
-                if (an.equals(x.getAttribute("name")) && aktiv(x, ak)) {
+                boolean aufruf = x.getParentNode() instanceof Element pe
+                        && !List.of("action-active", "action-stop").contains(pe.getTagName());
+                if (aufruf && an.equals(x.getAttribute("name")) && aktiv(x, ak)) {
                     aktionenSelbstaufruf.add(an);
                     break;
                 }
@@ -1021,6 +1028,17 @@ public final class Anlage {
         }
         Element id = i == null ? null : kind(i, "id");
         return id == null ? null : leer(text(id));
+    }
+
+    /** Ausgänge der Zustandszuordnung ({@code <state-mappings><mapping output="0|1"/>}). */
+    private static Set<String> ausgaenge(Element e) {
+        Set<String> s = new TreeSet<>();
+        for (Element m : kinder(kind(e, "state-mappings"), "mapping")) {
+            if (!m.getAttribute("output").isEmpty()) {
+                s.add(m.getAttribute("output"));
+            }
+        }
+        return s;
     }
 
     /** Länge aus {@code <length unit="cm|mm|m">}, in cm. */

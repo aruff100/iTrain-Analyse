@@ -387,6 +387,7 @@ public final class Vorpruefung {
         List<String> relaisOhneAdresse = new ArrayList<>();
         List<String> handweichen = new ArrayList<>();
         Map<String, List<String>> adressen = new LinkedHashMap<>();
+        Map<String, List<Set<String>>> ausgaenge = new HashMap<>();
         Set<String> doppeltErlaubt = new HashSet<>();
         for (Anlage.Zubehoer z : a.zubehoer) {
             if (z.adresse() == null) {
@@ -403,7 +404,10 @@ public final class Vorpruefung {
                 }
             } else {
                 String k = z.schnittstelle() + " | " + z.adresse();
-                adressen.computeIfAbsent(k, x -> new ArrayList<>()).add(z.name() + " (" + z.art() + ")");
+                boolean halb = z.ausgaenge().size() == 1;
+                adressen.computeIfAbsent(k, x -> new ArrayList<>()).add(z.name() + " (" + z.art()
+                        + (halb ? ", " + t("Ausgang ", "output ") + z.ausgaenge().iterator().next() : "") + ")");
+                ausgaenge.computeIfAbsent(k, x -> new ArrayList<>()).add(z.ausgaenge());
                 // Option "Doppelte Adresse erlaubt" gesetzt: Doppelbelegung ist gewollt (Anwender 20.11.2026)
                 if (z.optionen().contains("addr_duplicate")) {
                     doppeltErlaubt.add(k);
@@ -411,6 +415,21 @@ public final class Vorpruefung {
             }
         }
         doppeltErlaubt.forEach(adressen::remove);
+        // Halbe DCC-Adressen: Ein Objekt, dessen Zustände alle auf denselben Ausgang (0 = rot, 1 = grün) zeigen,
+        // belegt nur die Hälfte der Adresse. Zwei solche Objekte auf verschiedenen Ausgängen sind keine
+        // Doppelbelegung (Forum t=30438, WalterHz). Ohne Zuordnung gilt die ganze Adresse.
+        adressen.keySet().removeIf(k -> {
+            List<Set<String>> l = ausgaenge.get(k);
+            for (int i = 0; i < l.size(); i++) {
+                for (int j = i + 1; j < l.size(); j++) {
+                    Set<String> x = l.get(i), y = l.get(j);
+                    if (x.size() != 1 || y.size() != 1 || x.equals(y)) {
+                        return false;
+                    }
+                }
+            }
+            return l.size() > 1;
+        });
         if (!relaisOhneAdresse.isEmpty()) {
             befund(0, Art.ANMERKUNG, t("Relais ohne Adresse", "Relays without address"),
                     t(relaisOhneAdresse.size() + " Relais haben eine Schnittstelle, aber keine Adresse. Meist sind "
@@ -491,7 +510,12 @@ public final class Vorpruefung {
             // damit "Ausfüllen" bei drei und mehr Meldern die Positionen einträgt (S. 115; Forum 06.12.2026).
             // Befund daher nur, wenn die Melder zusammen länger sind als der Block, oder wenn bei drei und mehr
             // Meldern Positionen fehlen und die Summe nicht passt.
-            if (l != null && l > 0 && !b.melder().isEmpty() && !weichenblock) {
+            // Übergabeblock zwischen zwei Systemen: Jedes System meldet denselben Abschnitt mit eigenem Melder, die
+            // Längen überlappen (Forum t=30438, WalterHz). Melder an verschiedenen Schnittstellen: keine Summe.
+            long schnittstellen = b.melder().stream().map(bm -> mi.get(bm.name()))
+                    .filter(m -> m != null && m.schnittstelle() != null).map(Anlage.Melder::schnittstelle)
+                    .distinct().count();
+            if (l != null && l > 0 && !b.melder().isEmpty() && !weichenblock && schnittstellen < 2) {
                 double summe = 0;
                 boolean alle = true;
                 boolean ohnePosition = false;
@@ -1662,8 +1686,9 @@ public final class Vorpruefung {
             if ("station".equals(b.typ()) && !imBahnhof.contains(b.name()) && !a.bahnhoefe.isEmpty()) {
                 bahnhofsblock.add(b.name());
             }
+            boolean weichenweg = a.weichenwegOhneBlock.stream().anyMatch(w -> w[0].equals(b.name()));
             if (b.prev().nachbarn().isEmpty() && b.next().nachbarn().isEmpty() && !genannt.contains(b.name())
-                    && !inRoute.contains(b.name())) {
+                    && !inRoute.contains(b.name()) && !weichenweg) {
                 isoliert.add(b.name());
             }
         }

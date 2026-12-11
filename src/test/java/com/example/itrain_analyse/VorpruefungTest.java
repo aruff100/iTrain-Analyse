@@ -431,6 +431,8 @@ class VorpruefungTest {
                 .replace("</control-items>", "<actions count=\"3\">"
                         + "<action name=\"Mühle\"><condition><random percentage=\"50\"/></condition><items/></action>"
                         + "<action name=\"Burg\"><items><action name=\"Burg\"/></items></action>"
+                        + "<action name=\"Turm\"><items><action-active value=\"false\"><action name=\"Turm\"/>"
+                        + "</action-active><action-stop><action name=\"Turm\"/></action-stop></items></action>"
                         + "<action name=\"Pfiff\"><items><locomotive-function name=\"Pfeife\" state=\"on\">"
                         + "<locomotive name=\"V100\"/></locomotive-function></items></action>"
                         + "</actions></control-items>");
@@ -499,6 +501,34 @@ class VorpruefungTest {
         Vorpruefung.Befund m = befund(testkreis(dir, 10), "Messstrecke falsch aufgebaut");
         assertTrue(m != null && m.tabelle().zeilen().get(0).get(4).contains("RM2"));
         assertTrue(befund(testkreis(dir, 11), "Messstrecke falsch aufgebaut") == null);
+    }
+
+    @Test
+    void halbeAdressenUndUebergabeblock(@TempDir Path dir) throws IOException {
+        // Forum t=30438 (WalterHz): halbe DCC-Adressen und Übergabeblock zwischen zwei Systemen
+        String zub = "<accessories count=\"3\">"
+                + "<relay name=\"R0\"><interface name=\"Z21\" address=\"7\"/><state-mappings>"
+                + "<mapping state=\"green\" output=\"0\"/><mapping state=\"red\" output=\"0\"/></state-mappings></relay>"
+                + "<relay name=\"R1\"><interface name=\"Z21\" address=\"7\"/><state-mappings>"
+                + "<mapping state=\"green\" output=\"1\"/><mapping state=\"red\" output=\"1\"/></state-mappings></relay>"
+                + "<turnout name=\"W8\"><interface name=\"Z21\" address=\"8\"/><state-mappings>"
+                + "<mapping state=\"straight\" output=\"1\"/><mapping state=\"branch\" output=\"0\"/></state-mappings></turnout>"
+                + "<relay name=\"R8\"><interface name=\"Z21\" address=\"8\"/><state-mappings>"
+                + "<mapping state=\"green\" output=\"1\"/><mapping state=\"red\" output=\"1\"/></state-mappings></relay>"
+                + "</accessories>";
+        String tcd = TCD.replace("<blocks count=\"4\">", zub + "<blocks count=\"4\">")
+                .replace("<interfaces count=\"1\">", "<interfaces count=\"2\"><interface name=\"LN\" type=\"loconet\"/>")
+                .replace("<feedbacks count=\"2\">", "<feedbacks count=\"3\">"
+                        + "<feedback name=\"M-B2\" type=\"occupancy\"><interface name=\"LN\" address=\"5\"/><length unit=\"cm\">100.0</length></feedback>")
+                .replace("<feedbacks count=\"1\" unit=\"cm\"><feedback name=\"M-B\" position=\"0.0\"/></feedbacks>",
+                        "<feedbacks count=\"2\" unit=\"cm\"><feedback name=\"M-B\" position=\"0.0\"/><feedback name=\"M-B2\" position=\"0.0\"/></feedbacks>");
+        Path f = dir.resolve("Halb.tcd");
+        Files.writeString(f, tcd, StandardCharsets.UTF_8);
+        Vorpruefung.Ergebnis e = Vorpruefung.pruefe(Anlage.lies(f), true, true, true);
+        Vorpruefung.Befund b = befund(e, "Doppelte Zubehör-Adressen");
+        assertEquals(1, b.tabelle().zeilen().size());
+        assertEquals("8", b.tabelle().zeilen().get(0).get(1));
+        assertTrue(e.befunde().stream().noneMatch(x -> x.titel().equals("Melderlängen passen nicht zur Blocklänge")));
     }
 
     @Test
