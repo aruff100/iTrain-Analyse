@@ -387,7 +387,7 @@ public final class Vorpruefung {
         List<String> relaisOhneAdresse = new ArrayList<>();
         List<String> handweichen = new ArrayList<>();
         Map<String, List<String>> adressen = new LinkedHashMap<>();
-        Map<String, List<Set<String>>> ausgaenge = new HashMap<>();
+        Map<String, List<String>> haelften = new HashMap<>();
         Set<String> doppeltErlaubt = new HashSet<>();
         for (Anlage.Zubehoer z : a.zubehoer) {
             if (z.adresse() == null) {
@@ -404,10 +404,9 @@ public final class Vorpruefung {
                 }
             } else {
                 String k = z.schnittstelle() + " | " + z.adresse();
-                boolean halb = z.ausgaenge().size() == 1;
                 adressen.computeIfAbsent(k, x -> new ArrayList<>()).add(z.name() + " (" + z.art()
-                        + (halb ? ", " + t("Ausgang ", "output ") + z.ausgaenge().iterator().next() : "") + ")");
-                ausgaenge.computeIfAbsent(k, x -> new ArrayList<>()).add(z.ausgaenge());
+                        + (z.haelfte() == null ? "" : ", " + z.haelfte()) + ")");
+                haelften.computeIfAbsent(k, x -> new ArrayList<>()).add(z.haelfte());
                 // Option "Doppelte Adresse erlaubt" gesetzt: Doppelbelegung ist gewollt (Anwender 20.11.2026)
                 if (z.optionen().contains("addr_duplicate")) {
                     doppeltErlaubt.add(k);
@@ -415,15 +414,15 @@ public final class Vorpruefung {
             }
         }
         doppeltErlaubt.forEach(adressen::remove);
-        // Halbe DCC-Adressen: Ein Objekt, dessen Zustände alle auf denselben Ausgang (0 = rot, 1 = grün) zeigen,
-        // belegt nur die Hälfte der Adresse. Zwei solche Objekte auf verschiedenen Ausgängen sind keine
-        // Doppelbelegung (Forum t=30438, WalterHz). Ohne Zuordnung gilt die ganze Adresse.
+        // Halbe DCC-Adressen: <interface connected="red|green"> belegt nur diesen Ausgang der Adresse (Feld
+        // „Angeschlossen“). Zwei Objekte auf verschiedenen Hälften sind keine Doppelbelegung (Forum t=30438,
+        // WalterHz, an seiner Datei geprüft). Ohne Angabe gilt die ganze Adresse.
         adressen.keySet().removeIf(k -> {
-            List<Set<String>> l = ausgaenge.get(k);
+            List<String> l = haelften.get(k);
             for (int i = 0; i < l.size(); i++) {
                 for (int j = i + 1; j < l.size(); j++) {
-                    Set<String> x = l.get(i), y = l.get(j);
-                    if (x.size() != 1 || y.size() != 1 || x.equals(y)) {
+                    String x = l.get(i), y = l.get(j);
+                    if (x == null || y == null || x.equals(y)) {
                         return false;
                     }
                 }
@@ -510,12 +509,13 @@ public final class Vorpruefung {
             // damit "Ausfüllen" bei drei und mehr Meldern die Positionen einträgt (S. 115; Forum 06.12.2026).
             // Befund daher nur, wenn die Melder zusammen länger sind als der Block, oder wenn bei drei und mehr
             // Meldern Positionen fehlen und die Summe nicht passt.
-            // Übergabeblock zwischen zwei Systemen: Jedes System meldet denselben Abschnitt mit eigenem Melder, die
-            // Längen überlappen (Forum t=30438, WalterHz). Melder an verschiedenen Schnittstellen: keine Summe.
+            // Übergabeblock (Typ "handover", Handbuch S. 111): Jede Seite meldet denselben Abschnitt mit eigenem
+            // Melder, die Längen überlappen (Forum t=30438, WalterHz). Ebenso Melder an verschiedenen Schnittstellen.
             long schnittstellen = b.melder().stream().map(bm -> mi.get(bm.name()))
                     .filter(m -> m != null && m.schnittstelle() != null).map(Anlage.Melder::schnittstelle)
                     .distinct().count();
-            if (l != null && l > 0 && !b.melder().isEmpty() && !weichenblock && schnittstellen < 2) {
+            boolean uebergabe = "handover".equals(b.typ()) || schnittstellen > 1;
+            if (l != null && l > 0 && !b.melder().isEmpty() && !weichenblock && !uebergabe) {
                 double summe = 0;
                 boolean alle = true;
                 boolean ohnePosition = false;

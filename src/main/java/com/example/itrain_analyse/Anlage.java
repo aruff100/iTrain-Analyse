@@ -40,9 +40,12 @@ public final class Anlage {
 
     /** Zubehör (Weiche, Signal, Relais …); adresse null, wenn keine eingetragen ist. */
     /** datei: Sound mit eigener Audiodatei (spielt der Rechner ab, braucht keine Adresse). */
-    /** ausgaenge: Ausgänge aus {@code <state-mappings><mapping output>}; ein einziger Ausgang = halbe Adresse. */
+    /**
+     * haelfte: halbe DCC-Adresse aus {@code <interface connected="red|green">} (nur dieser Ausgang der Adresse ist
+     * belegt), sonst null = ganze Adresse (Walters Datei, Forum t=30438).
+     */
     public record Zubehoer(String art, String name, String typ, String schnittstelle, String adresse,
-            Set<String> optionen, boolean datei, Set<String> ausgaenge) {
+            Set<String> optionen, boolean datei, String haelfte) {
     }
 
     /** Nachbarblock in einer Blockrichtung: Name und die Seite des Nachbarn, die anliegt (prev/next/both/null). */
@@ -281,7 +284,7 @@ public final class Anlage {
             Element i = kind(e, "interface");
             zubehoer.add(new Zubehoer(e.getTagName(), e.getAttribute("name"), leer(e.getAttribute("type")),
                     i == null ? null : leer(i.getAttribute("name")), adresse(e, i), optionen(e),
-                    !e.getAttribute("file").isEmpty(), ausgaenge(e)));
+                    !e.getAttribute("file").isEmpty(), i == null ? null : leer(i.getAttribute("connected"))));
         }
         for (Element e : kinder(kind(items, "blocks"), "block")) {
             List<BlockMelder> bm = new ArrayList<>();
@@ -1028,17 +1031,6 @@ public final class Anlage {
         }
         Element id = i == null ? null : kind(i, "id");
         return id == null ? null : leer(text(id));
-    }
-
-    /** Ausgänge der Zustandszuordnung ({@code <state-mappings><mapping output="0|1"/>}). */
-    private static Set<String> ausgaenge(Element e) {
-        Set<String> s = new TreeSet<>();
-        for (Element m : kinder(kind(e, "state-mappings"), "mapping")) {
-            if (!m.getAttribute("output").isEmpty()) {
-                s.add(m.getAttribute("output"));
-            }
-        }
-        return s;
     }
 
     /** Länge aus {@code <length unit="cm|mm|m">}, in cm. */

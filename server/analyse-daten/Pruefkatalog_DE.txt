@@ -1,4 +1,4 @@
-# iTrain-Analyse 2.0.12 – Prüfkatalog der Kurzprüfung (ohne KI)
+# iTrain-Analyse 2.0.13 – Prüfkatalog der Kurzprüfung (ohne KI)
 # Erzeugt von "gradlew pruefKatalog" aus dem Programmcode – nicht von Hand ändern.
 # Zweck: Vergleich mit dem Prompt. Was hier fehlt, prüft nur die KI.
 # Modus: F = Fortgeschrittener Modus (Kurzprüfung mit Prüfbericht), A = Anfänger-Modus (Runden).

@@ -505,21 +505,18 @@ class VorpruefungTest {
 
     @Test
     void halbeAdressenUndUebergabeblock(@TempDir Path dir) throws IOException {
-        // Forum t=30438 (WalterHz): halbe DCC-Adressen und Übergabeblock zwischen zwei Systemen
-        String zub = "<accessories count=\"3\">"
-                + "<relay name=\"R0\"><interface name=\"Z21\" address=\"7\"/><state-mappings>"
-                + "<mapping state=\"green\" output=\"0\"/><mapping state=\"red\" output=\"0\"/></state-mappings></relay>"
-                + "<relay name=\"R1\"><interface name=\"Z21\" address=\"7\"/><state-mappings>"
-                + "<mapping state=\"green\" output=\"1\"/><mapping state=\"red\" output=\"1\"/></state-mappings></relay>"
-                + "<turnout name=\"W8\"><interface name=\"Z21\" address=\"8\"/><state-mappings>"
-                + "<mapping state=\"straight\" output=\"1\"/><mapping state=\"branch\" output=\"0\"/></state-mappings></turnout>"
-                + "<relay name=\"R8\"><interface name=\"Z21\" address=\"8\"/><state-mappings>"
-                + "<mapping state=\"green\" output=\"1\"/><mapping state=\"red\" output=\"1\"/></state-mappings></relay>"
+        // Forum t=30438 (WalterHz, an seiner Datei geprüft): halbe DCC-Adressen über connected="red|green",
+        // Übergabeblock (Typ "handover") mit zwei Meldern über die ganze Länge
+        String zub = "<accessories count=\"4\">"
+                + "<sound name=\"S3\"><interface name=\"Z21\" address=\"7\" connected=\"red\"/></sound>"
+                + "<sound name=\"S4\"><interface name=\"Z21\" address=\"7\" connected=\"green\"/></sound>"
+                + "<turnout name=\"W8\"><interface name=\"Z21\" address=\"8\"/></turnout>"
+                + "<relay name=\"R8\"><interface name=\"Z21\" address=\"8\" connected=\"green\"/></relay>"
                 + "</accessories>";
         String tcd = TCD.replace("<blocks count=\"4\">", zub + "<blocks count=\"4\">")
-                .replace("<interfaces count=\"1\">", "<interfaces count=\"2\"><interface name=\"LN\" type=\"loconet\"/>")
                 .replace("<feedbacks count=\"2\">", "<feedbacks count=\"3\">"
-                        + "<feedback name=\"M-B2\" type=\"occupancy\"><interface name=\"LN\" address=\"5\"/><length unit=\"cm\">100.0</length></feedback>")
+                        + "<feedback name=\"M-B2\" type=\"occupancy\"><interface name=\"Z21\" address=\"5\"/><length unit=\"cm\">100.0</length></feedback>")
+                .replace("<block name=\"B\">", "<block name=\"B\" type=\"handover\">")
                 .replace("<feedbacks count=\"1\" unit=\"cm\"><feedback name=\"M-B\" position=\"0.0\"/></feedbacks>",
                         "<feedbacks count=\"2\" unit=\"cm\"><feedback name=\"M-B\" position=\"0.0\"/><feedback name=\"M-B2\" position=\"0.0\"/></feedbacks>");
         Path f = dir.resolve("Halb.tcd");
