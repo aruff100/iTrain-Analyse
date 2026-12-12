@@ -83,11 +83,22 @@ final class BlockpruefungFenster {
      * Blöcke, die so nicht funktionieren: in einem Fehler der Kurzprüfung genannt (erste Tabellenspalte oder Text)
      * oder der Halt aus der Bremsgeschwindigkeit passt nicht (Hinweis „Bremsweg bis zum Halt zu kurz“).
      */
+    /** Schalter „Routen mit einbeziehen“ (Anwender 12.12.2026), gespeichert in den Einstellungen. */
+    static final String MIT_ROUTEN = "blockpruefung.mitRouten";
+    private boolean mitRouten = Einstellungen.getBool(MIT_ROUTEN, false);
+
+    /** Befund über Routen (z. B. „Route durch Erlaubnis gesperrt“): nennt Blöcke nur als Teil einer Route. */
+    private static boolean routenBefund(Vorpruefung.Befund bf) {
+        String t = bf.titel() == null ? "" : bf.titel().toLowerCase(Locale.ROOT);
+        return t.startsWith("route") || t.contains(" route");
+    }
+
     private void defekteBloecke() {
+        defekt.clear();
         Set<String> namen = erg.plan().bloecke().keySet();
         if (kurz != null) {
             for (Vorpruefung.Befund bf : kurz.befunde()) {
-                if (bf.art() != Vorpruefung.Art.FEHLER) {
+                if (bf.art() != Vorpruefung.Art.FEHLER || !mitRouten && routenBefund(bf)) {
                     continue;
                 }
                 for (String n : namen) {
@@ -156,6 +167,32 @@ final class BlockpruefungFenster {
         plus.setOnAction(e -> ansichten.forEach(a -> a.zoom(1.2)));
         Button minus = Oberflaeche.farbe(new Button("−"), Oberflaeche.BLAU);
         minus.setOnAction(e -> ansichten.forEach(a -> a.zoom(1 / 1.2)));
+        Label anleitung = new Label();
+        Runnable anleitungText = () -> anleitung.setText(Tr.t("Block anklicken: Er öffnet sich in einem eigenen "
+                + "Fenster. Mehrere Blöcke lassen sich nebeneinander öffnen. Rot umrandete Blöcke funktionieren so nicht ("
+                + defekt.size() + ").", "Click a block: it opens in its own window. Several blocks can be opened side "
+                + "by side. Blocks with a red border do not work like this (" + defekt.size() + ")."));
+        anleitungText.run();
+        anleitung.setWrapText(true);
+        // Fehler über Routen (z. B. „Route durch Erlaubnis gesperrt“) nennen viele Blöcke, deren Bremsweg passt; sie
+        // umranden die Blöcke nur, wenn der Schalter an ist.
+        javafx.scene.control.CheckBox routen = new javafx.scene.control.CheckBox(Tr.t("Routen mit einbeziehen",
+                "Include routes"));
+        routen.setSelected(mitRouten);
+        javafx.scene.control.Tooltip.install(routen, new javafx.scene.control.Tooltip(Tr.t("An: Auch Fehler der "
+                + "Kurzprüfung über Routen (z. B. „Route durch Erlaubnis gesperrt“) umranden die Blöcke der Route rot. "
+                + "Aus: nur Fehler am Block selbst und ein zu kurzer Halt.", "On: errors of the quick check about routes "
+                + "(e.g. “Route blocked by permission”) also give the blocks of the route a red border. Off: only "
+                + "errors of the block itself and a stop that is too short.")));
+        routen.setOnAction(e -> {
+            mitRouten = routen.isSelected();
+            Einstellungen.setBool(MIT_ROUTEN, mitRouten);
+            defekteBloecke();
+            anleitungText.run();
+            ansichten.forEach(BlockplanAnsicht::neuZeichnen);
+            status(Tr.t("Routen mit einbeziehen: ", "Include routes: ") + (mitRouten ? Tr.t("an", "on")
+                    : Tr.t("aus", "off")));
+        });
         Rectangle rot = new Rectangle(18, 12, Color.WHITE);
         rot.setStroke(Color.web("#d32f2f"));
         rot.setStrokeWidth(3);
@@ -166,16 +203,11 @@ final class BlockpruefungFenster {
         HBox legende = new HBox(14, rotLegende, legende(OK, Tr.t("Bremsweg passt", "braking distance fits")),
                 legende(ANMERKUNG, Tr.t("Anmerkung: knapp oder stärker bremsen", "note: tight or harder braking")),
                 legende(HINWEIS, Tr.t("Hinweis: Halt zu kurz", "warning: stop too short")),
-                legende(null, Tr.t("nicht gerechnet", "not calculated")), luecke, minus, plus);
+                legende(null, Tr.t("nicht gerechnet", "not calculated")), luecke, routen, minus, plus);
         legende.setAlignment(Pos.CENTER_LEFT);
         Label kopf = new Label(Tr.t("Verkehrsleitung", "Traffic control") + ": " + layout + "  (1:"
                 + String.format(Locale.GERMANY, "%.0f", erg.massstab()) + ")");
         kopf.setFont(Font.font(null, FontWeight.BOLD, 16));
-        Label anleitung = new Label(Tr.t("Block anklicken: Er öffnet sich in einem eigenen Fenster. Mehrere Blöcke "
-                + "lassen sich nebeneinander öffnen. Rot umrandete Blöcke funktionieren so nicht (" + defekt.size()
-                + ").", "Click a block: it opens in its own window. Several blocks can be opened side by side. "
-                + "Blocks with a red border do not work like this (" + defekt.size() + ")."));
-        anleitung.setWrapText(true);
         Label farbenText = new Label(Tr.t("Orange (Anmerkung): Der Zug hält rechtzeitig, aber nur knapp innerhalb der "
                 + "Toleranz von 20 % oder nur, weil iTrain stärker bremst, als die Trägheit der Lok eingestellt ist; "
                 + "das kann ruckeln. Rot (Hinweis): Der letzte Abschnitt von der Bremsgeschwindigkeit bis zum Stillstand "
@@ -662,6 +694,15 @@ final class BlockpruefungFenster {
             Double[] pos = block.b.positionen[s];
             double grenzDatei = pos == null || pos[0] == null ? 0 : pos[0];
             Slider grenz = feinSlider(0, Math.max(1, l / 2), block.grenz[s] != null ? block.grenz[s] : grenzDatei);
+            // Lageregler wie in der Grafik (Anwender 12.12.2026): links liegt das Ende „Vorherige“, rechts „Nächste“.
+            // Bremsbeginn und Grenzzeichen zählen ab der Einfahrt, der Stopp ab dem Ende in Fahrtrichtung.
+            javafx.geometry.NodeOrientation abEinfahrt = nachNext ? javafx.geometry.NodeOrientation.LEFT_TO_RIGHT
+                    : javafx.geometry.NodeOrientation.RIGHT_TO_LEFT;
+            javafx.geometry.NodeOrientation abEnde = nachNext ? javafx.geometry.NodeOrientation.RIGHT_TO_LEFT
+                    : javafx.geometry.NodeOrientation.LEFT_TO_RIGHT;
+            bremse.setNodeOrientation(abEinfahrt);
+            grenz.setNodeOrientation(abEinfahrt);
+            stopp.setNodeOrientation(abEnde);
             Label lBremse = new Label();
             Label lStopp = new Label();
             Label lGrenz = new Label();
@@ -798,6 +839,12 @@ final class BlockpruefungFenster {
 
             inhalt.getChildren().addAll(
                     Oberflaeche.linie3d(), abschnitt(Tr.t("1. Blockparameter", "1. Block parameters")),
+                    info(Tr.t("Die Regler liegen wie in der Grafik: links das Ende „Vorherige“, rechts das Ende "
+                            + "„Nächste“. Fahrt nach „" + (nachNext ? "Nächste" : "Vorherige") + "“: Einfahrt "
+                            + (nachNext ? "links" : "rechts") + ", Stopp " + (nachNext ? "rechts" : "links") + ".",
+                            "The sliders are laid out like the drawing: left the end “Previous”, right the end “Next”. "
+                            + "Travel to “" + (nachNext ? "Next" : "Previous") + "”: entry " + (nachNext ? "left" : "right")
+                            + ", stop " + (nachNext ? "right" : "left") + ".")),
                     dynamisch, lDynBisher, lBremse, mBremse, lStopp, mStopp, lGrenz, mGrenz, lNutzbar,
                     Oberflaeche.linie3d(), abschnitt(Tr.t("2. Einstellungen im Vorblock", "2. Settings in the previous block")
                             + (vorblock == null ? "" : " " + vorblock)),
@@ -1115,6 +1162,9 @@ final class BlockpruefungFenster {
             javafx.geometry.Bounds b = track.getBoundsInParent();
             double rad = b.getHeight() / 2;
             double fr = Math.max(0, Math.min(1, (alt - s.getMin()) / (s.getMax() - s.getMin())));
+            if (s.getEffectiveNodeOrientation() != getEffectiveNodeOrientation()) {
+                fr = 1 - fr;
+            }
             double x = s.getLayoutX() + b.getMinX() + rad + fr * (b.getWidth() - 2 * rad);
             linie.setStartX(x);
             linie.setEndX(x);
