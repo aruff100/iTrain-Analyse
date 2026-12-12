@@ -400,7 +400,26 @@ final class BlockpruefungFenster {
 
         /** Zeichnet die Grafik neu; der Text darunter ändert sich erst mit „Aktualisieren“ im „Was wäre wenn“. */
         void aktualisieren() {
-            BlockAnzeiger.zeichnen(canvas.getGraphicsContext2D(), b, aktuell[0], aktuell[1], grenz, nur, ausfahrt());
+            BlockAnzeiger.zeichnen(canvas.getGraphicsContext2D(), b, aktuell[0], aktuell[1], grenz, nur, ausfahrt(),
+                    gespiegelt());
+        }
+
+        /**
+         * Liegt das Ende „Vorherige“ im Gleisbild rechts von „Nächste“ (senkrecht: unterhalb), wird der Blockanzeiger
+         * gespiegelt gezeichnet (Anwender 12.12.2026, Walter BL21).
+         */
+        boolean gespiegelt() {
+            for (Blockplan.Lage l : b.lagen.values()) {
+                int[] p = l.ende(Blockplan.Seite.PREV);
+                int[] n = l.ende(Blockplan.Seite.NEXT);
+                if (p == null || n == null) {
+                    continue;
+                }
+                int dx = p[0] - n[0];
+                int dy = p[1] - n[1];
+                return Math.abs(dx) >= Math.abs(dy) ? dx > 0 : dy > 0;
+            }
+            return false;
         }
 
         /**
@@ -791,9 +810,10 @@ final class BlockpruefungFenster {
             Slider grenz = feinSlider(0, Math.max(1, l / 2), block.grenz[s] != null ? block.grenz[s] : grenzDatei);
             // Lageregler wie in der Grafik (Anwender 12.12.2026): links liegt das Ende „Vorherige“, rechts „Nächste“.
             // Der Bremsbeginn zählt ab der Einfahrt, Stopp und Grenzzeichen ab dem Ende in Fahrtrichtung.
-            javafx.geometry.NodeOrientation abEinfahrt = nachNext ? javafx.geometry.NodeOrientation.LEFT_TO_RIGHT
+            boolean nachRechts = nachNext != block.gespiegelt();
+            javafx.geometry.NodeOrientation abEinfahrt = nachRechts ? javafx.geometry.NodeOrientation.LEFT_TO_RIGHT
                     : javafx.geometry.NodeOrientation.RIGHT_TO_LEFT;
-            javafx.geometry.NodeOrientation abEnde = nachNext ? javafx.geometry.NodeOrientation.RIGHT_TO_LEFT
+            javafx.geometry.NodeOrientation abEnde = nachRechts ? javafx.geometry.NodeOrientation.RIGHT_TO_LEFT
                     : javafx.geometry.NodeOrientation.LEFT_TO_RIGHT;
             bremse.setNodeOrientation(abEinfahrt);
             grenz.setNodeOrientation(abEnde);
@@ -943,12 +963,16 @@ final class BlockpruefungFenster {
 
             inhalt.getChildren().addAll(
                     Oberflaeche.linie3d(), abschnitt(Tr.t("1. Blockparameter", "1. Block parameters")),
-                    info(Tr.t("Die Regler liegen wie in der Grafik: links das Ende „Vorherige“, rechts das Ende "
-                            + "„Nächste“. Fahrt nach „" + (nachNext ? "Nächste" : "Vorherige") + "“: Einfahrt "
-                            + (nachNext ? "links" : "rechts") + ", Stopp " + (nachNext ? "rechts" : "links") + ".",
-                            "The sliders are laid out like the drawing: left the end “Previous”, right the end “Next”. "
-                            + "Travel to “" + (nachNext ? "Next" : "Previous") + "”: entry " + (nachNext ? "left" : "right")
-                            + ", stop " + (nachNext ? "right" : "left") + ".")),
+                    info(Tr.t("Die Regler liegen wie in der Grafik: links das Ende „"
+                            + (block.gespiegelt() ? "Nächste" : "Vorherige") + "“, rechts das Ende „"
+                            + (block.gespiegelt() ? "Vorherige" : "Nächste") + "“. Fahrt nach „"
+                            + (nachNext ? "Nächste" : "Vorherige") + "“: Einfahrt " + (nachRechts ? "links" : "rechts")
+                            + ", Stopp " + (nachRechts ? "rechts" : "links") + ".",
+                            "The sliders are laid out like the drawing: left the end “"
+                            + (block.gespiegelt() ? "Next" : "Previous") + "”, right the end “"
+                            + (block.gespiegelt() ? "Previous" : "Next") + "”. Travel to “" + (nachNext ? "Next" : "Previous")
+                            + "”: entry " + (nachRechts ? "left" : "right") + ", stop " + (nachRechts ? "right" : "left")
+                            + ".")),
                     dynamisch, lDynBisher, lBremse, skala(mBremse), lStopp, skala(mStopp), lGrenz, skala(mGrenz), lNutzbar,
                     Oberflaeche.linie3d(), abschnitt(Tr.t("2. Einstellungen im Vorblock", "2. Settings in the previous block")
                             + (vorblock == null ? "" : " " + vorblock)),

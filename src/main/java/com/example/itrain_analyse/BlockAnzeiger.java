@@ -93,6 +93,22 @@ public final class BlockAnzeiger {
      */
     public static void zeichnen(GraphicsContext g, Block b, Bremsweg.Fall nachNext, Bremsweg.Fall nachPrev,
                                 Double[] grenz, int nur, boolean[] ausfahrt) {
+        zeichnen(g, b, nachNext, nachPrev, grenz, nur, ausfahrt, false);
+    }
+
+    /**
+     * Gespiegelt (Anwender 12.12.2026): liegt im Gleisbild das Ende „Vorherige“ rechts (bzw. unten), zeichnet der
+     * Blockanzeiger es ebenfalls rechts, damit die Grafik so liegt wie der Block im Gleisbild.
+     */
+    private static boolean spiegel;
+
+    private static double mx(double x) {
+        return spiegel ? BREITE - x : x;
+    }
+
+    public static void zeichnen(GraphicsContext g, Block b, Bremsweg.Fall nachNext, Bremsweg.Fall nachPrev,
+                                Double[] grenz, int nur, boolean[] ausfahrt, boolean gespiegelt) {
+        spiegel = gespiegelt;
         boolean dunkel = Einstellungen.dunkel();
         Color schrift = dunkel ? Color.web("#e0e0e0") : Color.web("#1a1a1a");
         Color linie = dunkel ? Color.web("#9aa5b1") : Color.web("#6b7280");
@@ -138,9 +154,9 @@ public final class BlockAnzeiger {
         g.setFont(Font.font(11));
         g.setFill(schrift);
         g.setTextAlign(TextAlignment.RIGHT);
-        g.fillText(Tr.tr("Vorherige"), x0 - 6, yg + 4);
+        g.fillText(Tr.tr(spiegel ? "Nächste" : "Vorherige"), x0 - 6, yg + 4);
         g.setTextAlign(TextAlignment.LEFT);
-        g.fillText(Tr.tr("Nächste"), x1 + 6, yg + 4);
+        g.fillText(Tr.tr(spiegel ? "Vorherige" : "Nächste"), x1 + 6, yg + 4);
 
         // Grenzzeichen je Fahrtrichtung am Ende in Fahrtrichtung (Anwender 12.12.2026): das aus <next> (Fahrt nach
         // „Nächste“) am Ende „Nächste“, das aus <prev> am Ende „Vorherige“; spätestens dort Fahrstufe 0.
@@ -150,7 +166,7 @@ public final class BlockAnzeiger {
             if (gz == null || gz <= 0) {
                 continue;
             }
-            double x = s == 1 ? x1 - gz * mass : x0 + gz * mass;
+            double x = mx(s == 1 ? x1 - gz * mass : x0 + gz * mass);
             grenzzeichen(g, x, yg);
             g.setFill(schrift);
             g.setTextAlign(TextAlignment.CENTER);
@@ -162,8 +178,8 @@ public final class BlockAnzeiger {
         double yr = 116;
         int nr = 0;
         for (Melder m : b.melderListe) {
-            double a = x0 + m.position() * mass;
-            double e = Math.max(a + 2, x0 + m.bis() * mass);
+            double a = spiegel ? mx(x0 + m.bis() * mass) : x0 + m.position() * mass;
+            double e = Math.max(a + 2, spiegel ? mx(x0 + m.position() * mass) : x0 + m.bis() * mass);
             boolean kurz = b.melderListe.size() > 1 && m.laenge() > 0 && (m.laenge() <= 40 || m.laenge() <= laenge * 0.25);
             g.setFill(Color.web(kurz ? "#f6c48f" : nr % 2 == 0 ? "#9cc9ef" : "#b9dcb0"));
             g.fillRect(a + 1, yr, e - a - 2, 20);
@@ -177,7 +193,7 @@ public final class BlockAnzeiger {
             g.setFont(Font.font(11));
             g.fillText(m.laenge() > 0 ? cm(m.laenge()) : "–", (a + e) / 2, yr + 36);
             g.setFont(Font.font(9));
-            g.fillText(cm(m.position()), a + 2, yr + 50);
+            g.fillText(cm(m.position()), spiegel ? e - 2 : a + 2, yr + 50);
             nr++;
         }
         if (b.melderListe.isEmpty()) {
@@ -190,14 +206,14 @@ public final class BlockAnzeiger {
         // Bremsweg und Stopp je Fahrtrichtung, jeweils durch eine 3D-Linie von der Blockangabe getrennt
         linie3d(g, 186, dunkel);
         if (nur != 0) {
-            richtung(g, b, 1, Tr.tr("Fahrt nach „Nächste“ →"), 250, x0, x1, mass, laenge, schrift, nachNext,
+            richtung(g, b, 1, Tr.tr(spiegel ? "← Fahrt nach „Nächste“" : "Fahrt nach „Nächste“ →"), 250, x0, x1, mass, laenge, schrift, nachNext,
                     ausfahrt != null && ausfahrt[1], grenzWert(b, grenz, 1));
         }
         if (nur == -1) {
             linie3d(g, 400, dunkel);
         }
         if (nur != 1) {
-            richtung(g, b, 0, Tr.tr("← Fahrt nach „Vorherige“"), nur == 0 ? 250 : 464, x0, x1, mass, laenge, schrift,
+            richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 250 : 464, x0, x1, mass, laenge, schrift,
                     nachPrev, ausfahrt != null && ausfahrt[0], grenzWert(b, grenz, 0));
         }
     }
@@ -234,7 +250,7 @@ public final class BlockAnzeiger {
         Double stopp = fall != null ? fall.e().stopp() : p == null ? null : p[2];
         Double bremse = fall != null ? fall.e().bremse() : p == null ? null : p[1];
         // Strecke in Fahrtrichtung: 0 = Einfahrende; Umrechnung in die x-Lage
-        java.util.function.DoubleUnaryOperator xAuf = d -> s == 1 ? x0 + d * mass : x1 - d * mass;
+        java.util.function.DoubleUnaryOperator xAuf = d -> (s == 1) != spiegel ? x0 + d * mass : x1 - d * mass;
         double st = stopp == null || stopp == 0 ? laenge : stopp > 0 ? stopp : laenge + stopp;
         // Liegt der Stopp hinter dem Grenzzeichen, endet die Bremslinie am Grenzzeichen (Fahrstufe 0)
         double stEingetragen = st;
@@ -356,7 +372,7 @@ public final class BlockAnzeiger {
             g.setLineWidth(1);
             g.setFill(Color.web(dahinter ? "#d32f2f" : "#6b4fa8"));
             g.setFont(Font.font(null, FontWeight.BOLD, 9));
-            boolean nachRechts = s == 1;
+            boolean nachRechts = xg > BREITE / 2;
             g.setTextAlign(nachRechts ? TextAlignment.RIGHT : TextAlignment.LEFT);
             g.fillText(dahinter ? Tr.tr("Grenzzeichen – Stopp liegt dahinter!") : Tr.tr("Grenzzeichen (Fahrstufe 0)"),
                     nachRechts ? xg - 4 : xg + 4, oben - 6);
