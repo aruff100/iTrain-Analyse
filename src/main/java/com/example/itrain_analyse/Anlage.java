@@ -161,6 +161,8 @@ public final class Anlage {
 
     public final String datei;
     public final String version;
+    /** Wurzelelement der Datei, für die Bremsweg-Rechnung und die Visuelle Blockprüfung. */
+    public final Element wurzel;
     public final String massstab;
     public final String spurweite;
     public final List<Schnittstelle> schnittstellen = new ArrayList<>();
@@ -237,6 +239,7 @@ public final class Anlage {
 
     private Anlage(String datei, Element wurzel) {
         this.datei = datei;
+        this.wurzel = wurzel;
         this.version = wurzel.getAttribute("version");
         Element settings = kind(wurzel, "settings");
         this.massstab = settings == null ? null : text(kind(settings, "scale"));

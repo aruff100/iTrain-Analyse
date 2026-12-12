@@ -795,13 +795,24 @@ public class AnalyseApplication extends Application {
         drucken.setOnAction(x -> Pruefbericht.drucken(schritt, k.pruefbericht()));
         Button pdf = Oberflaeche.farbe(new Button("📄  " + I18n.t("knopf.berichtAnsehen")), Oberflaeche.TUERKIS);
         pdf.setOnAction(x -> Oberflaeche.oeffne(k.pruefbericht().toFile(), null, false));
+        // Weiterleitung zur Visuellen Blockprüfung als eigener Bereich (Anwender 11.12.2026)
+        Button visuell = Oberflaeche.farbe(new Button("▦  " + Tr.t("Visuelle Blockprüfung", "Visual block check")),
+                Oberflaeche.GRUEN);
+        visuell.setDisable(k.tcd() == null);
+        visuell.setOnAction(x -> {
+            try {
+                BlockpruefungFenster.zeige(schritt, k.tcd(), k.ergebnis(), letztesLayout);
+            } catch (IOException | RuntimeException ex) {
+                melde(Zusammenstellung.FEHLT + " " + I18n.t("status.fehler", String.valueOf(ex.getMessage())));
+            }
+        });
         Button fertig = Oberflaeche.farbe(new Button(I18n.t("knopf.fertig")), Oberflaeche.ROSA);
         // Kein "Weiter zur KI-Analyse" mehr: Wer mit KI weitermachen will, wählt über "Datei" > "Startseite" den
         // Bereich KI (Anwender 04.12.2026).
         fertig.setDefaultButton(true);
         fertig.setOnAction(x -> schritt.close());
         zeigeSchritt(I18n.t("kurz.titel") + " – " + letztesLayout, v,
-                new HBox(8, drucken, pdf, luecke(), fertig), 980, 1000);
+                new HBox(8, drucken, pdf, visuell, luecke(), fertig), 980, 1000);
     }
 
     private int schritte() {

@@ -1,0 +1,144 @@
+package com.example.itrain_analyse;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Bremsweg im Block (Forum t=30642, Ludwig 10.12.2026). */
+class BremswegTest {
+
+    @BeforeAll
+    static void deutsch() {
+        I18n.setSprache("de");
+    }
+
+    /** Strecke V – H; Halt in H Richtung "Nächste". Lok: 126 Stufen linear bis 126 km/h, 200 ms je 2 Stufen. */
+    private static String tcd(double laengeH, double stopp, String brake, String version) {
+        StringBuilder profil = new StringBuilder();
+        for (int i = 1; i <= 126; i++) {
+            profil.append("<speed step=\"").append(i).append("\" forward=\"").append(i).append(".0\" backward=\"")
+                    .append(i).append(".0\"/>");
+        }
+        return """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <train-control xmlns="http://www.berros.eu/xml/train" version="%s">
+                  <settings><scale>87.0</scale><train gauge="n">
+                    <speeds max="100.0" expected-stop="60.0" restricted="40.0" brake="15.0" unit="km_h"/></train></settings>
+                  <control-items>
+                    <feedbacks count="3">
+                      <feedback name="MV" type="occupancy"><length unit="cm">100.0</length></feedback>
+                      <feedback name="MH1" type="occupancy"><length unit="cm">%s</length></feedback>
+                      <feedback name="MH2" type="occupancy"><length unit="cm">8.0</length></feedback>
+                    </feedbacks>
+                    <blocks count="2">
+                      <block name="V"><length unit="cm">100.0</length>
+                        <feedbacks count="1" unit="cm"><feedback name="MV" position="0.0"/></feedbacks>
+                        <prev><side-block/></prev>
+                        <next><side-block name="H" side="prev"/></next>
+                      </block>
+                      <block name="H"><length unit="cm">%s</length>
+                        <feedbacks count="2" unit="cm"><feedback name="MH1" position="0.0"/><feedback name="MH2" position="%s"/></feedbacks>
+                        <prev><side-block name="V" side="next"/></prev>
+                        <next><positions unit="cm" clearance="0.0" %s stop="%s"/><side-block/></next>
+                      </block>
+                    </blocks>
+                    <train-routes count="1">
+                      <route name="R"><items count="2"><block name="V" side="next"/><block name="H" side="next"/></items></route>
+                    </train-routes>
+                    <locomotives count="1">
+                      <locomotive name="L1" gauge="n"><length unit="cm">20.0</length>
+                        <feedback count="1" unit="cm"><offset type="occupancy" front="2.0" rear="2.0"/></feedback>
+                        <delay forward="300" backward="300" unit="ms"/>
+                        <deceleration delay="200" unit="ms" step="2"/>
+                        <speed-control count="127" unit="km_h">%s</speed-control>
+                      </locomotive>
+                    </locomotives>
+                    <trains count="1">
+                      <train name="Z1"><composition count="1"><locomotive name="L1" main="true"/></composition>
+                        <routes count="1"><route name="R"/></routes></train>
+                    </trains>
+                  </control-items>
+                </train-control>
+                """.formatted(version, String.valueOf(laengeH - 8), String.valueOf(laengeH), String.valueOf(laengeH - 8),
+                brake, String.valueOf(stopp), profil);
+    }
+
+    private static Bremsweg.Ergebnis rechne(Path dir, String inhalt) throws IOException {
+        Path f = dir.resolve("B.tcd");
+        Files.writeString(f, inhalt, StandardCharsets.UTF_8);
+        return Bremsweg.analysiere(XmlNode.aus(Anlage.lies(f).wurzel));
+    }
+
+    @Test
+    void bremswegLinear(@TempDir Path dir) throws IOException {
+        Bremsweg.Ergebnis e = rechne(dir, tcd(200, -5, "brake=\"0.0\"", "6.0.4"));
+        Bremsweg.Fall f = e.richtungen("H").get(0).schlechtester();
+        assertTrue(f.e().nachNext());
+        assertEquals("V", f.e().vorblock());
+        assertEquals(60, f.e().v(), 0.01);
+        assertEquals(15, f.e().vb(), 0.01);
+        // 15 km/h -> 0 in 8 Schritten zu 200 ms, Mittel je Schritt; Modellgeschwindigkeit km/h / 3,6 * 100 / 87
+        double erwartet = 0;
+        for (int s = 15; s > 0; s -= 2) {
+            erwartet += (s + Math.max(0, s - 2)) / 2.0 / 3.6 * 100 / 87 * 0.2;
+        }
+        assertEquals(erwartet, f.wegVb(), 0.01);
+        assertEquals(195, f.platz(), 0.01);
+        assertNull(f.art());
+    }
+
+    @Test
+    void kurzerBlockGibtHinweisUndVorschlag(@TempDir Path dir) throws IOException {
+        Bremsweg.Ergebnis e = rechne(dir, tcd(9, -4, "brake=\"0.0\"", "6.0.4"));
+        Bremsweg.Fall f = e.richtungen("H").get(0).schlechtester();
+        assertEquals(Vorpruefung.Art.HINWEIS, f.art());
+        assertEquals(Bremsweg.Grund.STOPP, f.grund());
+        assertNotNull(f.vorschlagBremse());
+        assertTrue(f.vorschlagBremse() < 15);
+        Vorpruefung.Ergebnis v = Vorpruefung.pruefe(Anlage.lies(dir.resolve("B.tcd")), true, false, false);
+        assertTrue(v.befunde().stream().anyMatch(b -> b.titel().equals("Bremsweg bis zum Halt zu kurz")));
+    }
+
+    @Test
+    void verschobeneBremspositionZuruecksetzen(@TempDir Path dir) throws IOException {
+        // Bremsbeginn bei 70 cm, Stopp 5 cm vor dem Ende eines 80-cm-Blocks: 5 cm Platz
+        Bremsweg.Ergebnis e = rechne(dir, tcd(80, -5, "brake=\"70.0\"", "6.0.4"));
+        Bremsweg.Fall f = e.richtungen("H").get(0).schlechtester();
+        assertTrue(f.verschoben());
+        assertEquals(5, f.platz(), 0.01);
+        assertEquals(75, f.platz0(), 0.01);
+        assertEquals(Bremsweg.Grund.STOPP, f.grund());
+        Vorpruefung.Ergebnis v = Vorpruefung.pruefe(Anlage.lies(dir.resolve("B.tcd")), true, false, false);
+        Vorpruefung.Befund b = v.befunde().stream().filter(x -> x.titel().equals("Bremsweg bis zum Halt zu kurz"))
+                .findFirst().orElseThrow();
+        assertTrue(b.tabelle().zeilen().get(0).get(6).startsWith("Bremsposition auf 0 zurücksetzen"));
+    }
+
+    @Test
+    void letzterMelderAb606(@TempDir Path dir) throws IOException {
+        // Letzter Melder 8 cm, Stopp 2 cm vor dem Ende: 6 cm auf dem Melder, Halt aus 15 km/h braucht mehr
+        Bremsweg.Ergebnis e = rechne(dir, tcd(200, -2, "brake=\"0.0\"", "6.0.6-b313"));
+        assertTrue(e.ab606());
+        assertTrue(e.richtungen("H").get(0).schlechtester().letzterZuKurz());
+        Vorpruefung.Ergebnis v = Vorpruefung.pruefe(Anlage.lies(dir.resolve("B.tcd")), true, false, false);
+        assertTrue(v.befunde().stream().anyMatch(b -> b.titel().startsWith("Halt auf dem letzten Rückmelder")));
+        Bremsweg.Ergebnis alt = rechne(dir, tcd(200, -2, "brake=\"0.0\"", "6.0.5"));
+        assertTrue(!alt.ab606());
+    }
+
+    @Test
+    void stumpfgleisOhneEinfahrtWirdNichtGerechnet(@TempDir Path dir) throws IOException {
+        Bremsweg.Ergebnis e = rechne(dir, tcd(200, -5, "brake=\"0.0\"", "6.0.4"));
+        // V hat an "prev" keinen Nachbarn: Fahrt nach "Nächste" in V hat keine Einfahrt
+        assertTrue(e.richtungen("V").stream().noneMatch(Bremsweg.Richtung::nachNext));
+    }
+}

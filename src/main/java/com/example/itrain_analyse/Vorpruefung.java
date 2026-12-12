@@ -99,6 +99,7 @@ public final class Vorpruefung {
         v.pruefungBahnhoefe();
         v.pruefungFreigabeDurchMelder();
         v.pruefungBlockgrenzen();
+        v.pruefungBremswege();
         int routen = v.routen();
         Tabelle zt = null;
         List<String> zh = new ArrayList<>();
@@ -1991,6 +1992,118 @@ public final class Vorpruefung {
 
     private static String andere(String s) {
         return "prev".equals(s) ? "next" : "prev";
+    }
+
+    // --- Bremsweg im Block (Forum t=30642, Ludwig 10.12.2026, Anwender 11.12.2026) ----------------------------------
+
+    void pruefungBremswege() {
+        Bremsweg.Ergebnis e;
+        try {
+            e = Bremsweg.analysiere(XmlNode.aus(a.wurzel));
+        } catch (RuntimeException ex) {
+            return;
+        }
+        List<List<String>> stopp = new ArrayList<>();
+        List<List<String>> traeg = new ArrayList<>();
+        List<List<String>> letzter = new ArrayList<>();
+        boolean stoppHinweis = false;
+        for (List<Bremsweg.Richtung> rl : e.bloecke().values()) {
+            for (Bremsweg.Richtung r : rl) {
+                Bremsweg.Fall f = r.schlechtester();
+                String richtung = seite(r.nachNext() ? "next" : "prev");
+                if (f.art() != null) {
+                    String tipp;
+                    if (f.verschoben() && f.bedarfStopp() <= f.platz0()
+                            && (f.grund() == Bremsweg.Grund.STOPP || f.bedarf() * (1 - Bremsweg.TOLERANZ) <= f.platz0())) {
+                        tipp = t("Bremsposition auf 0 zurücksetzen (Platz dann " + zahl(f.platz0()) + " cm)",
+                                "reset the brake position to 0 (space then " + zahl(f.platz0()) + " cm)");
+                    } else if (f.grund() == Bremsweg.Grund.STOPP) {
+                        tipp = f.vorschlagBremse() == null || f.vorschlagBremse() == 0
+                                ? t("Stopp-Position oder Block verlängern", "move the stop position or lengthen the block")
+                                : t("Bremsgeschwindigkeit von " + r.block() + " auf höchstens " + f.vorschlagBremse()
+                                        + " km/h", "brake speed of " + r.block() + " at most " + f.vorschlagBremse()
+                                        + " km/h");
+                    } else {
+                        tipp = f.e().vorblock() == null || f.vorschlag() == null || f.vorschlag() == 0
+                                ? t("Trägheit der Lok prüfen", "check the inertia of the locomotive")
+                                : t("„Halt erwarten“ in " + f.e().vorblock() + " auf höchstens " + f.vorschlag()
+                                        + " km/h", "“Expect stop” in " + f.e().vorblock() + " at most " + f.vorschlag()
+                                        + " km/h");
+                    }
+                    if (f.grund() == Bremsweg.Grund.STOPP) {
+                        stoppHinweis |= f.art() == Art.HINWEIS;
+                        stopp.add(List.of(r.block(), richtung, f.e().zug().name(),
+                                zahl(Math.min(f.e().vb(), f.e().v())) + " km/h", zahl(f.platz()),
+                                zahl(f.bedarfStopp()), tipp));
+                    } else {
+                        traeg.add(List.of(r.block(), richtung, f.e().zug().name(), zahl(f.e().v()) + " km/h ("
+                                + f.e().vQuelle() + ")", zahl(f.platz()), zahl(f.bedarf()), tipp));
+                    }
+                }
+                if (e.ab606()) {
+                    for (Bremsweg.Fall x : r.faelle()) {
+                        if (x.letzterZuKurz()) {
+                            letzter.add(List.of(r.block(), richtung, x.e().zug().name(), zahl(x.platzLetzter()),
+                                    zahl(x.bedarfStopp())));
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        List<String> kopf = List.of(t("Block", "Block"), t("Richtung", "Direction"), t("Zug", "Train"),
+                t("Geschwindigkeit", "Speed"), t("Platz (cm)", "Space (cm)"), t("Bedarf (cm)", "Needed (cm)"),
+                t("Tipp", "Tip"));
+        if (!stopp.isEmpty()) {
+            befund(3, stoppHinweis ? Art.HINWEIS : Art.ANMERKUNG,
+                    t("Bremsweg bis zum Halt zu kurz", "Braking distance to the stop too short"),
+                    t("Vom Bremsbeginn bis zur Stopp-Position reicht der Platz nicht, um aus der Bremsgeschwindigkeit "
+                            + "mit der Bremsverzögerung der Lok anzuhalten (dazu Reaktionsverzögerung und "
+                            + "Rückmeldungs-Offset). Der Zug hält dann zu spät. Gerechnet mit dem Geschwindigkeitsprofil "
+                            + "der Hauptlok und dem Maßstab 1:" + zahl(e.massstab()) + ", Toleranz 20 %; je Block und "
+                            + "Richtung der ungünstigste Zug. Die Visuelle Blockprüfung zeigt jeden Block mit Reglern.",
+                            "From the start of braking to the stop position the space is not sufficient to stop from "
+                                    + "the brake speed with the deceleration of the locomotive (plus reaction delay "
+                                    + "and feedback offset). The train then stops too late. Calculated with the speed "
+                                    + "profile of the main locomotive and scale 1:" + zahl(e.massstab())
+                                    + ", tolerance 20 %; per block and direction the least favourable train. The "
+                                    + "visual block check shows each block with sliders."),
+                    "S. 48–49, S. 116–118, S. 122; Forum (Ludwig, Xander)", true, new Tabelle(kopf, stopp));
+        }
+        if (!traeg.isEmpty()) {
+            befund(4, Art.ANMERKUNG, t("Trägheit reicht für die Einfahrt nicht", "Inertia not sufficient for entry"),
+                    t("Mit der Trägheitssimulation der Lok käme der Zug aus „Halt erwarten“ des Vorblocks erst nach "
+                            + "der Stopp-Position zum Stehen. iTrain bremst bis zur Bremsgeschwindigkeit auf dem "
+                            + "vorhandenen Platz und muss dafür stärker bremsen als eingestellt; ob es das tut, ist nicht "
+                            + "dokumentiert. Abhilfe: „Halt erwarten“ im Vorblock senken.",
+                            "With the inertia simulation of the locomotive the train would only come to a halt "
+                                    + "from “Expect stop” of the previous block after the stop position. iTrain brakes "
+                                    + "to the brake speed within the available space and has to brake harder than set; "
+                                    + "whether it does so is not documented. Remedy: lower “Expect stop” in the "
+                                    + "previous block."),
+                    "S. 48–49, S. 122; Forum (Ludwig)", true, new Tabelle(kopf, traeg));
+        }
+        if (!letzter.isEmpty()) {
+            befund(4, Art.ANMERKUNG, t("Halt auf dem letzten Rückmelder zu knapp (ab iTrain 6.0.6)",
+                    "Stop on the last feedback too tight (from iTrain 6.0.6)"),
+                    t("Ab 6.0.6 fährt iTrain bis zum letzten Rückmelder, wenn die Stopp-Position darin liegt. Die "
+                            + "Bremsung aus der Bremsgeschwindigkeit muss dann auf diesem Melder Platz haben, sonst "
+                            + "wirkt er nur als Nothalt. Melder verlängern oder Bremsgeschwindigkeit senken.",
+                            "From 6.0.6 iTrain drives up to the last feedback if the stop position lies in it. "
+                                    + "Braking from the brake speed must then fit on this feedback, otherwise it only "
+                                    + "acts as an emergency stop. Lengthen the feedback or lower the brake speed."),
+                    "Forum (Xander Berkhout, Ludwig)", true,
+                    new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction"), t("Zug", "Train"),
+                            t("Platz auf dem Melder (cm)", "Space on the feedback (cm)"),
+                            t("Bedarf (cm)", "Needed (cm)")), letzter));
+        }
+        if (!e.ohneProfil().isEmpty()) {
+            befund(0, Art.ANMERKUNG, t("Bremsweg nicht berechenbar", "Braking distance cannot be calculated"),
+                    t("Diese Hauptloks haben kein Geschwindigkeitsprofil oder keine Trägheit beim Bremsen; für ihre Züge "
+                            + "rechnet die Bremswegprüfung nicht: ", "These main locomotives have no speed profile or "
+                            + "no braking inertia; the braking check does not calculate their trains: ")
+                            + liste(e.ohneProfil()) + ".", "S. 48–49", false, null);
+        }
     }
 
     // --- Zusatz 1: Zugtabelle -------------------------------------------------------------------------------------

@@ -236,8 +236,9 @@ public final class Zusammenstellung {
     }
 
     /** Ergebnis der Kurzprüfung ohne KI: Prüfbericht, Vorprüfung, Ersparnis für die KI in % (-1 = unbekannt). */
+    /** tcd: entpackte Projektdatei des Laufs (für die Visuelle Blockprüfung). */
     public record Kurz(Path pruefbericht, Path vorpruefung, Vorpruefung.Ergebnis ergebnis, int ersparnis,
-            long mitKb, long ohneKb) {
+            long mitKb, long ohneKb, Path tcd) {
     }
 
     /** Unterordner des Laufs für die Kurzprüfung; das Zusammenstellen leert ihn nicht. */
@@ -293,7 +294,7 @@ public final class Zusammenstellung {
         if (ersparnis > 0) {
             meldung.accept(OK + " " + I18n.t("status.ersparnis", ersparnis, mit / 1024, ohne / 1024));
         }
-        return new Kurz(bericht, vpDatei, vp, ersparnis, mit / 1024, ohne / 1024);
+        return new Kurz(bericht, vpDatei, vp, ersparnis, mit / 1024, ohne / 1024, tcd.tcd());
     }
 
     /** Ordner der Dokumente für das Menü "Ansichten" nach "Aktualisieren" (im Arbeitsordner). */

@@ -1,0 +1,522 @@
+package com.example.itrain_analyse;
+
+import com.example.itrain_analyse.Blockplan.Block;
+import com.example.itrain_analyse.Blockplan.Endpunkt;
+import com.example.itrain_analyse.Blockplan.Melder;
+import com.example.itrain_analyse.Blockplan.Seite;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+/**
+ * Bremsweg im Block (Forum t=30642, Entwurf mit Ludwig 10.12.2026, Anwender 11.12.2026).
+ * <p>
+ * Für jeden Block, jede Fahrtrichtung und jeden Zug, der den Block anfährt: Reicht der Platz vom Bremsbeginn bis
+ * zur Stopp-Position für den Bremsweg des Zuges? Gerechnet wird ohne feste cm-Grenzen, weil der Bremsweg vom
+ * Maßstab abhängt:
+ * <ul>
+ *   <li>Einfahrgeschwindigkeit = „Halt erwarten“ des Vorblocks (Wert der Richtung, sonst des Blocks, sonst der
+ *       Einstellungen; höchstens dessen „Maximum“), begrenzt durch die Höchstgeschwindigkeit von Zug, Zuggattung
+ *       und Lok (Handbuch S. 122: „Halt erwarten“ gilt beim Verlassen eines Blocks, wenn im nächsten ein Halt zu
+ *       erwarten ist). „Maximum“ beim Halt gibt es nicht (Ludwig, PM 10.12.2026).</li>
+ *   <li>Bremsweg: Trägheitssimulation der Hauptlok, je Stufenschritt die Stufenverzögerung bei der mittleren
+ *       Geschwindigkeit des Schritts (Geschwindigkeitsprofil in Vorbild-km/h, geteilt durch den Maßstab), dazu
+ *       Reaktionsverzögerung × Geschwindigkeit und der Rückmeldungs-Offset vorn (Handbuch S. 48–49, 116–118).
+ *       Das ist der kürzeste Bremsweg; iTrain streckt den ersten Abschnitt bis zur Bremsgeschwindigkeit auf den
+ *       vorhandenen Platz (Ludwig).</li>
+ *   <li>Platz: Bremsposition deaktiviert oder 0 = vom Anfang des Einfahrmelders bis zur Stopp-Position; mit Wert =
+ *       von der Bremsposition bis zur Stopp-Position.</li>
+ * </ul>
+ * Die genaue Rechnung von iTrain ist nicht dokumentiert; Abgleich LR_Stopp_2: gerechnet etwa 9 cm, laut Xander
+ * 8,7 cm. Daher 20 % Toleranz und nur Hinweise.
+ */
+public final class Bremsweg {
+
+    /** Toleranz der Abschätzung. */
+    public static final double TOLERANZ = 0.2;
+
+    /** Lok mit den Werten der Trägheitssimulation. */
+    public record Lok(String name, TreeMap<Integer, Double> profil, Double verzoegerungMs, int schritt,
+                      double reaktionMs, double offsetVorn, Double limit) {
+
+        public boolean rechenbar() {
+            return profil.size() > 1 && verzoegerungMs != null && verzoegerungMs > 0;
+        }
+
+        public double hoechste() {
+            return profil.isEmpty() ? 0 : profil.values().stream().mapToDouble(Double::doubleValue).max().orElse(0);
+        }
+
+        /** Bremsweg in cm von v (km/h, Vorbild) bis 0 mit der gegebenen Trägheit. */
+        public double bremsweg(double v, double massstab, double verzMs, int schrittweite) {
+            if (profil.isEmpty() || v <= 0 || massstab <= 0) {
+                return 0;
+            }
+            int s0 = profil.lastKey();
+            for (Map.Entry<Integer, Double> e : profil.entrySet()) {
+                if (e.getValue() >= v - 1e-6) {
+                    s0 = e.getKey();
+                    break;
+                }
+            }
+            int sw = Math.max(1, schrittweite);
+            double weg = 0;
+            for (int s = s0; s > 0; s -= sw) {
+                int n = Math.max(0, s - sw);
+                double mittel = (Math.min(v, wert(s)) + wert(n)) / 2;
+                weg += mittel / 3.6 * 100 / massstab * verzMs / 1000;
+            }
+            return weg;
+        }
+
+        private double wert(int stufe) {
+            if (stufe <= 0) {
+                return 0;
+            }
+            Map.Entry<Integer, Double> e = profil.floorEntry(stufe);
+            return e == null ? 0 : e.getValue();
+        }
+    }
+
+    /** Zug mit Hauptlok, Höchstgeschwindigkeit und den Blöcken seiner Routen. */
+    public record Zug(String name, Lok lok, Double limit, Set<String> routenBloecke) {
+    }
+
+    /** Alle Eingaben einer Rechnung; die Regler der Visuellen Blockprüfung ändern eine Kopie. */
+    public record Eingabe(String block, boolean nachNext, double laenge, double ein, Double bremse, Double stopp,
+                          double v, String vQuelle, String vorblock, double vb, double letzterMelder, Zug zug,
+                          double verzMs, int schritt, double reaktionMs, double offset, double massstab) {
+
+        public Eingabe mit(Double bremse, Double stopp, double v, double verzMs, double reaktionMs) {
+            return new Eingabe(block, nachNext, laenge, ein, bremse, stopp, v, vQuelle, vorblock, vb, letzterMelder,
+                    zug, verzMs, schritt, reaktionMs, offset, massstab);
+        }
+
+        public Eingabe mitZug(Zug z, double neuV, double neuVerz, int neuSchritt, double neuReak, double neuOff) {
+            return new Eingabe(block, nachNext, laenge, ein, bremse, stopp, neuV, vQuelle, vorblock, vb,
+                    letzterMelder, z, neuVerz, neuSchritt, neuReak, neuOff, massstab);
+        }
+    }
+
+    /** Grund eines Befunds: Halt aus der Bremsgeschwindigkeit passt nicht, oder die Trägheit reicht nicht. */
+    public enum Grund { STOPP, TRAEGHEIT }
+
+    /**
+     * Ergebnis einer Rechnung. Strecken in cm ab dem Einfahrende in Fahrtrichtung.
+     * <ul>
+     *   <li>{@code bedarf}: Einfahrgeschwindigkeit bis 0 nur mit der Trägheit der Lok (kürzester Weg ohne stärkeres
+     *       Bremsen) plus Reaktion und Offset.</li>
+     *   <li>{@code bedarfStopp}: Bremsgeschwindigkeit bis 0 plus Reaktion und Offset; dieser letzte Abschnitt läuft
+     *       immer mit der Bremsverzögerung der Lok (Ludwig, PM 10.12.2026) und muss in den Block passen.</li>
+     * </ul>
+     */
+    public record Fall(Eingabe e, double stopp, double bremsbeginn, double platz, double platz0, double weg,
+                       double reaktion, double bedarf, double wegVb, double reaktionVb, double bedarfStopp,
+                       Double platzLetzter, Vorpruefung.Art art, Grund grund, Integer vorschlag,
+                       Integer vorschlagBremse, boolean letzterZuKurz) {
+
+        /** Fehlender Platz in cm (positiv = zu kurz), für die Auswahl des ungünstigsten Zuges. */
+        public double fehlt() {
+            return Math.max(bedarfStopp - platz, (bedarf - platz) * 0.5);
+        }
+
+        public boolean verschoben() {
+            return e.bremse() != null && e.bremse() != 0;
+        }
+    }
+
+    /** Ergebnis je Block und Fahrtrichtung: alle Züge und der ungünstigste. */
+    public record Richtung(String block, boolean nachNext, List<Fall> faelle) {
+        public Fall schlechtester() {
+            return faelle.stream().max(Comparator.comparingDouble(Fall::fehlt)).orElse(null);
+        }
+    }
+
+    /** Gesamtergebnis der Anlage. */
+    public record Ergebnis(double massstab, boolean ab606, Map<String, List<Richtung>> bloecke, List<String> ohneProfil,
+                           Blockplan plan) {
+        public List<Richtung> richtungen(String block) {
+            return bloecke.getOrDefault(block, List.of());
+        }
+
+        /** Schwerster Befund eines Blocks über beide Richtungen, oder null. */
+        public Vorpruefung.Art art(String block) {
+            Vorpruefung.Art art = null;
+            for (Richtung r : richtungen(block)) {
+                Fall f = r.schlechtester();
+                if (f != null && f.art() != null && (art == null || f.art().ordinal() < art.ordinal())) {
+                    art = f.art();
+                }
+            }
+            return art;
+        }
+    }
+
+    private Bremsweg() {
+    }
+
+    public static Ergebnis analysiere(XmlNode wurzel) {
+        Blockplan plan = BlockplanLeser.lies(wurzel);
+        XmlNode settings = wurzel.findChild("settings");
+        double massstab = settings == null || settings.findChild("scale") == null ? 87
+                : zahl(settings.findChild("scale").getTextContent(), 87);
+        XmlNode zugEinst = settings == null ? null : settings.findChild("train");
+        Map<String, Double> global = speeds(zugEinst == null ? null : zugEinst.findChild("speeds"));
+        boolean ab606 = abVersion(wurzel.getAttribute("version"), 6, 0, 6);
+        XmlNode ci = wurzel.findChild("control-items");
+
+        Map<String, Lok> loks = new HashMap<>();
+        List<String> ohneProfil = new ArrayList<>();
+        XmlNode locs = ci == null ? null : ci.findChild("locomotives");
+        if (locs != null) {
+            for (XmlNode l : locs.getChildren()) {
+                if (!"locomotive".equals(l.getTagName()) || l.getAttribute("name") == null) {
+                    continue;
+                }
+                loks.put(l.getAttribute("name"), lok(l));
+            }
+        }
+        Map<String, Double> gattungLimit = new HashMap<>();
+        XmlNode types = ci == null ? null : ci.findChild("train-types");
+        if (types != null) {
+            for (XmlNode t : types.getChildren()) {
+                XmlNode sl = t.findChild("speed-limit");
+                if (t.getAttribute("name") != null && sl != null) {
+                    gattungLimit.put(t.getAttribute("name"), zahl(sl.getAttribute("value"), 0));
+                }
+            }
+        }
+        Map<String, Set<String>> routen = new HashMap<>();
+        XmlNode trs = ci == null ? null : ci.findChild("train-routes");
+        if (trs != null) {
+            for (XmlNode r : trs.getChildren()) {
+                if (r.getAttribute("name") != null) {
+                    Set<String> b = new LinkedHashSet<>();
+                    bloeckeIn(r.findChild("items"), b);
+                    routen.put(r.getAttribute("name"), b);
+                }
+            }
+        }
+        List<Zug> zuege = new ArrayList<>();
+        XmlNode trains = ci == null ? null : ci.findChild("trains");
+        if (trains != null) {
+            for (XmlNode t : trains.getChildren()) {
+                if (!"train".equals(t.getTagName()) || "false".equals(t.getAttribute("active"))) {
+                    continue;
+                }
+                XmlNode comp = t.findChild("composition");
+                Lok haupt = null;
+                if (comp != null) {
+                    for (XmlNode c : comp.getChildren()) {
+                        if ("locomotive".equals(c.getTagName()) && loks.containsKey(c.getAttribute("name"))
+                                && (haupt == null || "true".equals(c.getAttribute("main")))) {
+                            haupt = loks.get(c.getAttribute("name"));
+                        }
+                    }
+                }
+                if (haupt == null) {
+                    continue;
+                }
+                if (!haupt.rechenbar()) {
+                    if (!ohneProfil.contains(haupt.name())) {
+                        ohneProfil.add(haupt.name());
+                    }
+                    continue;
+                }
+                Double limit = haupt.limit();
+                XmlNode sl = t.findChild("speed-limit");
+                if (sl != null) {
+                    limit = min(limit, zahl(sl.getAttribute("value"), 0));
+                }
+                XmlNode tt = t.findChild("train-type");
+                if (tt != null && gattungLimit.containsKey(tt.getAttribute("name"))) {
+                    limit = min(limit, gattungLimit.get(tt.getAttribute("name")));
+                }
+                Set<String> rb = new LinkedHashSet<>();
+                XmlNode rs = t.findChild("routes");
+                if (rs != null) {
+                    for (XmlNode r : rs.getChildren()) {
+                        rb.addAll(routen.getOrDefault(r.getAttribute("name"), Set.of()));
+                    }
+                }
+                zuege.add(new Zug(t.getAttribute("name"), haupt, limit, rb));
+            }
+        }
+
+        // Geschwindigkeiten je Block: Block und Richtung
+        Map<String, XmlNode> blockKnoten = new HashMap<>();
+        XmlNode blocks = ci == null ? null : ci.findChild("blocks");
+        if (blocks != null) {
+            for (XmlNode b : blocks.getChildren()) {
+                if ("block".equals(b.getTagName()) && b.getAttribute("name") != null) {
+                    blockKnoten.put(b.getAttribute("name"), b);
+                }
+            }
+        }
+
+        Map<String, List<Richtung>> ergebnis = new LinkedHashMap<>();
+        for (Block b : plan.bloecke().values()) {
+            if (b.laenge <= 0 || "turnout".equals(b.typ) || "turntable".equals(b.typ)) {
+                continue;
+            }
+            List<Richtung> rl = new ArrayList<>();
+            for (boolean nachNext : new boolean[]{true, false}) {
+                if (!nachNext && "single".equals(b.richtung)) {
+                    continue;
+                }
+                Seite einfahrt = nachNext ? Seite.PREV : Seite.NEXT;
+                Seite ausfahrt = einfahrt.andere();
+                // Vorblöcke an der Einfahrseite; der ungünstigste (schnellste) zählt
+                double v = speed(global, null, null, "expected-stop");
+                String quelle = Tr.tr("Einstellungen");
+                String vorblock = null;
+                double best = -1;
+                for (Endpunkt nb : plan.nachbarn(new Endpunkt(b.name, einfahrt))) {
+                    XmlNode vk = blockKnoten.get(nb.block());
+                    double w = speed(global, vk, nb.seite().xml, "expected-stop");
+                    if (w > best) {
+                        best = w;
+                        vorblock = nb.block();
+                    }
+                }
+                if (vorblock == null) {
+                    // Kein Nachbar an der Einfahrseite (Stumpfgleis): in dieser Richtung fährt kein Zug ein
+                    continue;
+                }
+                {
+                    v = best;
+                    quelle = Tr.tr("„Halt erwarten“ in {0}", vorblock);
+                }
+                double vb = speed(global, blockKnoten.get(b.name), ausfahrt.xml, "brake");
+                Double[] p = b.positionen[nachNext ? 1 : 0];
+                Double bremse = p == null ? null : p[1];
+                Double stopp = p == null ? null : p[2];
+                double ein = 0;
+                double letzter = -1;
+                if (!b.melderListe.isEmpty()) {
+                    double minPos = Double.MAX_VALUE;
+                    double maxPos = 0;
+                    double maxBis = 0;
+                    double minBis = Double.MAX_VALUE;
+                    for (Melder m : b.melderListe) {
+                        minPos = Math.min(minPos, m.position());
+                        maxPos = Math.max(maxPos, m.position());
+                        maxBis = Math.max(maxBis, m.bis());
+                        minBis = Math.min(minBis, m.bis());
+                    }
+                    ein = nachNext ? minPos : Math.max(0, b.laenge - maxBis);
+                    if (b.melderListe.size() > 1) {
+                        letzter = nachNext ? maxPos : Math.max(0, b.laenge - minBis);
+                    }
+                }
+                List<Fall> faelle = new ArrayList<>();
+                List<Zug> relevant = zuege.stream().filter(z -> z.routenBloecke().contains(b.name)).toList();
+                boolean ausRouten = !relevant.isEmpty();
+                for (Zug z : ausRouten ? relevant : zuege) {
+                    double ve = Math.min(v, z.limit() == null ? v : z.limit());
+                    ve = Math.min(ve, z.lok().hoechste());
+                    Eingabe e = new Eingabe(b.name, nachNext, b.laenge, ein, bremse, stopp, ve,
+                            ve < v - 1e-6 ? Tr.tr("Höchstgeschwindigkeit des Zuges") : quelle, vorblock, vb, letzter,
+                            z, z.lok().verzoegerungMs(), z.lok().schritt(), z.lok().reaktionMs(), z.lok().offsetVorn(),
+                            massstab);
+                    faelle.add(rechne(e, ausRouten));
+                }
+                if (!faelle.isEmpty()) {
+                    rl.add(new Richtung(b.name, nachNext, faelle));
+                }
+            }
+            if (!rl.isEmpty()) {
+                ergebnis.put(b.name, rl);
+            }
+        }
+        return new Ergebnis(massstab, ab606, ergebnis, ohneProfil, plan);
+    }
+
+    /** Rechnet einen Fall; {@code ausRoute} = der Zug fährt den Block laut Route an (sonst nur Anmerkung). */
+    public static Fall rechne(Eingabe e, boolean ausRoute) {
+        double l = e.laenge();
+        double st = e.stopp() == null || e.stopp() == 0 ? l : e.stopp() > 0 ? e.stopp() : l + e.stopp();
+        st = Math.max(0, Math.min(l, st));
+        double start;
+        if (e.bremse() == null || e.bremse() == 0) {
+            start = e.ein();
+        } else {
+            start = e.bremse() > 0 ? e.bremse() : l + e.bremse();
+        }
+        start = Math.max(0, Math.min(l, start));
+        double platz = Math.max(0, st - start);
+        double platz0 = Math.max(0, st - e.ein());
+        Lok lok = e.zug().lok();
+        double ms = e.massstab();
+        double weg = lok.bremsweg(e.v(), ms, e.verzMs(), e.schritt());
+        double reak = e.v() / 3.6 * 100 / ms * e.reaktionMs() / 1000;
+        double bedarf = weg + reak + e.offset();
+        double vb = Math.min(e.vb(), e.v());
+        double wegVb = lok.bremsweg(vb, ms, e.verzMs(), e.schritt());
+        double reakVb = vb / 3.6 * 100 / ms * e.reaktionMs() / 1000;
+        double bedarfStopp = wegVb + reakVb + e.offset();
+        Double platzLetzter = e.letzterMelder() >= 0 && e.letzterMelder() < st ? st - e.letzterMelder() : null;
+        boolean letzterZuKurz = platzLetzter != null && bedarfStopp > platzLetzter;
+        Vorpruefung.Art art = null;
+        Grund grund = null;
+        if (bedarfStopp * (1 - TOLERANZ) > platz) {
+            art = ausRoute ? Vorpruefung.Art.HINWEIS : Vorpruefung.Art.ANMERKUNG;
+            grund = Grund.STOPP;
+        } else if (bedarfStopp > platz) {
+            art = Vorpruefung.Art.ANMERKUNG;
+            grund = Grund.STOPP;
+        } else if (bedarf * (1 - TOLERANZ) > platz) {
+            art = Vorpruefung.Art.ANMERKUNG;
+            grund = Grund.TRAEGHEIT;
+        }
+        Integer vorschlag = null;
+        Integer vorschlagBremse = null;
+        if (art != null) {
+            double ziel = Math.max(platz, platz0);
+            int beste = 0;
+            int besteB = 0;
+            for (int v = 5; v <= Math.ceil(e.v()); v += 5) {
+                double rv = v / 3.6 * 100 / ms * e.reaktionMs() / 1000 + e.offset();
+                if (lok.bremsweg(v, ms, e.verzMs(), e.schritt()) + rv <= ziel) {
+                    beste = v;
+                    besteB = v;
+                }
+            }
+            vorschlag = beste;
+            vorschlagBremse = besteB;
+        }
+        return new Fall(e, st, start, platz, platz0, weg, reak, bedarf, wegVb, reakVb, bedarfStopp, platzLetzter,
+                art, grund, vorschlag, vorschlagBremse, letzterZuKurz);
+    }
+
+    // --- Lesen ---------------------------------------------------------------------------------------------------
+
+    private static Lok lok(XmlNode l) {
+        TreeMap<Integer, Double> profil = new TreeMap<>();
+        XmlNode sc = l.findChild("speed-control");
+        if (sc != null) {
+            for (XmlNode s : sc.getChildren()) {
+                if ("speed".equals(s.getTagName()) && s.getAttribute("step") != null) {
+                    String w = s.getAttribute("forward") != null ? s.getAttribute("forward") : s.getAttribute("value");
+                    profil.put((int) zahl(s.getAttribute("step"), 0), zahl(w, 0));
+                }
+            }
+        }
+        if (!profil.isEmpty()) {
+            profil.put(0, 0.0);
+        }
+        XmlNode dec = l.findChild("deceleration");
+        Double verz = dec == null ? null : zahl(dec.getAttribute("delay"), 0);
+        if (dec != null && "s".equals(dec.getAttribute("unit"))) {
+            verz = verz * 1000;
+        }
+        int schritt = dec == null ? 1 : (int) Math.max(1, zahl(dec.getAttribute("step"), 1));
+        XmlNode d = l.findChild("delay");
+        double reak = d == null ? 0 : zahl(d.getAttribute("forward"), 0);
+        double off = 0;
+        XmlNode fb = l.findChild("feedback");
+        XmlNode o = fb == null ? null : fb.findChild("offset");
+        if (o != null) {
+            off = zahl(o.getAttribute("front"), 0);
+        }
+        XmlNode sl = l.findChild("speed-limit");
+        Double limit = sl == null ? null : zahl(sl.getAttribute("value"), 0);
+        return new Lok(l.getAttribute("name"), profil, verz, schritt, reak, off, limit == null || limit <= 0 ? null : limit);
+    }
+
+    private static void bloeckeIn(XmlNode n, Set<String> out) {
+        if (n == null) {
+            return;
+        }
+        for (XmlNode c : n.getChildren()) {
+            if ("block".equals(c.getTagName()) && c.getAttribute("name") != null) {
+                out.add(c.getAttribute("name"));
+            }
+            bloeckeIn(c, out);
+        }
+    }
+
+    private static Map<String, Double> speeds(XmlNode n) {
+        Map<String, Double> m = new HashMap<>();
+        if (n != null) {
+            for (String k : List.of("max", "expected-stop", "restricted", "brake", "station", "shunt")) {
+                if (n.getAttribute(k) != null) {
+                    m.put(k, zahl(n.getAttribute(k), 0));
+                }
+            }
+        }
+        return m;
+    }
+
+    /**
+     * Geschwindigkeit einer Kategorie: Richtung des Blocks, sonst Block, sonst Einstellungen; höchstens das
+     * "Maximum" derselben Stufe.
+     */
+    static double speed(Map<String, Double> global, XmlNode block, String seite, String art) {
+        Map<String, Double> b = new HashMap<>(global);
+        if (block != null) {
+            for (XmlNode c : block.getChildren()) {
+                if ("speeds".equals(c.getTagName()) && c.getAttribute("state") == null) {
+                    b.putAll(speeds(c));
+                }
+            }
+            XmlNode r = seite == null ? null : block.findChild(seite);
+            if (r != null) {
+                XmlNode s = r.findChild("speeds");
+                if (s != null) {
+                    b.putAll(speeds(s));
+                }
+            }
+        }
+        double w = b.getOrDefault(art, art.equals("brake") ? 15.0 : 60.0);
+        Double max = b.get("max");
+        return max != null && max > 0 ? Math.min(w, max) : w;
+    }
+
+    private static Double min(Double a, double b) {
+        if (b <= 0) {
+            return a;
+        }
+        return a == null ? b : Math.min(a, b);
+    }
+
+    static boolean abVersion(String v, int a, int b, int c) {
+        if (v == null) {
+            return false;
+        }
+        String[] t = v.split("[^0-9]+");
+        int[] x = new int[3];
+        for (int i = 0; i < 3 && i < t.length; i++) {
+            try {
+                x[i] = Integer.parseInt(t[i]);
+            } catch (NumberFormatException ex) {
+                return false;
+            }
+        }
+        if (x[0] != a) {
+            return x[0] > a;
+        }
+        if (x[1] != b) {
+            return x[1] > b;
+        }
+        return x[2] >= c;
+    }
+
+    static double zahl(String s, double sonst) {
+        if (s == null || s.isBlank()) {
+            return sonst;
+        }
+        try {
+            return Double.parseDouble(s.trim().replace(',', '.'));
+        } catch (NumberFormatException ex) {
+            return sonst;
+        }
+    }
+}
