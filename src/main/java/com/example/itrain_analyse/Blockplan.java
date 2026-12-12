@@ -42,7 +42,20 @@ public final class Blockplan {
     }
 
     /** Verbindung zweier Blockenden über eine Kette von Weichen (kann leer sein). */
-    public record Verbindung(Endpunkt a, Endpunkt b, List<String> weichen) {
+    public record Verbindung(Endpunkt a, Endpunkt b, List<String> weichen, List<Integer> lagen) {
+
+        public Verbindung(Endpunkt a, Endpunkt b, List<String> weichen) {
+            this(a, b, weichen, List.of());
+        }
+
+        /**
+         * Lage der i-ten Weiche auf dem Weg von a nach b: Platz des Zweigs im side-block-Baum (0 = erster Zweig,
+         * 1 = zweiter; Attribut offset überschreibt), -1 = unbekannt. Bei Weichen mit zwei Lagen ist 0 „gerade“ und
+         * 1 „Abzweig“.
+         */
+        public int lage(int i) {
+            return i < lagen.size() ? lagen.get(i) : -1;
+        }
         public boolean beruehrt(String block) {
             return a.block().equals(block) || b.block().equals(block);
         }

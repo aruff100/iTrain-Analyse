@@ -534,6 +534,7 @@ final class BlockpruefungFenster {
         String letzteVorblock;
         double letzteVorAlt;
         double letzteVorNeu;
+        List<WeichenWahl> letzteWeichen = List.of();
 
         WasWaereWenn(BlockFenster block) {
             this.block = block;
@@ -676,21 +677,33 @@ final class BlockpruefungFenster {
             Label lVQuelle = info(vorEnde == null ? "" : Tr.t("eingetragen ", "entered ")
                     + erg.quelle(vorblock, vorEnde.seite(), "expected-stop"));
             Label lVBegrenzt = info("");
-            List<String> weichen = new ArrayList<>();
-            Blockplan.Verbindung vb0 = vorblock == null ? null : erg.plan().zwischen(block.name, vorblock);
-            if (vb0 != null) {
-                for (String w : vb0.weichen()) {
-                    String[] t = erg.weichenTempo().get(w);
-                    boolean wert = t != null && (t[0] != null || t[1] != null);
-                    weichen.add(w + (!wert ? "" : " (" + Tr.t("Geschwindigkeit gerade ", "speed straight ")
-                            + (t[0] == null ? "–" : t[0]) + Tr.t(", Abzweig ", ", branch ") + (t[1] == null ? "–" : t[1])
-                            + ")"));
-                }
-            }
-            Label lWeichen = info(vorblock == null ? "" : weichen.isEmpty()
+            // Hinführende Weichen mit ihrer Geschwindigkeit in der Lage auf dem Weg (Anwender 12.12.2026)
+            List<Bremsweg.WeichenAngabe> weg = vorEnde == null ? List.of()
+                    : erg.weichenAufWeg(block.name, einfahrt, vorEnde);
+            double ermaessigt = vorEnde == null ? 0 : erg.ermaessigt(vorEnde);
+            List<WeichenWahl> weichenWahl = new ArrayList<>();
+            VBox weichenBox = new VBox(3);
+            Label lWeichenKopf = info(vorblock == null ? "" : weg.isEmpty()
                     ? Tr.t("Hinführende Weiche: keine (direkte Verbindung)", "Leading turnout: none (direct connection)")
-                    : Tr.t("Hinführende Weichen: ", "Leading turnouts: ") + String.join(", ", weichen));
-
+                    : Tr.t("Hinführende Weichen (vom Vorblock zum Block), Geschwindigkeit unter „Länge + "
+                    + "Geschwindigkeit“:", "Leading turnouts (from the previous block to the block), speed under "
+                    + "“Length + speed”:"));
+            weichenBox.getChildren().add(lWeichenKopf);
+            for (Bremsweg.WeichenAngabe w : weg) {
+                if (w.zustand() == null) {
+                    weichenBox.getChildren().add(info(w.weiche() + ": " + w.lageText() + Tr.t(" (nicht gerechnet)",
+                            " (not calculated)")));
+                    continue;
+                }
+                WeichenWahl ww = new WeichenWahl(w, ermaessigt);
+                weichenWahl.add(ww);
+                Label name = new Label(w.weiche() + ", " + w.lageText());
+                name.setMinWidth(130);
+                HBox zeile = new HBox(6, name, ww.auswahl);
+                zeile.setAlignment(Pos.CENTER_LEFT);
+                ww.bisher.setPadding(new Insets(0, 0, 0, 136));
+                weichenBox.getChildren().addAll(zeile, ww.bisher);
+            }
             // 3. Geschwindigkeiten dieses Blocks
             double heBlock = erg.tempo(block.name, ausfahrt, "expected-stop");
             Label lHeBlock = info(Tr.t("„Halt erwarten“ in diesem Block: ", "“Expect stop” in this block: ")
@@ -749,7 +762,8 @@ final class BlockpruefungFenster {
                 }
                 try {
                     java.nio.file.Path ziel = BlockBericht.aenderungen(layout, block.name, letzteAenderungen,
-                            letzteBasis, letzte, letzteVorblock, letzteVorAlt, letzteVorNeu);
+                            letzteBasis, letzte, letzteVorblock, letzteVorAlt, letzteVorNeu,
+                            letzteWeichen.stream().filter(WeichenWahl::geaendert).map(WeichenWahl::zeile).toList());
                     status(Tr.t("Änderungen gespeichert: ", "Changes saved: ") + ziel);
                     Oberflaeche.oeffne(ziel.toFile(), null, false);
                 } catch (java.io.IOException | RuntimeException ex) {
@@ -787,7 +801,7 @@ final class BlockpruefungFenster {
                     dynamisch, lDynBisher, lBremse, mBremse, lStopp, mStopp, lGrenz, mGrenz, lNutzbar,
                     Oberflaeche.linie3d(), abschnitt(Tr.t("2. Einstellungen im Vorblock", "2. Settings in the previous block")
                             + (vorblock == null ? "" : " " + vorblock)),
-                    lV, mV, lVQuelle, lVBegrenzt, lWeichen,
+                    lV, mV, lVQuelle, weichenBox, lVBegrenzt,
                     Oberflaeche.linie3d(), abschnitt(Tr.t("3. Geschwindigkeiten", "3. Speeds")),
                     lVb, mVb, lVbQuelle, lHeBlock,
                     Oberflaeche.linie3d(), abschnitt(Tr.t("4. Fahrzeugparameter", "4. Vehicle parameters")
@@ -799,7 +813,7 @@ final class BlockpruefungFenster {
 
             boolean[] still = {false};
             // Rechnung mit beliebigen Werten (für die Regler und für „Empfehlungen“)
-            Probe probe = (dyn, bremsW, stoppW, vW, vbW, verzW, reakW) -> {
+            Probe probe = (dyn, bremsW, stoppW, vW, vbW, verzW, reakW, weicheW) -> {
                 Bremsweg.Fall basis = basis(rr, f0, zug.getValue());
                 Bremsweg.Eingabe b = basis.e();
                 Bremsweg.Lok lk = b.zug().lok();
@@ -808,10 +822,12 @@ final class BlockpruefungFenster {
                 double off = vorwaerts ? lk.offsetVorn() : lk.offsetHinten();
                 // Einfahrt = „Halt erwarten“ im Vorblock, begrenzt durch den Zug und die Lok (wie in der Rechnung)
                 double grenzeZug = Math.min(b.zug().limit() == null ? Double.MAX_VALUE : b.zug().limit(), lk.hoechste());
-                double ein = Math.min(vW, grenzeZug);
+                double ein = Math.min(Math.min(vW, weicheW.kmh()), grenzeZug);
+                String quelle = ein < Math.min(vW, weicheW.kmh()) - 1e-6 ? Tr.tr("Höchstgeschwindigkeit des Zuges")
+                        : weicheW.text() != null && weicheW.kmh() < vW - 1e-6 ? weicheW.text()
+                        : b.vorblock() == null ? b.vQuelle() : Tr.tr("„Halt erwarten“ in {0}", b.vorblock());
                 Bremsweg.Eingabe n = new Bremsweg.Eingabe(b.block(), b.nachNext(), b.laenge(), b.ein(), neuBremse,
-                        neuStopp, ein, ein < vW - 1e-6 ? Tr.tr("Höchstgeschwindigkeit des Zuges")
-                        : b.vorblock() == null ? b.vQuelle() : Tr.tr("„Halt erwarten“ in {0}", b.vorblock()), b.vorblock(), vbW, b.letzterMelder(), b.zug(),
+                        neuStopp, ein, quelle, b.vorblock(), vbW, b.letzterMelder(), b.zug(),
                         verzW, b.schritt(), reakW, off, b.massstab());
                 return Bremsweg.rechne(n, b.zug().routenBloecke().contains(b.block()));
             };
@@ -825,8 +841,9 @@ final class BlockpruefungFenster {
                 vorwaerts = lokRichtung.getSelectionModel().getSelectedIndex() != 1;
                 boolean dyn = dynamisch.isSelected();
                 double sv = stopp.getValue();
+                Grenze wg = weichenGrenze(weichenWahl, null, null);
                 Bremsweg.Fall f = probe.rechne(dyn, bremse.getValue(), sv, v.getValue(), vb.getValue(), verz.getValue(),
-                        reak.getValue());
+                        reak.getValue(), wg);
                 Bremsweg.Eingabe n = f.e();
                 double ein = n.v();
                 block.aktuell[richtungIndex] = f;
@@ -849,9 +866,14 @@ final class BlockpruefungFenster {
                         + String.format(Locale.GERMANY, "%.0f km/h", v.getValue()) + mV.bisher(BlockpruefungFenster::kmh));
                 lVBegrenzt.setManaged(ein < v.getValue() - 1e-6);
                 lVBegrenzt.setVisible(lVBegrenzt.isManaged());
-                lVBegrenzt.setText(ein < v.getValue() - 1e-6 ? Tr.t("Der Zug fährt höchstens ", "The train runs at most ")
+                boolean durchWeiche = wg.text() != null && wg.kmh() <= ein + 1e-6;
+                lVBegrenzt.setText(ein >= v.getValue() - 1e-6 ? "" : durchWeiche
+                        ? Tr.t("Einfahrt mit ", "Entry at ") + String.format(Locale.GERMANY, "%.0f km/h", ein)
+                        + Tr.t(", begrenzt durch ", ", limited by ") + wg.text()
+                        : Tr.t("Der Zug fährt höchstens ", "The train runs at most ")
                         + String.format(Locale.GERMANY, "%.0f km/h", ein) + Tr.t(" (Zug, Zuggattung oder Lok); damit "
-                        + "fährt er ein.", " (train, train type or loco); it enters at this speed.") : "");
+                        + "fährt er ein.", " (train, train type or loco); it enters at this speed."));
+                weichenWahl.forEach(WeichenWahl::bisherZeigen);
                 lVb.setText(Tr.t("Bremse (Bremsgeschwindigkeit) ", "Brake (brake speed) ")
                         + String.format(Locale.GERMANY, "%.0f km/h", vb.getValue()) + mVb.bisher(BlockpruefungFenster::kmh));
                 lVerz.setText(Tr.t("Trägheitssimulation: Bremsverzögerung ", "Inertia simulation: deceleration ")
@@ -876,7 +898,8 @@ final class BlockpruefungFenster {
                 letzteBasis = basis;
                 letzte = f;
                 letzteAenderungen = aenderungen(basis, f, n, vorblock, vorHe, v.getValue(), grenzDatei,
-                        grenz.getValue());
+                        grenz.getValue(), weichenWahl);
+                letzteWeichen = weichenWahl;
                 letzteVorblock = vorblock;
                 letzteVorAlt = vorHe;
                 letzteVorNeu = v.getValue();
@@ -894,30 +917,50 @@ final class BlockpruefungFenster {
                 double sv = stopp.getValue();
                 double neuVb = vbAlt;
                 double neuV = vAlt;
-                Bremsweg.Fall f = probe.rechne(false, 0, sv, neuV, neuVb, verz.getValue(), reak.getValue());
+                Grenze wg0 = weichenGrenze(weichenWahl, null, null);
+                Bremsweg.Fall f = probe.rechne(false, 0, sv, neuV, neuVb, verz.getValue(), reak.getValue(), wg0);
                 while (f.bedarfStopp() > f.platz() + 1e-9 && neuVb > 5) {
                     neuVb -= 1;
-                    f = probe.rechne(false, 0, sv, neuV, neuVb, verz.getValue(), reak.getValue());
+                    f = probe.rechne(false, 0, sv, neuV, neuVb, verz.getValue(), reak.getValue(), wg0);
                 }
-                // ganz passend, ohne die Toleranz zu nutzen
-                while ((f.art() != null || f.bedarf() > f.platz() + 1e-9) && neuV > 5) {
-                    neuV -= 1;
-                    f = probe.rechne(false, 0, sv, neuV, neuVb, verz.getValue(), reak.getValue());
+                // Höchste Einfahrt, mit der es ganz passt (ohne die Toleranz zu nutzen)
+                double einOk = f.e().v();
+                Bremsweg.Fall fe = f;
+                while ((fe.art() != null || fe.bedarf() > fe.platz() + 1e-9) && einOk > 5) {
+                    einOk -= 1;
+                    fe = probe.rechne(false, 0, sv, einOk, neuVb, verz.getValue(), reak.getValue(),
+                            new Grenze(Double.MAX_VALUE, null));
+                }
+                // Bevorzugt die Weiche direkt vor dem Block (betrifft nur Fahrten über diese Lage), sonst „Halt
+                // erwarten“ im Vorblock
+                WeichenWahl naechste = weichenWahl.isEmpty() ? null : weichenWahl.get(weichenWahl.size() - 1);
+                int code = (int) Math.floor(einOk / 10 + 1e-9);
+                Integer weicheNeu = null;
+                if (fe != f && naechste != null && code >= 1) {
+                    weicheNeu = Math.min(code, 13);
+                    f = probe.rechne(false, 0, sv, neuV, neuVb, verz.getValue(), reak.getValue(),
+                            weichenGrenze(weichenWahl, naechste, weicheNeu));
+                } else if (fe != f) {
+                    neuV = einOk;
+                    f = fe;
                 }
                 still[0] = true;
                 dynVorher[0] = dynAlt;
                 mBremse.markiere(dynAlt || Math.abs(bAlt) < 0.05 ? null : bAlt);
                 mVb.markiere(Math.abs(neuVb - vbAlt) < 0.5 ? null : vbAlt);
                 mV.markiere(Math.abs(neuV - vAlt) < 0.5 ? null : vAlt);
+                if (weicheNeu != null) {
+                    naechste.setzen(weicheNeu);
+                }
                 dynamisch.setSelected(false);
                 bremse.setValue(0);
                 vb.setValue(neuVb);
                 v.setValue(neuV);
                 still[0] = false;
                 boolean nichts = !dynAlt && Math.abs(bAlt) < 0.05 && Math.abs(neuVb - vbAlt) < 0.5
-                        && Math.abs(neuV - vAlt) < 0.5;
+                        && Math.abs(neuV - vAlt) < 0.5 && weicheNeu == null;
                 lEmpf.setText(f.art() != null
-                        ? Tr.t("Mit Bremsposition, Bremse und „Halt erwarten“ allein passt es nicht. Der Block ist für "
+                        ? Tr.t("Mit Bremsposition, Bremse, Weichen und „Halt erwarten“ allein passt es nicht. Der Block ist für "
                         + "diesen Zug zu kurz: Block verlängern, Stopp-Position verschieben oder die Bremsverzögerung "
                         + "der Lok prüfen.", "Brake position, brake and “Expect stop” alone are not enough. The block "
                         + "is too short for this train: lengthen the block, move the stop position or check the "
@@ -939,6 +982,7 @@ final class BlockpruefungFenster {
                 rechnen.run();
             });
             dynamisch.setOnAction(e -> rechnen.run());
+            weichenWahl.forEach(w -> w.auswahl.setOnAction(e -> rechnen.run()));
             lokRichtung.setOnAction(e -> rechnen.run());
             for (Slider sl : List.of(bremse, stopp, grenz, v, vb, verz, reak)) {
                 sl.valueProperty().addListener((o, a, nw) -> rechnen.run());
@@ -951,7 +995,80 @@ final class BlockpruefungFenster {
     @FunctionalInterface
     private interface Probe {
         Bremsweg.Fall rechne(boolean dynamisch, double bremse, double stoppVorEnde, double haltErwarten, double bremseKmh,
-                             double verzMs, double reaktionMs);
+                             double verzMs, double reaktionMs, Grenze weiche);
+    }
+
+    /** Grenze durch die Weichen: km/h (MAX_VALUE = keine) und Text für die Quelle der Einfahrt. */
+    private record Grenze(double kmh, String text) {
+    }
+
+    /** Grenze aus den Auswahlfeldern; {@code ersetzt}/{@code code} prüft einen anderen Wert für eine Weiche. */
+    private static Grenze weichenGrenze(List<WeichenWahl> liste, WeichenWahl ersetzt, Integer code) {
+        double g = Double.MAX_VALUE;
+        String text = null;
+        for (WeichenWahl w : liste) {
+            Integer c = w == ersetzt ? code : w.code();
+            Double k = Bremsweg.kmh(c, w.ermaessigt);
+            if (k != null && k < g) {
+                g = k;
+                text = Tr.tr("Weiche {0}, {1}: {2}", w.angabe.weiche(), w.angabe.lageText(),
+                        Bremsweg.WeichenAngabe.codeText(c, w.ermaessigt));
+            }
+        }
+        return new Grenze(g, text);
+    }
+
+    /**
+     * Auswahlfeld für die Geschwindigkeit einer Weiche in ihrer Lage auf dem Weg, wie in iTrain unter „Länge +
+     * Geschwindigkeit“: Freie Fahrt, Ermäßigt, 1 = 10 … 13 = 130.
+     */
+    private static final class WeichenWahl {
+        final Bremsweg.WeichenAngabe angabe;
+        final double ermaessigt;
+        final ComboBox<String> auswahl = new ComboBox<>();
+        final Label bisher = new Label();
+
+        WeichenWahl(Bremsweg.WeichenAngabe angabe, double ermaessigt) {
+            this.angabe = angabe;
+            this.ermaessigt = ermaessigt;
+            auswahl.getItems().add(Bremsweg.WeichenAngabe.codeText(null, ermaessigt));
+            auswahl.getItems().add(Bremsweg.WeichenAngabe.codeText(0, ermaessigt));
+            for (int i = 1; i <= 13; i++) {
+                auswahl.getItems().add(Bremsweg.WeichenAngabe.codeText(i, ermaessigt));
+            }
+            auswahl.getSelectionModel().select(index(angabe.code()));
+            bisher.setTextFill(Color.web("#d32f2f"));
+            bisher.setFont(Font.font(null, FontWeight.BOLD, 11));
+        }
+
+        private static int index(Integer code) {
+            return code == null ? 0 : code == 0 ? 1 : code + 1;
+        }
+
+        Integer code() {
+            int i = auswahl.getSelectionModel().getSelectedIndex();
+            return i <= 0 ? null : i == 1 ? 0 : i - 1;
+        }
+
+        void setzen(int code) {
+            auswahl.getSelectionModel().select(index(code));
+        }
+
+        boolean geaendert() {
+            return !java.util.Objects.equals(code(), angabe.code());
+        }
+
+        void bisherZeigen() {
+            bisher.setText(geaendert() ? Tr.t("(bisher ", "(before ") + angabe.codeText() + ")" : "");
+            bisher.setVisible(geaendert());
+            bisher.setManaged(geaendert());
+        }
+
+        /** Zeile für die Änderungsliste und das PDF: Bezeichnung, bisher, neu. */
+        List<String> zeile() {
+            return List.of(Tr.t("Weiche ", "turnout ") + angabe.weiche() + " (" + angabe.lageText() + ")",
+                    angabe.codeText(), Bremsweg.WeichenAngabe.codeText(code(), ermaessigt));
+        }
     }
 
     private static String kmh(double v) {
@@ -1059,7 +1176,8 @@ final class BlockpruefungFenster {
      * gegliedert (Anwender 12.12.2026): dieser Block, der Vorblock, die Lok.
      */
     private String aenderungen(Bremsweg.Fall alt, Bremsweg.Fall neu, Bremsweg.Eingabe n, String vorblock,
-                               double vorHeAlt, double vorHeNeu, double grenzAlt, double grenzNeu) {
+                               double vorHeAlt, double vorHeNeu, double grenzAlt, double grenzNeu,
+                               List<WeichenWahl> weichen) {
         Bremsweg.Eingabe a = alt.e();
         String seite = n.nachNext() ? Tr.t("Richtung „Nächste“", "direction “Next”")
                 : Tr.t("Richtung „Vorherige“", "direction “Previous”");
@@ -1086,6 +1204,14 @@ final class BlockpruefungFenster {
             vor.add(Tr.t("Geschwindigkeiten, „Halt erwarten“: ", "speeds, “Expect stop”: ") + Math.round(vorHeNeu)
                     + " km/h");
         }
+        List<String> weichenText = new ArrayList<>();
+        for (WeichenWahl w : weichen) {
+            if (w.geaendert()) {
+                weichenText.add(Tr.t("Bei der Weiche ", "For the turnout ") + w.angabe.weiche() + Tr.t(": Länge + "
+                        + "Geschwindigkeit, ", ": length + speed, ") + w.angabe.lageText() + ": "
+                        + Bremsweg.WeichenAngabe.codeText(w.code(), w.ermaessigt));
+            }
+        }
         List<String> lok = new ArrayList<>();
         if (Math.abs(a.verzMs() - n.verzMs()) > 0.5) {
             lok.add(Tr.t("Trägheitssimulation, Bremsverzögerung: ", "inertia simulation, deceleration: ")
@@ -1104,6 +1230,7 @@ final class BlockpruefungFenster {
                     : Tr.t("Im Vorblock ", "In the previous block ") + vorblock + ":").append("\n");
             vor.forEach(x -> sb.append("   ").append(x).append("\n"));
         }
+        weichenText.forEach(x -> sb.append(x).append("\n"));
         if (!lok.isEmpty()) {
             sb.append(Tr.t("Bei der Lok ", "For the loco ")).append(a.zug().lok().name()).append(":\n");
             lok.forEach(x -> sb.append("   ").append(x).append("\n"));

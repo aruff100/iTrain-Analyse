@@ -229,8 +229,8 @@ final class BlockBericht {
 
     /** „Änderungen anzeigen (PDF)“: Einträge für iTrain und die Rechnung vorher/nachher. */
     static Path aenderungen(String layout, String block, String aenderungen, Bremsweg.Fall vorher,
-                            Bremsweg.Fall nachher, String vorblock, double vorHeAlt, double vorHeNeu)
-            throws IOException {
+                            Bremsweg.Fall nachher, String vorblock, double vorHeAlt, double vorHeNeu,
+                            List<List<String>> weichen) throws IOException {
         Path ziel = ordner().resolve(Tr.t("Aenderungen_", "Changes_") + basis(layout) + "_"
                 + block.replaceAll("[\\\\/:*?\"<>|]", "_") + ".pdf");
         try (PdfSchreiber p = new PdfSchreiber(false)) {
@@ -248,6 +248,7 @@ final class BlockBericht {
             z.add(List.of(Tr.t("Platz", "space"), cm(vorher.platz()), cm(nachher.platz())));
             z.add(List.of(Tr.t("„Halt erwarten“ im Vorblock ", "“Expect stop” in previous block ")
                     + (vorblock == null ? "" : vorblock), kmh(vorHeAlt), kmh(vorHeNeu)));
+            z.addAll(weichen);
             z.add(List.of(Tr.t("Einfahrt (begrenzt durch den Zug)", "entry (limited by the train)"), kmh(vorher.e().v()),
                     kmh(nachher.e().v())));
             z.add(List.of(Tr.t("Bremsgeschwindigkeit", "brake speed"), kmh(Math.min(vorher.e().vb(), vorher.e().v())),

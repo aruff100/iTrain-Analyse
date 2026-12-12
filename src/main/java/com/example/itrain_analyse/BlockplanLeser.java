@@ -105,7 +105,7 @@ public final class BlockplanLeser {
                             fuegeHinzu(plan, new Endpunkt(block.name, s),
                                     new Endpunkt(sb.getAttribute("name"), ns == null ? Seite.PREV : ns), new ArrayList<>());
                         }
-                        sammle(plan, new Endpunkt(block.name, s), sb, new ArrayList<>());
+                        sammle(plan, new Endpunkt(block.name, s), sb, new ArrayList<>(), new ArrayList<>());
                     }
                 }
             }
@@ -153,9 +153,31 @@ public final class BlockplanLeser {
         return plan;
     }
 
-    private static void sammle(Blockplan plan, Endpunkt von, XmlNode knoten, List<String> pfad) {
+    /**
+     * Sammelt die Blöcke unter einem side-block-Baum. {@code lagen} läuft parallel zu {@code pfad}: Die Lage einer
+     * Weiche ist der Platz des Zweigs, in den der Weg weiterführt, plus ihr Attribut offset (Index des ersten
+     * aufgeführten Zweigs; bei Fahrt gegen die Spitze steht nur ein Zweig mit offset da). Beispiel Thalhausen:
+     * &lt;turnout name="SB1/L19" offset="1"&gt; mit einem Kind = Abzweig. -1 = keine Weiche (z. B. Relais).
+     */
+    private static void sammle(Blockplan plan, Endpunkt von, XmlNode knoten, List<String> pfad, List<Integer> lagen) {
+        boolean weiche = "turnout".equals(knoten.getTagName()) && !pfad.isEmpty();
+        int basis = 0;
+        if (weiche && knoten.getAttribute("offset") != null) {
+            try {
+                basis = Integer.parseInt(knoten.getAttribute("offset").trim());
+            } catch (NumberFormatException ex) {
+                basis = 0;
+            }
+        }
+        int platz = 0;
         for (XmlNode c : knoten.getChildren()) {
             String tag = c.getTagName();
+            int zweig = basis + platz++;
+            List<Integer> l = lagen;
+            if (weiche) {
+                l = new ArrayList<>(lagen);
+                l.set(l.size() - 1, zweig);
+            }
             if ("block".equals(tag)) {
                 String name = c.getAttribute("name");
                 if (name == null) {
@@ -163,13 +185,15 @@ public final class BlockplanLeser {
                 }
                 Seite s = Seite.ausXml(c.getAttribute("side"));
                 Endpunkt nach = new Endpunkt(name, s == null ? Seite.PREV : s);
-                fuegeHinzu(plan, von, nach, pfad);
+                fuegeHinzu(plan, von, nach, pfad, l);
             } else if (c.getAttribute("name") != null) {
                 List<String> weiter = new ArrayList<>(pfad);
                 weiter.add(c.getAttribute("name"));
-                sammle(plan, von, c, weiter);
+                List<Integer> wl = new ArrayList<>(l);
+                wl.add(-1);
+                sammle(plan, von, c, weiter, wl);
             } else {
-                sammle(plan, von, c, pfad);
+                sammle(plan, von, c, pfad, l);
             }
         }
     }
@@ -205,6 +229,10 @@ public final class BlockplanLeser {
     }
 
     private static void fuegeHinzu(Blockplan plan, Endpunkt a, Endpunkt b, List<String> weichen) {
+        fuegeHinzu(plan, a, b, weichen, List.of());
+    }
+
+    private static void fuegeHinzu(Blockplan plan, Endpunkt a, Endpunkt b, List<String> weichen, List<Integer> lagen) {
         for (int i = 0; i < plan.verbindungen.size(); i++) {
             Verbindung v = plan.verbindungen.get(i);
             boolean gleicheEnden = (v.a().equals(a) && v.b().equals(b)) || (v.a().equals(b) && v.b().equals(a));
@@ -220,11 +248,11 @@ public final class BlockplanLeser {
                 return;
             }
             if (v.weichen().isEmpty()) {
-                plan.verbindungen.set(i, new Verbindung(a, b, List.copyOf(weichen)));
+                plan.verbindungen.set(i, new Verbindung(a, b, List.copyOf(weichen), List.copyOf(lagen)));
                 return;
             }
         }
-        plan.verbindungen.add(new Verbindung(a, b, List.copyOf(weichen)));
+        plan.verbindungen.add(new Verbindung(a, b, List.copyOf(weichen), List.copyOf(lagen)));
     }
 
     /** Abgänge der Drehscheiben: Name → Schritte, letzter Wert = Anzahl Schritte je Umdrehung. */

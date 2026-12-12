@@ -143,7 +143,17 @@ public final class Bremsweg {
     /** Gesamtergebnis der Anlage. */
     public record Ergebnis(double massstab, boolean ab606, Map<String, List<Richtung>> bloecke, List<String> ohneProfil,
                            Blockplan plan, Map<String, Double> global, Map<String, XmlNode> blockKnoten,
-                           Map<String, String[]> weichenTempo) {
+                           Map<String, Map<String, Integer>> weichenTempo) {
+
+        /** Weichen auf dem Weg vom Vorblock {@code vor} zur Einfahrt des Blocks, vom Vorblock aus gesehen. */
+        public List<WeichenAngabe> weichenAufWeg(String block, Seite einfahrt, Endpunkt vor) {
+            return Bremsweg.weichenAufWeg(plan, weichenTempo, global, blockKnoten, block, einfahrt, vor);
+        }
+
+        /** Ermäßigte Geschwindigkeit des Vorblocks an seiner Ausfahrt (gilt für Weichen mit „Ermäßigt“). */
+        public double ermaessigt(Endpunkt vor) {
+            return speed(global, blockKnoten.get(vor.block()), vor.seite().xml, "restricted");
+        }
 
         /** Geschwindigkeit einer Kategorie für ein Blockende (wie in der Rechnung). */
         public double tempo(String block, Seite seite, String art) {
@@ -289,6 +299,8 @@ public final class Bremsweg {
             }
         }
 
+        Map<String, Map<String, Integer>> weichenTempo = new HashMap<>();
+        weichen(ci, weichenTempo);
         Map<String, List<Richtung>> ergebnis = new LinkedHashMap<>();
         for (Block b : plan.bloecke().values()) {
             if (b.laenge <= 0 || "turnout".equals(b.typ) || "turntable".equals(b.typ)) {
@@ -306,12 +318,21 @@ public final class Bremsweg {
                 String quelle = Tr.tr("Einstellungen");
                 String vorblock = null;
                 double best = -1;
+                String weichenQuelle = null;
                 for (Endpunkt nb : plan.nachbarn(new Endpunkt(b.name, einfahrt))) {
                     XmlNode vk = blockKnoten.get(nb.block());
                     double w = speed(global, vk, nb.seite().xml, "expected-stop");
+                    // Weichen auf dem Weg begrenzen die Einfahrt (Handbuch S. 122, Anwender 12.12.2026)
+                    WeichenAngabe g = grenze(weichenAufWeg(plan, weichenTempo, global, blockKnoten, b.name, einfahrt, nb));
+                    String wq = null;
+                    if (g != null && g.kmh() < w - 1e-6) {
+                        w = g.kmh();
+                        wq = Tr.tr("Weiche {0}, {1}: {2}", g.weiche(), g.lageText(), g.codeText());
+                    }
                     if (w > best) {
                         best = w;
                         vorblock = nb.block();
+                        weichenQuelle = wq;
                     }
                 }
                 if (vorblock == null) {
@@ -320,7 +341,7 @@ public final class Bremsweg {
                 }
                 {
                     v = best;
-                    quelle = Tr.tr("„Halt erwarten“ in {0}", vorblock);
+                    quelle = weichenQuelle != null ? weichenQuelle : Tr.tr("„Halt erwarten“ in {0}", vorblock);
                 }
                 double vb = speed(global, blockKnoten.get(b.name), ausfahrt.xml, "brake");
                 Double[] p = b.positionen[nachNext ? 1 : 0];
@@ -364,8 +385,6 @@ public final class Bremsweg {
                 ergebnis.put(b.name, rl);
             }
         }
-        Map<String, String[]> weichenTempo = new HashMap<>();
-        weichen(ci, weichenTempo);
         return new Ergebnis(massstab, ab606, ergebnis, ohneProfil, plan, global, blockKnoten, weichenTempo);
     }
 
@@ -475,26 +494,122 @@ public final class Bremsweg {
                 limit == null || limit <= 0 ? null : limit, besch, beschSchritt);
     }
 
-    /** Eingetragene Geschwindigkeiten der Weichen: Name → {gerade, Abzweig} (Rohwerte aus &lt;speeds&gt;). */
-    private static void weichen(XmlNode n, Map<String, String[]> out) {
+    /**
+     * Eingetragene Geschwindigkeiten der Weichen (Weiche > Länge + Geschwindigkeit): Name → Zustand → Wert. Wert 1–13
+     * = 10–130 km/h, 0 = „Ermäßigt“; ein Zustand ohne Eintrag ist „Freie Fahrt“ (Testdatei des Anwenders
+     * „Weiche einzeln“, 12.12.2026). Zwei Formen: &lt;speeds&gt;&lt;speed state value/&gt;…&lt;/speeds&gt; und bei einem
+     * Eintrag &lt;speeds count="1" state value/&gt;.
+     */
+    private static void weichen(XmlNode n, Map<String, Map<String, Integer>> out) {
         if (n == null) {
             return;
         }
         for (XmlNode c : n.getChildren()) {
-            if ("turnout".equals(c.getTagName()) && c.getAttribute("name") != null && c.findChild("speeds") != null) {
-                String[] w = new String[2];
-                for (XmlNode sp : c.findChild("speeds").getChildren()) {
-                    if ("straight".equals(sp.getAttribute("state"))) {
-                        w[0] = sp.getAttribute("value");
-                    } else if ("branch".equals(sp.getAttribute("state"))) {
-                        w[1] = sp.getAttribute("value");
+            if ("turnout".equals(c.getTagName()) && c.getAttribute("name") != null) {
+                XmlNode sp = c.findChild("speeds");
+                Map<String, Integer> w = new HashMap<>();
+                if (sp != null) {
+                    if (sp.getAttribute("state") != null && sp.getAttribute("value") != null) {
+                        w.put(sp.getAttribute("state"), (int) zahl(sp.getAttribute("value"), 0));
+                    }
+                    for (XmlNode e : sp.getChildren()) {
+                        if (e.getAttribute("state") != null && e.getAttribute("value") != null) {
+                            w.put(e.getAttribute("state"), (int) zahl(e.getAttribute("value"), 0));
+                        }
                     }
                 }
-                out.put(c.getAttribute("name"), w);
+                // Verweise in Routen und Aktionen haben keine Geschwindigkeit: den Eintrag aus dem Zubehör behalten
+                out.merge(c.getAttribute("name"), w, (alt, neu) -> alt.isEmpty() ? neu : alt);
             } else if (!"blocks".equals(c.getTagName())) {
                 weichen(c, out);
             }
         }
+    }
+
+    /**
+     * Eine Weiche auf dem Weg in den Block. {@code zustand} = Zustand auf dem Weg ("straight", "branch") oder null,
+     * wenn er nicht bestimmbar ist; {@code code} = eingetragener Wert (null = Freie Fahrt); {@code kmh} = Grenze
+     * (null = keine). {@code ermaessigt} = Wert für „Ermäßigt“ aus dem Vorblock bzw. den Einstellungen.
+     */
+    public record WeichenAngabe(String weiche, String zustand, Integer code, Double kmh, double ermaessigt) {
+        public String lageText() {
+            return zustand == null ? Tr.tr("Lage unbekannt") : "straight".equals(zustand) ? Tr.tr("gerade")
+                    : "branch".equals(zustand) ? Tr.tr("Abzweig") : zustand;
+        }
+
+        public String codeText() {
+            return codeText(code, ermaessigt);
+        }
+
+        public static String codeText(Integer code, double ermaessigt) {
+            if (code == null) {
+                return Tr.tr("Freie Fahrt");
+            }
+            if (code == 0) {
+                return Tr.tr("Ermäßigt") + String.format(java.util.Locale.GERMANY, " (%.0f km/h)", ermaessigt);
+            }
+            return code + " = " + code * 10;
+        }
+    }
+
+    /** Grenze eines Werts: null = Freie Fahrt, 0 = Ermäßigt, sonst Wert × 10 km/h. */
+    public static Double kmh(Integer code, double ermaessigt) {
+        return code == null ? null : code == 0 ? ermaessigt : code * 10.0;
+    }
+
+    /** Die Weiche mit der niedrigsten Grenze, oder null. */
+    public static WeichenAngabe grenze(List<WeichenAngabe> weg) {
+        WeichenAngabe g = null;
+        for (WeichenAngabe w : weg) {
+            if (w.kmh() != null && (g == null || w.kmh() < g.kmh())) {
+                g = w;
+            }
+        }
+        return g;
+    }
+
+    static List<WeichenAngabe> weichenAufWeg(Blockplan plan, Map<String, Map<String, Integer>> tempo,
+                                              Map<String, Double> global, Map<String, XmlNode> knoten, String block,
+                                              Seite einfahrt, Endpunkt vor) {
+        List<WeichenAngabe> out = new ArrayList<>();
+        Endpunkt hier = new Endpunkt(block, einfahrt);
+        Blockplan.Verbindung v = null;
+        for (Blockplan.Verbindung x : plan.an(hier)) {
+            if (vor.equals(x.gegenueber(hier))) {
+                v = x;
+                break;
+            }
+        }
+        if (v == null) {
+            return out;
+        }
+        double erm = speed(global, knoten.get(vor.block()), vor.seite().xml, "restricted");
+        boolean vomVorblock = v.a().equals(vor);
+        int n = v.weichen().size();
+        for (int k = 0; k < n; k++) {
+            int i = vomVorblock ? k : n - 1 - k;
+            String w = v.weichen().get(i);
+            Map<String, Integer> codes = tempo.get(w);
+            if (codes == null) {
+                continue; // keine Weiche (z. B. Relais)
+            }
+            int lage = v.lage(i);
+            boolean zweiLagen = codes.keySet().stream().allMatch(z -> z.equals("straight") || z.equals("branch"));
+            String zustand = zweiLagen && lage == 0 ? "straight" : zweiLagen && lage == 1 ? "branch" : null;
+            Integer code;
+            Double grenze;
+            if (zustand != null) {
+                code = codes.get(zustand);
+                grenze = kmh(code, erm);
+            } else {
+                // Lage nicht bestimmbar (z. B. Dreiwegweiche, Kreuzungsweiche): keine Grenze, damit die Prüfung mit
+                // der höheren Einfahrt rechnet
+                code = null;
+                grenze = null;
+            }
+            out.add(new WeichenAngabe(w, zustand, code, grenze, erm));
+        }
+        return out;
     }
 
     private static void bloeckeIn(XmlNode n, Set<String> out) {
