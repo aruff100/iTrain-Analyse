@@ -2566,26 +2566,35 @@ public final class Vorpruefung {
         if (!a.blockFeldFremd.isEmpty()) {
             List<List<String>> z = new ArrayList<>();
             for (String[] r : a.blockFeldFremd) {
-                z.add(List.of(r[0], r[1], r[2] + " / " + r[3], elementArt(r[4]), r[5]));
+                String wirkung = "1".equals(r[6])
+                        ? t("unterbricht Block " + r[5] + "; " + r[5] + " und " + r[0] + " hängen zusammen",
+                        "interrupts block " + r[5] + "; " + r[5] + " and " + r[0] + " are linked")
+                        : t("verbindet " + r[5] + " mit " + r[0], "connects " + r[5] + " with " + r[0]);
+                z.add(List.of(r[0], r[1], r[2] + " / " + r[3], elementArt(r[4]), r[5], wirkung));
             }
             befund(1, Art.FEHLER, t("Gleisfeld in der falschen Blockgruppe", "Track cell in the wrong block group"),
                     t("Diese Gleisfelder sind einem Block zugeordnet, liegen im Gleisbild aber an der Strecke eines "
                             + "anderen Blocks und haben keine Verbindung zu ihrer eigenen Gruppe. iTrain verbindet die "
                             + "Blöcke nach der Gruppierung, nicht nach der Zeichnung. Ein falsch gruppiertes Feld "
                             + "erzeugt deshalb Blockverbindungen, die es im Gleisbild nicht gibt, oder es fehlen "
-                            + "welche. Handlung: Im Gleisbildeditor das Feld auswählen, mit „Umschalt“ + „G“ aus der "
+                            + "welche. Liegt das Feld mitten in einem anderen Block, ist dieser Block in zwei Teile "
+                            + "getrennt und mit dem fremden Block verbunden. Das wirkt sich aus, sobald hinter dem "
+                            + "Block weitere Gleise folgen. Handlung: Im Gleisbildeditor das Feld auswählen, mit „Umschalt“ + „G“ aus der "
                             + "Gruppe nehmen und dem Block zuordnen, an dessen Strecke es liegt (oder der Weiche "
                             + "davor). Danach die Blockverbindungen in den Blockeigenschaften prüfen.",
                             "These track cells are assigned to a block but lie on another block's line in the track "
                                     + "plan and have no connection to their own group. iTrain connects blocks by "
                                     + "grouping, not by the drawing. A wrongly grouped cell therefore creates block "
                                     + "connections that do not exist in the track plan, or removes existing ones. "
+                                    + "If the cell lies in the middle of another block, that block is split in two "
+                                    + "and linked to the foreign block. This matters as soon as more track follows "
+                                    + "the block. "
                                     + "Action: in the track plan editor select the cell, remove it from the group with "
                                     + "“Shift” + “G” and assign it to the block whose line it lies on (or to the "
                                     + "turnout before it). Then check the block connections in the block properties."),
                     "S. 107–108", false, new Tabelle(List.of(t("Block (Gruppe)", "Block (group)"),
                             t("Gleisbild", "Track plan"), t("Spalte / Zeile", "Column / row"), t("Element", "Element"),
-                            t("liegt an Block", "lies on block")), z));
+                            t("liegt an Block", "lies on block"), t("Wirkung", "Effect")), z));
         }
         List<List<String>> luecken = new ArrayList<>();
         List<List<String>> freiNeben = new ArrayList<>();

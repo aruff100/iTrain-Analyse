@@ -220,7 +220,7 @@ public final class Anlage {
     public final List<String[]> weichenImBlockDetail = new ArrayList<>();
     /**
      * Falsch gruppierte Gleisfelder (Forum t=30703, Ludwig Test_GF_5): Feld einer Blockgruppe, das nicht an der
-     * Strecke dieses Blocks liegt. {Block, Gleisbild, x, y, Element, liegt an}.
+     * Strecke dieses Blocks liegt. {Block, Gleisbild, x, y, Element, liegt an, "1" = mitten im anderen Block}.
      */
     public final List<String[]> blockFeldFremd = new ArrayList<>();
     /** Gleisfelder ohne Gruppe mit Lage: {Gleisbild, x, y, liegt an, einBlock (Name, wenn beidseitig derselbe)}. */
@@ -874,7 +874,9 @@ public final class Anlage {
                 boolean folge = !eingeklemmt.get(k[6]) && kandidaten.stream().anyMatch(o -> eingeklemmt.get(o[6])
                         && o[5].equals(k[0]) && verbundeneNachbarn(o[6]).contains(k[6]));
                 if (!folge) {
-                    fremd.add(java.util.Arrays.copyOf(k, 6));
+                    String[] z = java.util.Arrays.copyOf(k, 7);
+                    z[6] = eingeklemmt.get(k[6]) ? "1" : "0";
+                    fremd.add(z);
                 }
             }
             for (int[] c : freieFelder) {

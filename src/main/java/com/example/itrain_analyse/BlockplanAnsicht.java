@@ -70,6 +70,7 @@ public final class BlockplanAnsicht {
 
     public void setRichtungsFarbe(java.util.function.BiFunction<String, Integer, Color> f) {
         this.richtungsFarbe = f;
+        neuZeichnen();   // sonst bleibt die erste Zeichnung (rote Umrandung) bis zum nächsten Zoom stehen
     }
 
     public void setDefekt(java.util.function.Predicate<String> defekt) {
