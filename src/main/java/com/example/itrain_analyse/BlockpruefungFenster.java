@@ -95,6 +95,8 @@ final class BlockpruefungFenster {
 
     /** Blöcke mit einem Fehler der Kurzprüfung (gilt für beide Richtungen). */
     private final Set<String> blockFehler = new HashSet<>();
+    /** Fehler der Kurzprüfung, die nur eine Fahrtrichtung betreffen: "Block|s" (Tabelle mit Spalte Richtung). */
+    private final Set<String> richtungsFehler = new HashSet<>();
 
     static final Color DREIECK_OK = Color.web("#2e9d3a");
     static final Color DREIECK_AENDERN = Color.web("#f08c00");
@@ -111,7 +113,7 @@ final class BlockpruefungFenster {
         if (b == null || "turnout".equals(b.typ) || "turntable".equals(b.typ)) {
             return null;
         }
-        if (blockFehler.contains(block)) {
+        if (blockFehler.contains(block) || richtungsFehler.contains(block + "|" + s)) {
             return DREIECK_FEHLER;
         }
         Bremsweg.Richtung r = erg.richtungen(block).stream().filter(x -> x.nachNext() == nachNext).findFirst()
@@ -143,10 +145,29 @@ final class BlockpruefungFenster {
     private void defekteBloecke() {
         defekt.clear();
         blockFehler.clear();
+        richtungsFehler.clear();
         Set<String> namen = erg.plan().bloecke().keySet();
         if (kurz != null) {
             for (Vorpruefung.Befund bf : kurz.befunde()) {
                 if (bf.art() != Vorpruefung.Art.FEHLER || !mitRouten && routenBefund(bf)) {
+                    continue;
+                }
+                // Befund mit Spalte „Richtung“: nur das Dreieck dieser Richtung rot (Anwender 12.12.2026, BL22)
+                int rSpalte = bf.tabelle() == null ? -1 : bf.tabelle().kopf().indexOf(Tr.t("Richtung", "Direction"));
+                if (rSpalte < 0 && bf.tabelle() != null) {
+                    rSpalte = bf.tabelle().kopf().indexOf("Richtung");
+                }
+                if (rSpalte >= 0) {
+                    for (List<String> z : bf.tabelle().zeilen()) {
+                        if (z.size() > rSpalte && namen.contains(z.get(0))) {
+                            String rt = z.get(rSpalte);
+                            int si = rt.startsWith("N") ? 1 : rt.startsWith("V") || rt.startsWith("P") ? 0 : -1;
+                            if (si >= 0) {
+                                richtungsFehler.add(z.get(0) + "|" + si);
+                                defekt.add(z.get(0));
+                            }
+                        }
+                    }
                     continue;
                 }
                 for (String n : namen) {

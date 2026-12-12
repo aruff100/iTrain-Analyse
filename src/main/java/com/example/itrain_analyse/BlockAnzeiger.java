@@ -427,7 +427,7 @@ public final class BlockAnzeiger {
             g.setStroke(Color.web(dahinter ? "#d32f2f" : "#6b4fa8"));
             g.setLineWidth(2);
             g.setLineDashes(4, 3);
-            g.strokeLine(xg, oben - 12, xg, unten + 4);
+            g.strokeLine(xg, oben - 8, xg, unten + 4);
             g.setLineDashes((double[]) null);
             g.setLineWidth(1);
             g.setFill(Color.web(dahinter ? "#d32f2f" : "#6b4fa8"));
@@ -435,7 +435,7 @@ public final class BlockAnzeiger {
             boolean nachRechts = xg > BREITE / 2;
             g.setTextAlign(nachRechts ? TextAlignment.RIGHT : TextAlignment.LEFT);
             g.fillText(dahinter ? Tr.tr("Grenzzeichen – Stopp liegt dahinter!") : Tr.tr("Grenzzeichen (Fahrstufe 0)"),
-                    nachRechts ? xg - 4 : xg + 4, oben - 6);
+                    nachRechts ? xg - 4 : xg + 4, unten + 14);
         }
 
         // Eingetragener Stopp, der hinter dem Grenzzeichen liegt: grau gestrichelt
