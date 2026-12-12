@@ -522,7 +522,7 @@ final class BlockpruefungFenster {
                 idx = 0;
             } else if (nur == 0) {
                 idx = 1;
-            } else if (y < 190) {
+            } else if (y < 200) {
                 return;
             } else {
                 idx = y < 402 ? 0 : 1;

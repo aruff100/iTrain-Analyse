@@ -148,7 +148,50 @@ public final class BlockAnzeiger {
         g.fillText(Tr.tr("Gesamtlänge") + " " + cm(b.laenge > 0 ? b.laenge : laenge), (x0 + x1) / 2, ym - 6);
 
         // Gleis
-        double yg = 92;
+        // Maximale Zuglänge je Fahrtrichtung (Anwender 12.12.2026): von der Einfahrt bis zum wirksamen Halt
+        // (Stopp-Position, höchstens bis zum Grenzzeichen); verschiebt sich mit den Reglern im „Was wäre wenn“
+        double ymz = 74;
+        for (int sz : new int[]{1, 0}) {
+            if (nur != -1 && nur != sz) {
+                continue;
+            }
+            Bremsweg.Fall fz = sz == 1 ? nachNext : nachPrev;
+            double stz;
+            if (fz != null) {
+                stz = fz.stoppWirksam();
+            } else {
+                Double[] pz = b.positionen[sz];
+                Double sp = pz == null ? null : pz[2];
+                stz = sp == null || sp == 0 ? laenge : sp > 0 ? sp : laenge + sp;
+                double gzz = grenzWert(b, grenz, sz);
+                if (gzz > 0) {
+                    stz = Math.min(stz, laenge - gzz);
+                }
+            }
+            stz = Math.max(0, Math.min(laenge, stz));
+            boolean rechts = (sz == 1) != spiegel;
+            double xa = rechts ? x0 : x1;
+            double xz = rechts ? x0 + stz * mass : x1 - stz * mass;
+            Color zf = Color.web("#6b4fa8");
+            g.setStroke(zf);
+            g.setLineWidth(1.5);
+            g.strokeLine(xa, ymz, xz, ymz);
+            g.strokeLine(xa, ymz - 4, xa, ymz + 4);
+            g.strokeLine(xz, ymz - 4, xz, ymz + 4);
+            // Pfeilspitze in Fahrtrichtung am Halt
+            double pr = rechts ? -6 : 6;
+            g.strokeLine(xz, ymz, xz + pr, ymz - 3);
+            g.strokeLine(xz, ymz, xz + pr, ymz + 3);
+            g.setLineWidth(1);
+            g.setFill(zf);
+            g.setFont(Font.font(null, FontWeight.BOLD, 10));
+            g.setTextAlign(TextAlignment.CENTER);
+            g.fillText(Tr.tr("max. Zuglänge Fahrt nach „{0}“: {1}", Tr.tr(sz == 1 ? "Nächste" : "Vorherige"), cm(stz)),
+                    (xa + xz) / 2, ymz - 4);
+            ymz += 16;
+        }
+
+        double yg = 112;
         g.setFill(dunkel ? Color.web("#7b8794") : Color.web("#9aa5b1"));
         g.fillRect(x0, yg - 4, x1 - x0, 8);
         g.setFont(Font.font(11));
@@ -175,7 +218,7 @@ public final class BlockAnzeiger {
         }
 
         // Rückmelder mit Längen darunter
-        double yr = 116;
+        double yr = 136;
         int nr = 0;
         for (Melder m : b.melderListe) {
             double a = spiegel ? mx(x0 + m.bis() * mass) : x0 + m.position() * mass;
@@ -204,7 +247,7 @@ public final class BlockAnzeiger {
         }
 
         // Bremsweg und Stopp je Fahrtrichtung, jeweils durch eine 3D-Linie von der Blockangabe getrennt
-        linie3d(g, 186, dunkel);
+        linie3d(g, 196, dunkel);
         if (nur != 0) {
             richtung(g, b, 1, Tr.tr(spiegel ? "← Fahrt nach „Nächste“" : "Fahrt nach „Nächste“ →"), 250, x0, x1, mass, laenge, schrift, nachNext,
                     ausfahrt != null && ausfahrt[1], grenzWert(b, grenz, 1));

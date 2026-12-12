@@ -91,6 +91,7 @@ final class Tr {
                 "Ermäßigt", "restricted",
                 "Gelb: Halt ±{0} (10 % von {1} seit dem Rückmelder)", "Yellow: stop ±{0} (10 % of {1} since the feedback)",
                 "(Anmerkung)", "(note)",
+                "max. Zuglänge Fahrt nach „{0}“: {1}", "max. train length travel to “{0}”: {1}",
                 "Fahrt nach „Nächste“", "Travel to “Next”",
                 "Fahrt nach „Vorherige“", "Travel to “Previous”",
                 "← Fahrt nach „Nächste“", "← Travel to “Next”",
