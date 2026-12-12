@@ -91,6 +91,8 @@ final class Tr {
                 "Ermäßigt", "restricted",
                 "Gelb: Halt ±{0} (10 % von {1} seit dem Rückmelder)", "Yellow: stop ±{0} (10 % of {1} since the feedback)",
                 "(Anmerkung)", "(note)",
+                "Fahrt nach „Nächste“", "Travel to “Next”",
+                "Fahrt nach „Vorherige“", "Travel to “Previous”",
                 "← Fahrt nach „Nächste“", "← Travel to “Next”",
                 "Fahrt nach „Vorherige“ →", "Travel to “Previous” →",
                 "Nur Ausfahrt (Stumpfgleis): Bremsweg ohne Bedeutung; Stopp-Position und Grenzzeichen gelten (z. B. Halt vor rotem Signal).",

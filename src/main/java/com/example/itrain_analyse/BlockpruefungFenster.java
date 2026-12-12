@@ -93,8 +93,56 @@ final class BlockpruefungFenster {
         return t.startsWith("route") || t.contains(" route");
     }
 
+    /** Blöcke mit einem Fehler der Kurzprüfung (gilt für beide Richtungen). */
+    private final Set<String> blockFehler = new HashSet<>();
+
+    static final Color DREIECK_OK = Color.web("#2e9d3a");
+    static final Color DREIECK_AENDERN = Color.web("#f08c00");
+    static final Color DREIECK_FEHLER = Color.web("#d32f2f");
+
+    /**
+     * Farbe des Dreiecks je Block und Fahrtrichtung (s wie positionen: 0 = nach „Vorherige“, 1 = nach „Nächste“;
+     * Anwender 12.12.2026): grün passt, orange Änderung empfohlen, rot funktioniert so nicht; null = in dieser
+     * Richtung fährt kein Zug (Einrichtungsverkehr) oder nicht gerechnet.
+     */
+    Color richtungsFarbe(String block, int s) {
+        boolean nachNext = s == 1;
+        Block b = erg.plan().block(block);
+        if (b == null || "turnout".equals(b.typ) || "turntable".equals(b.typ)) {
+            return null;
+        }
+        if (blockFehler.contains(block)) {
+            return DREIECK_FEHLER;
+        }
+        Bremsweg.Richtung r = erg.richtungen(block).stream().filter(x -> x.nachNext() == nachNext).findFirst()
+                .orElse(null);
+        if (r != null && r.schlechtester() != null) {
+            int sw = schwere(r.schlechtester());
+            return sw >= 3 ? DREIECK_FEHLER : sw >= 1 ? DREIECK_AENDERN : DREIECK_OK;
+        }
+        if (!nachNext && "single".equals(b.richtung)) {
+            return null;
+        }
+        // Stumpfgleis, nur Ausfahrt: Stopp-Position und Grenzzeichen gelten trotzdem
+        Blockplan.Seite einfahrt = nachNext ? Blockplan.Seite.PREV : Blockplan.Seite.NEXT;
+        boolean nurAusfahrt = erg.plan().nachbarn(new Blockplan.Endpunkt(block, einfahrt)).isEmpty()
+                && !erg.plan().nachbarn(new Blockplan.Endpunkt(block, einfahrt.andere())).isEmpty();
+        if (!nurAusfahrt || b.laenge <= 0) {
+            return null;
+        }
+        Double[] p = b.positionen[s];
+        if (p != null && p[0] != null && p[0] > 0) {
+            double st = p[2] == null || p[2] == 0 ? b.laenge : p[2] > 0 ? p[2] : b.laenge + p[2];
+            if (st > b.laenge - p[0] + 0.05) {
+                return DREIECK_FEHLER;
+            }
+        }
+        return DREIECK_OK;
+    }
+
     private void defekteBloecke() {
         defekt.clear();
+        blockFehler.clear();
         Set<String> namen = erg.plan().bloecke().keySet();
         if (kurz != null) {
             for (Vorpruefung.Befund bf : kurz.befunde()) {
@@ -109,6 +157,7 @@ final class BlockpruefungFenster {
                     }
                     if (drin) {
                         defekt.add(n);
+                        blockFehler.add(n);
                     }
                 }
             }
@@ -120,6 +169,11 @@ final class BlockpruefungFenster {
                         || f.durchrutschGefahr() || f.hinterGrenze())) {
                     defekt.add(r.block());
                 }
+            }
+        }
+        for (String n : namen) {
+            if (DREIECK_FEHLER.equals(richtungsFarbe(n, 0)) || DREIECK_FEHLER.equals(richtungsFarbe(n, 1))) {
+                defekt.add(n);
             }
         }
     }
@@ -155,12 +209,14 @@ final class BlockpruefungFenster {
         for (int i = 0; i < bilder.size(); i++) {
             BlockplanAnsicht an = new BlockplanAnsicht(plan, bilder.get(i), i == 0, this::farbe, () -> gewaehlt, ev);
             an.setDefekt(defekt::contains);
+            an.setRichtungsFarbe(this::richtungsFarbe);
             ansichten.add(an);
             tabs.getTabs().add(new Tab(bilder.get(i), an.getView()));
         }
         if (bilder.isEmpty()) {
             BlockplanAnsicht an = new BlockplanAnsicht(plan, "", true, this::farbe, () -> gewaehlt, ev);
             an.setDefekt(defekt::contains);
+            an.setRichtungsFarbe(this::richtungsFarbe);
             ansichten.add(an);
             tabs.getTabs().add(new Tab(Tr.t("Blöcke", "Blocks"), an.getView()));
         }
@@ -169,12 +225,16 @@ final class BlockpruefungFenster {
         Button minus = Oberflaeche.farbe(new Button("−"), Oberflaeche.BLAU);
         minus.setOnAction(e -> ansichten.forEach(a -> a.zoom(1 / 1.2)));
         Label anleitung = new Label();
-        Runnable anleitungText = () -> anleitung.setText(Tr.t("Block anklicken: Er öffnet sich in einem eigenen "
-                + "Fenster. Mehrere Blöcke lassen sich nebeneinander öffnen. Rot umrandete Blöcke funktionieren so nicht ("
-                + defekt.size() + ").", "Click a block: it opens in its own window. Several blocks can be opened side "
-                + "by side. Blocks with a red border do not work like this (" + defekt.size() + ")."));
+        Runnable anleitungText = () -> anleitung.setText(Tr.t("Block anklicken: Der Block öffnet sich in einem eigenen "
+                + "Fenster. Mehrere Blöcke lassen sich nebeneinander öffnen. Das Dreieck an jedem Blockende zeigt die "
+                + "Fahrt in diese Richtung; rot = funktioniert so nicht (" + defekt.size() + " Blöcke).",
+                "Click a block: the block opens in its own window. Several blocks can be opened side by side. The "
+                + "triangle at each block end shows travel in that direction; red = does not work like this ("
+                + defekt.size() + " blocks)."));
+        anleitung.setStyle("-fx-font-weight: bold;");
         anleitungText.run();
         anleitung.setWrapText(true);
+        anleitung.setMinHeight(Region.USE_PREF_SIZE);
         // Fehler über Routen (z. B. „Route durch Erlaubnis gesperrt“) nennen viele Blöcke, deren Bremsweg passt; sie
         // umranden die Blöcke nur, wenn der Schalter an ist.
         javafx.scene.control.CheckBox routen = new javafx.scene.control.CheckBox(Tr.t("Routen mit einbeziehen",
@@ -194,18 +254,23 @@ final class BlockpruefungFenster {
             status(Tr.t("Routen mit einbeziehen: ", "Include routes: ") + (mitRouten ? Tr.t("an", "on")
                     : Tr.t("aus", "off")));
         });
-        Rectangle rot = new Rectangle(18, 12, Color.WHITE);
-        rot.setStroke(Color.web("#d32f2f"));
-        rot.setStrokeWidth(3);
-        HBox rotLegende = new HBox(5, rot, new Label(Tr.t("funktioniert so nicht", "does not work like this")));
+        // Dreiecke je Fahrtrichtung statt roter Umrandung (Anwender 12.12.2026)
+        HBox rotLegende = new HBox(10, dreieck(DREIECK_OK, Tr.t("Richtung passt", "direction fits")),
+                dreieck(DREIECK_AENDERN, Tr.t("Änderung empfohlen", "change recommended")),
+                dreieck(DREIECK_FEHLER, Tr.t("funktioniert so nicht", "does not work like this")));
         rotLegende.setAlignment(Pos.CENTER_LEFT);
         Region luecke = new Region();
         HBox.setHgrow(luecke, Priority.ALWAYS);
-        HBox legende = new HBox(14, rotLegende, legende(OK, Tr.t("Bremsweg passt", "braking distance fits")),
+        // Legende in zwei Zeilen, damit nichts abgeschnitten wird: Dreiecke je Richtung, Farben der Blöcke
+        javafx.scene.layout.FlowPane flaechen = new javafx.scene.layout.FlowPane(14, 4,
+                legende(OK, Tr.t("Bremsweg passt", "braking distance fits")),
                 legende(ANMERKUNG, Tr.t("Anmerkung: knapp oder stärker bremsen", "note: tight or harder braking")),
                 legende(HINWEIS, Tr.t("Hinweis: Halt zu kurz", "warning: stop too short")),
-                legende(null, Tr.t("nicht gerechnet", "not calculated")), luecke, routen, minus, plus);
-        legende.setAlignment(Pos.CENTER_LEFT);
+                legende(null, Tr.t("nicht gerechnet", "not calculated")));
+        HBox.setHgrow(flaechen, Priority.ALWAYS);
+        HBox zeile1 = new HBox(14, rotLegende, luecke, routen, minus, plus);
+        zeile1.setAlignment(Pos.CENTER_LEFT);
+        VBox legende = new VBox(4, zeile1, flaechen);
         Label kopf = new Label(Tr.t("Verkehrsleitung", "Traffic control") + ": " + layout + "  (1:"
                 + String.format(Locale.GERMANY, "%.0f", erg.massstab()) + ")");
         kopf.setFont(Font.font(null, FontWeight.BOLD, 16));
@@ -217,6 +282,11 @@ final class BlockpruefungFenster {
                 + "iTrain brakes harder than the inertia of the loco is set; this may jerk. Red (warning): the last "
                 + "section from the brake speed to standstill does not fit into the block, the train stops too late."));
         farbenText.setWrapText(true);
+        farbenText.setMinHeight(Region.USE_PREF_SIZE);
+        farbenText.setText(farbenText.getText() + Tr.t("  Im Blockkasten: gefüllter Pfeil = Einrichtungsverkehr, hohler "
+                + "Pfeil = bevorzugte Richtung, kleine hohle Pfeile an beiden Enden = beide Richtungen.",
+                "  In the block box: filled arrow = one direction only, hollow arrow = preferred direction, small "
+                + "hollow arrows at both ends = both directions."));
         farbenText.setStyle("-fx-font-size: 11px;");
         Button schliessen = Oberflaeche.farbe(new Button(I18n.t("knopf.fertig")), Oberflaeche.ROSA);
         schliessen.setOnAction(e -> stage.close());
@@ -283,16 +353,25 @@ final class BlockpruefungFenster {
             }
         }
         String zahlen = Tr.t(bloecke + " Blöcke · " + gerechnet + " gerechnet · Hinweis (Halt zu kurz): " + halt
-                        + " · Anmerkung (knapp oder stärker bremsen): " + knapp + " · rot umrandet: " + defekt.size() + " · Maßstab 1:"
+                        + " · Anmerkung (knapp oder stärker bremsen): " + knapp + " · rot markiert: " + defekt.size() + " · Maßstab 1:"
                         + String.format(Locale.GERMANY, "%.0f", erg.massstab()),
                 bloecke + " blocks · " + gerechnet + " calculated · warning (stop too short): " + halt
                         + " · note (tight or harder braking): "
-                        + knapp + " · red border: " + defekt.size() + " · scale 1:"
+                        + knapp + " · marked red: " + defekt.size() + " · scale 1:"
                         + String.format(Locale.GERMANY, "%.0f", erg.massstab()));
         if (meldung != null) {
             statusGrund = meldung;
         }
         status.setText(zahlen + (statusGrund.isEmpty() ? "" : "   |   " + statusGrund));
+    }
+
+    private static HBox dreieck(Color c, String text) {
+        javafx.scene.shape.Polygon d = new javafx.scene.shape.Polygon(0, 0, 0, 12, 10, 6);
+        d.setFill(c);
+        d.setStroke(c.darker());
+        HBox h = new HBox(4, d, new Label(text));
+        h.setAlignment(Pos.CENTER_LEFT);
+        return h;
     }
 
     private static HBox legende(Color c, String text) {

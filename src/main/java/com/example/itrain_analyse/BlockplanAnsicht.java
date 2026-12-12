@@ -61,6 +61,17 @@ public final class BlockplanAnsicht {
     /** Blöcke, die so nicht funktionieren: zusätzliche rote Umrandung (Anwender 12.12.2026). */
     private java.util.function.Predicate<String> defekt = n -> false;
 
+    /**
+     * Farbe je Block und Fahrtrichtung (Index wie positionen: 0 = nach „Vorherige“, 1 = nach „Nächste“) für das
+     * Dreieck am jeweiligen Ende (Anwender 12.12.2026); null = kein Dreieck. Ist sie gesetzt, entfällt die rote
+     * Umrandung.
+     */
+    private java.util.function.BiFunction<String, Integer, Color> richtungsFarbe;
+
+    public void setRichtungsFarbe(java.util.function.BiFunction<String, Integer, Color> f) {
+        this.richtungsFarbe = f;
+    }
+
     public void setDefekt(java.util.function.Predicate<String> defekt) {
         this.defekt = defekt == null ? n -> false : defekt;
         neuZeichnen();
@@ -340,7 +351,7 @@ public final class BlockplanAnsicht {
                 boolean umgekehrt = waag ? r.contains("W") : "N".equals(r);
                 richtungsPfeil(b, px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, umgekehrt);
                 if (hauptTeil) {
-                    endenBeschriften(px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, umgekehrt);
+                    endenBeschriften(b, px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, umgekehrt);
                 }
                 if (hauptTeil && !b.melderListe.isEmpty()) {
                     // Melder in Fahrrichtung prev → next; die Kette läuft in Richtung des Blocksymbols
@@ -379,6 +390,26 @@ public final class BlockplanAnsicht {
     private void richtungsPfeil(Block b, double x, double y, double w, double h, boolean waag, boolean umgekehrt) {
         boolean einrichtung = "single".equals(b.richtung);
         if (!einrichtung && !"preferred".equals(b.richtung)) {
+            // Beide Richtungen: kleiner hohler Doppelpfeil an beiden Enden (Anwender 12.12.2026)
+            for (boolean u : new boolean[]{false, true}) {
+                double g2 = 4;
+                double[] q;
+                if (waag) {
+                    double cy = y + h / 2 - 2;
+                    q = u ? new double[]{x + 3, cy, x + 3 + g2, cy - g2, x + 3 + g2, cy + g2}
+                            : new double[]{x + w - 3, cy, x + w - 3 - g2, cy - g2, x + w - 3 - g2, cy + g2};
+                } else {
+                    double cx = x + w / 2 - 2;
+                    q = u ? new double[]{cx, y + 3, cx - g2, y + 3 + g2, cx + g2, y + 3 + g2}
+                            : new double[]{cx, y + h - 3, cx - g2, y + h - 3 - g2, cx + g2, y + h - 3 - g2};
+                }
+                Polygon pp = new Polygon(q);
+                pp.setFill(Color.TRANSPARENT);
+                pp.setStroke(Color.web("#9aa5b1"));
+                pp.setStrokeWidth(1);
+                pp.setMouseTransparent(true);
+                flaeche.getChildren().add(pp);
+            }
             return;
         }
         double g = 5;
@@ -405,22 +436,47 @@ public final class BlockplanAnsicht {
      * Enden des Blocks beschriften (Anwender 12.12.2026): „V“ am Ende „Vorherige“, „N“ am Ende „Nächste“, klein
      * außerhalb des Kastens; der Tooltip nennt das Ende ausgeschrieben.
      */
-    private void endenBeschriften(double x, double y, double w, double h, boolean waag, boolean umgekehrt) {
+    private void endenBeschriften(Block b, double x, double y, double w, double h, boolean waag, boolean umgekehrt) {
         String[] k = Tr.deutsch() ? new String[]{"V", "N"} : new String[]{"P", "N"};
         String[] tip = {Tr.tr("Ende „Vorherige“"), Tr.tr("Ende „Nächste“")};
         for (int i = 0; i < 2; i++) {
             // i = 0: Ende prev, i = 1: Ende next; ohne Umkehr liegt next rechts bzw. unten
             boolean hinten = (i == 1) != umgekehrt;
+            Color fc = richtungsFarbe == null ? null : richtungsFarbe.apply(b.name, i);
+            double abstand = 2;
+            if (fc != null) {
+                // Dreieck in Fahrtrichtung zu diesem Ende: grün passt, orange Änderung empfohlen, rot geht nicht
+                double g = 6;
+                double[] pts;
+                if (waag) {
+                    double cy = y + h / 2;
+                    double bx = hinten ? x + w + 2 : x - 2;
+                    double sp = hinten ? bx + g * 1.4 : bx - g * 1.4;
+                    pts = new double[]{bx, cy - g, bx, cy + g, sp, cy};
+                } else {
+                    double cx = x + w / 2;
+                    double by = hinten ? y + h + 2 : y - 2;
+                    double sp = hinten ? by + g * 1.4 : by - g * 1.4;
+                    pts = new double[]{cx - g, by, cx + g, by, cx, sp};
+                }
+                Polygon d = new Polygon(pts);
+                d.setFill(fc);
+                d.setStroke(fc.darker());
+                d.setStrokeWidth(1);
+                Tooltip.install(d, new Tooltip(Tr.tr(i == 1 ? "Fahrt nach „Nächste“" : "Fahrt nach „Vorherige“")));
+                flaeche.getChildren().add(d);
+                abstand = 2 + g * 1.4 + 2;
+            }
             Text t = new Text(k[i]);
             t.setFont(Font.font(null, FontWeight.BOLD, 9));
             t.setFill(Color.web("#6b4fa8"));
             Bounds tb = t.getLayoutBounds();
             if (waag) {
-                t.setX(hinten ? x + w + 2 : x - tb.getWidth() - 2);
+                t.setX(hinten ? x + w + abstand : x - tb.getWidth() - abstand);
                 t.setY(y + 9);
             } else {
-                t.setX(x + w / 2 - tb.getWidth() / 2 + 7);
-                t.setY(hinten ? y + h + 9 : y - 2);
+                t.setX(x + w / 2 - tb.getWidth() / 2 + 9);
+                t.setY(hinten ? y + h + abstand + 8 : y - abstand);
             }
             Tooltip.install(t, new Tooltip(tip[i]));
             flaeche.getChildren().add(t);
@@ -683,7 +739,7 @@ public final class BlockplanAnsicht {
         });
         r.setOnContextMenuRequested(e -> ereignisse.kontext(b.name, r, e.getScreenX(), e.getScreenY()));
         r.setStyle("-fx-cursor: hand;");
-        if (defekt.test(b.name)) {
+        if (richtungsFarbe == null && defekt.test(b.name)) {
             Rectangle rot = new Rectangle(x - 4, y - 4, w + 8, h + 8);
             rot.setArcWidth(12);
             rot.setArcHeight(12);
