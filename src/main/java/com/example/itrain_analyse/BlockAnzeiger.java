@@ -45,6 +45,7 @@ public final class BlockAnzeiger {
         Scene sc = new Scene(root, BREITE + 20, HOEHE + 20);
         Farben.anwenden(sc);
         s.setScene(sc);
+        Fensterlage.merken(s, "blockanzeiger");
         s.show();
     }
 

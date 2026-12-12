@@ -98,6 +98,7 @@ final class VideoFenster {
         Scene sc = new Scene(wurzel, 960, 590);
         Farben.anwenden(sc);
         s.setScene(sc);
+        Fensterlage.merken(s, "video");
         s.show();
         spieler.play();
     }

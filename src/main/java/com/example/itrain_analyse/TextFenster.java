@@ -227,6 +227,7 @@ final class TextFenster {
         Scene sc = new Scene(wurzel, 900, 720);
         Farben.anwenden(sc);
         st.setScene(sc);
+        Fensterlage.merken(st, "text");
         st.show();
     }
 

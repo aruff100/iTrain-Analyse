@@ -69,6 +69,8 @@ public class AnalyseApplication extends Application {
     // Kurzprüfung ohne KI und Schritte zur KI-Analyse in eigenen Fenstern (Anwender 18.11.2026)
     private Label ablauf;
     private Button kurzStart;
+    /** Bereich „Visuelle Blockprüfung“: Kurzprüfung rechnen und gleich die Verkehrsleitung öffnen. */
+    private Button blockStart;
     private Zusammenstellung.Kurz letzteKurz;
     /** Das gerade offene Schrittfenster und sein Fortschrittsfeld (Meldungen gehen auch dorthin). */
     private Stage schritt;
@@ -119,7 +121,7 @@ public class AnalyseApplication extends Application {
      * Zwei Bereiche (Anwender 30.11.2026): "Prüfung ohne KI" mit Anfänger-Modus (Runden) und Fortgeschrittenem Modus
      * (Kurzprüfung), daneben der eigene Bereich "Weitere Prüfungen mit KI". Start immer im Anfänger-Modus.
      */
-    private enum Bereich { START, ANFAENGER, FORTGESCHRITTEN, KI }
+    private enum Bereich { START, BLOCK, ANFAENGER, FORTGESCHRITTEN, KI }
 
     /**
      * Das Programm startet mit der Startseite (Anwender 04.12.2026): drei Knöpfe Anfänger, Fortgeschritten und KI.
@@ -139,7 +141,12 @@ public class AnalyseApplication extends Application {
         javafx.geometry.Rectangle2D bild = javafx.stage.Screen.getPrimary().getVisualBounds();
         scene = new Scene(new StackPane(), Math.min(960, bild.getWidth() * 0.95), Math.min(920, bild.getHeight() * 0.95));
         stage.setScene(scene);
-        stage.setOnCloseRequest(e -> speichern());
+        Fensterlage.merken(stage, "haupt");
+        // Beim Schließen des Hauptfensters endet das Programm, auch wenn noch Fenster der Blockprüfung offen sind.
+        stage.setOnCloseRequest(e -> {
+            speichern();
+            Platform.exit();
+        });
         aufbauen();
         stage.show();
         // "Prompts, Release Notes automatisch aktualisieren" (Voreinstellungen, Vorgabe ja): beim Start wie
@@ -221,7 +228,11 @@ public class AnalyseApplication extends Application {
         kurzStart = Oberflaeche.farbe(new Button("▶  " + I18n.t("knopf.kurzpruefung")), Oberflaeche.GRUEN);
         kurzStart.setStyle(kurzStart.getStyle() + " -fx-font-size: 15px; -fx-font-weight: bold; -fx-padding: 8 18;");
         kurzStart.setDefaultButton(true);
-        kurzStart.setOnAction(e -> kurzpruefung());
+        kurzStart.setOnAction(e -> kurzpruefung(false));
+        blockStart = Oberflaeche.farbe(new Button("▶  " + I18n.t("block.knopf.start")), Oberflaeche.GRUEN);
+        blockStart.setStyle(blockStart.getStyle() + " -fx-font-size: 15px; -fx-font-weight: bold; -fx-padding: 8 18;");
+        blockStart.setDefaultButton(true);
+        blockStart.setOnAction(e -> kurzpruefung(true));
         // Eigener Auftrag an die KI, z. B. ein Relais oder den Ablauf einer Aktion untersuchen (Anwender 16.11.2026).
         auftragLabel = new Label(I18n.t("feld.auftrag"));
         auftragLabel.setWrapText(true);
@@ -295,9 +306,14 @@ public class AnalyseApplication extends Application {
         Label wasText = absatz(I18n.t("kurz.wasGeprueft"));
         Label wasSignale = absatz(I18n.t("kurz.signaleHinweis"));
         wasSignale.setStyle("-fx-font-style: italic;");
+        Label blockHinweis = absatz(I18n.t("block.hinweisText"));
+        blockHinweis.setStyle("-fx-font-style: italic;");
         VBox formular = bereich == Bereich.KI
                 ? new VBox(10, gitter, knoepfe, Oberflaeche.linie3d(), ueberschrift(I18n.t("kurz.h.ki"), 13),
                         absatz(I18n.t("kurz.wasKi")))
+                : bereich == Bereich.BLOCK
+                ? new VBox(10, gitter, Oberflaeche.linie3d(), ueberschrift(I18n.t("block.h.was"), 13),
+                        absatz(I18n.t("block.wasText")), blockHinweis)
                 : new VBox(10, gitter, knoepfe, Oberflaeche.linie3d(), wasTitel, wasText, wasSignale);
         formular.setPadding(new Insets(12, 12, 0, 12));
         javafx.scene.control.ScrollPane rollen = new javafx.scene.control.ScrollPane(formular);
@@ -306,7 +322,7 @@ public class AnalyseApplication extends Application {
         VBox unten = new VBox(6, fortschritt, protokollFeld);
         unten.setPadding(new Insets(0, 12, 12, 12));
         javafx.scene.Node mitte;
-        if (bereich == Bereich.FORTGESCHRITTEN) {
+        if (bereich == Bereich.FORTGESCHRITTEN || bereich == Bereich.BLOCK) {
             // Fortgeschrittener Modus: Fortschritt nur 4 Zeilen hoch (Anwender 04.12.2026)
             protokoll.setPrefRowCount(4);
             symbol.setFitWidth(56);
@@ -440,6 +456,7 @@ public class AnalyseApplication extends Application {
         Label name = new Label(I18n.t(switch (bereich) {
             case ANFAENGER -> "bereich.anfaenger";
             case FORTGESCHRITTEN -> "bereich.fortgeschritten";
+            case BLOCK -> "bereich.block";
             default -> "bereich.ki";
         }));
         name.setStyle("-fx-font-weight: bold; -fx-font-size: 15px;");
@@ -448,6 +465,7 @@ public class AnalyseApplication extends Application {
         Label hinweis = new Label(I18n.t(switch (bereich) {
             case ANFAENGER -> "bereich.hinweis.anfaenger";
             case FORTGESCHRITTEN -> "bereich.hinweis.fortgeschritten";
+            case BLOCK -> "bereich.hinweis.block";
             default -> "bereich.hinweis.ki";
         }));
         hinweis.setWrapText(true);
@@ -461,7 +479,12 @@ public class AnalyseApplication extends Application {
     private javafx.scene.Node startSeite() {
         Label titel = ueberschrift(I18n.t("start.titel"), 20);
         Label einl = absatz(I18n.t("start.einleitung"));
+        // Oben die Visuelle Blockprüfung, durch einen 3D-Strich von den Prüfungen mit Text getrennt
+        // (Anwender 12.12.2026)
         VBox v = new VBox(14, titel, einl, Oberflaeche.linie3d(),
+                startKnopf("▦  " + I18n.t("bereich.block"), I18n.t("start.block"), Oberflaeche.TUERKIS,
+                        () -> bereichWechseln(Bereich.BLOCK)),
+                Oberflaeche.linie3d(),
                 startKnopf(I18n.t("bereich.anfaenger"), I18n.t("start.anfaenger"), Oberflaeche.GRUEN,
                         this::anfaengerWaehlen),
                 Oberflaeche.linie3d(),
@@ -682,6 +705,9 @@ public class AnalyseApplication extends Application {
             gitter.add(Oberflaeche.linie3d(), 0, z++, 3, 1);
             gitter.add(absatz(I18n.t("ki2.ablauf")), 0, z++, 3, 1);
             gitter.add(kiStart, 1, z++, 2, 1);
+        } else if (bereich == Bereich.BLOCK) {
+            gitter.add(absatz(I18n.t("block.ablauf")), 0, z++, 3, 1);
+            gitter.add(blockStart, 1, z++, 2, 1);
         } else {
             gitter.add(ablauf, 0, z++, 3, 1);
             gitter.add(kurzStart, 1, z++, 2, 1);
@@ -736,6 +762,12 @@ public class AnalyseApplication extends Application {
 
     /** Öffnet ein Schrittfenster (ersetzt das vorige) mit Inhalt und Knopfleiste. */
     private Stage zeigeSchritt(String titel, javafx.scene.Node inhalt, HBox knoepfe, double breite, double hoehe) {
+        return zeigeSchritt("allgemein", titel, inhalt, knoepfe, breite, hoehe);
+    }
+
+    /** Wie oben; {@code schluessel} benennt die gespeicherte Fensterlage. */
+    private Stage zeigeSchritt(String schluessel, String titel, javafx.scene.Node inhalt, HBox knoepfe, double breite,
+                               double hoehe) {
         if (schritt != null) {
             schritt.close();
         }
@@ -754,6 +786,7 @@ public class AnalyseApplication extends Application {
         Scene sc = new Scene(w, Math.min(breite, bild.getWidth() * 0.95), Math.min(hoehe, bild.getHeight() * 0.95));
         Farben.anwenden(sc);
         st.setScene(sc);
+        Fensterlage.merken(st, "schritt." + schluessel);
         st.setOnHidden(e -> {
             if (schritt == st) {
                 schritt = null;
@@ -771,48 +804,72 @@ public class AnalyseApplication extends Application {
         return v;
     }
 
-    /** Fenster 1: Ergebnis der Kurzprüfung mit Erklärung, Drucken, "Fertig" oder "Weiter zur KI-Analyse". */
+    /**
+     * Fenster der Kurzprüfung (Anwender 12.12.2026): nur noch das Ergebnis mit „Zuerst beheben“ und der Eingangscheck
+     * wie im Prüfbericht. Alles Weitere steht im PDF; gedruckt wird nur noch über das PDF. „Was die KI zusätzlich
+     * prüft“ und der Token-Verbrauch stehen in einem eigenen Dialog.
+     */
     private void kurzFenster(Zusammenstellung.Kurz k) {
         Vorpruefung.Ergebnis e = k.ergebnis();
         Label titel = ueberschrift(I18n.t("kurz.titel") + ": " + letztesLayout, 18);
-        Label ergebnis = ueberschrift(I18n.t("kurz.ergebnis", e.anzahl(Vorpruefung.Art.FEHLER),
-                e.anzahl(Vorpruefung.Art.HINWEIS), e.anzahl(Vorpruefung.Art.ANMERKUNG), e.routenGeprueft()), 14);
-        TextArea befunde = new TextArea(Vorpruefung.uebersicht(e));
-        befunde.setEditable(false);
-        befunde.setWrapText(true);
-        befunde.setPrefRowCount(16);
-        befunde.setStyle("-fx-font-family: 'monospaced';");
-        VBox.setVgrow(befunde, Priority.ALWAYS);
+        Label zuerst = new Label(e.befunde().isEmpty()
+                ? (e.deutsch() ? "Keine Befunde." : "No findings.")
+                : String.join("\n", Vorpruefung.zuerst(e)));
+        zuerst.setWrapText(true);
+        zuerst.setMinHeight(Region.USE_PREF_SIZE);
+        zuerst.setMaxWidth(Double.MAX_VALUE);
+        zuerst.setStyle("-fx-border-color: #9a9a9a; -fx-border-width: 1; -fx-border-radius: 4; "
+                + "-fx-background-color: rgba(127,127,127,0.10); -fx-background-radius: 4; -fx-padding: 8 10; "
+                + "-fx-font-size: 13px;");
+        GridPane ec = raster();
+        int z = 0;
+        for (String[] zeile : e.eingangscheck()) {
+            Label w = absatz(zeile[1]);
+            ec.addRow(z++, absatz(zeile[0]), w);
+        }
+        VBox v = inhalt(titel,
+                ueberschrift(I18n.t("kurz.h.ergebnis"), 14), zuerst,
+                ueberschrift(I18n.t("kurz.h.eingang"), 14), ec,
+                Oberflaeche.linie3d(), absatz(I18n.t("kurz.imBericht")), absatz(I18n.t("kurz.wieWeiter")));
+        Button pdf = Oberflaeche.farbe(new Button("📄  " + I18n.t("knopf.berichtPdf")), Oberflaeche.TUERKIS);
+        pdf.setOnAction(x -> Oberflaeche.oeffne(k.pruefbericht().toFile(), null, false));
+        Button ki = Oberflaeche.farbe(new Button(I18n.t("kurz.h.ki")), Oberflaeche.LILA);
+        ki.setOnAction(x -> kiDialog(k));
+        Button fertig = Oberflaeche.farbe(new Button(I18n.t("knopf.fertig")), Oberflaeche.ROSA);
+        fertig.setDefaultButton(true);
+        fertig.setOnAction(x -> schritt.close());
+        zeigeSchritt("kurz", I18n.t("kurz.titel") + " – " + letztesLayout, v,
+                new HBox(8, pdf, ki, luecke(), fertig), 820, 640);
+    }
+
+    /** Dialog „Was die KI zusätzlich prüft“ mit dem Token-Verbrauch (Anwender 12.12.2026). */
+    private void kiDialog(Zusammenstellung.Kurz k) {
         Label ersparnis = ueberschrift(k.ersparnis() > 0
                 ? I18n.t("kurz.ersparnis", k.ersparnis(), k.mitKb(), k.ohneKb())
                 : I18n.t("kurz.ersparnisUnbekannt"), 12);
-        VBox v = inhalt(titel,
-                ueberschrift(I18n.t("kurz.h.ergebnis"), 14), ergebnis, befunde,
-                ueberschrift(I18n.t("kurz.h.ki"), 14), absatz(I18n.t("kurz.wasKi")),
+        VBox v = inhalt(ueberschrift(I18n.t("kurz.h.ki"), 16), absatz(I18n.t("kurz.wasKi")),
                 ueberschrift(I18n.t("kurz.h.token"), 14), absatz(I18n.t("kurz.token")), ersparnis,
                 Oberflaeche.linie3d(), absatz(I18n.t("kurz.wieWeiter")));
-        Button drucken = Oberflaeche.farbe(new Button("🖨  " + I18n.t("knopf.drucken")), Oberflaeche.LILA);
-        drucken.setOnAction(x -> Pruefbericht.drucken(schritt, k.pruefbericht()));
-        Button pdf = Oberflaeche.farbe(new Button("📄  " + I18n.t("knopf.berichtAnsehen")), Oberflaeche.TUERKIS);
-        pdf.setOnAction(x -> Oberflaeche.oeffne(k.pruefbericht().toFile(), null, false));
-        // Weiterleitung zur Visuellen Blockprüfung als eigener Bereich (Anwender 11.12.2026)
-        Button visuell = Oberflaeche.farbe(new Button("▦  " + Tr.t("Visuelle Blockprüfung", "Visual block check")),
-                Oberflaeche.GRUEN);
-        visuell.setDisable(k.tcd() == null);
-        visuell.setOnAction(x -> {
-            try {
-                BlockpruefungFenster.zeige(schritt, k.tcd(), k.ergebnis(), letztesLayout);
-            } catch (IOException | RuntimeException ex) {
-                melde(Zusammenstellung.FEHLT + " " + I18n.t("status.fehler", String.valueOf(ex.getMessage())));
-            }
-        });
-        Button fertig = Oberflaeche.farbe(new Button(I18n.t("knopf.fertig")), Oberflaeche.ROSA);
-        // Kein "Weiter zur KI-Analyse" mehr: Wer mit KI weitermachen will, wählt über "Datei" > "Startseite" den
-        // Bereich KI (Anwender 04.12.2026).
-        fertig.setDefaultButton(true);
-        fertig.setOnAction(x -> schritt.close());
-        zeigeSchritt(I18n.t("kurz.titel") + " – " + letztesLayout, v,
-                new HBox(8, drucken, pdf, visuell, luecke(), fertig), 980, 1000);
+        v.setPrefWidth(620);
+        Stage d = new Stage();
+        d.initOwner(schritt != null ? schritt : stage);
+        d.initModality(javafx.stage.Modality.WINDOW_MODAL);
+        d.setTitle(I18n.t("kurz.h.ki"));
+        Button ok = Oberflaeche.farbe(new Button(I18n.t("knopf.fertig")), Oberflaeche.ROSA);
+        ok.setDefaultButton(true);
+        ok.setCancelButton(true);
+        ok.setOnAction(x -> d.close());
+        HBox unten = new HBox(8, luecke(), ok);
+        unten.setPadding(new Insets(10, 16, 12, 16));
+        javafx.scene.control.ScrollPane sp = new javafx.scene.control.ScrollPane(v);
+        sp.setFitToWidth(true);
+        BorderPane w = new BorderPane(sp);
+        w.setBottom(unten);
+        Scene sc = new Scene(w, 660, 600);
+        Farben.anwenden(sc);
+        d.setScene(sc);
+        Fensterlage.merken(d, "kidialog");
+        d.show();
     }
 
     private int schritte() {
@@ -1166,7 +1223,7 @@ public class AnalyseApplication extends Application {
     }
 
     /** Kurzprüfung ohne KI: Prüfbericht für die gewählte Layout-Datei (Anwender 18.11.2026). */
-    private void kurzpruefung() {
+    private void kurzpruefung(boolean visuell) {
         speichern();
         protokoll.clear();
         boolean anf = anfaenger.isSelected();
@@ -1180,7 +1237,12 @@ public class AnalyseApplication extends Application {
                 Einstellungen.handbuchAdresse(),
                 HandbuchSprache.aus(Einstellungen.get(Einstellungen.HANDBUCH_SPRACHE, "")), true,
                 Einstellungen.getBool(Einstellungen.HANDBUCH_AUSZUG, true));
+        if (layout.getValue() == null) {
+            melde(Zusammenstellung.FEHLT + " " + I18n.t("anf2.log.keineDatei"));
+            return;
+        }
         kurzStart.setDisable(true);
+        blockStart.setDisable(true);
         Task<Zusammenstellung.Kurz> task = new Task<>() {
             @Override
             protected Zusammenstellung.Kurz call() throws IOException {
@@ -1190,10 +1252,23 @@ public class AnalyseApplication extends Application {
         task.setOnSucceeded(e -> {
             letzteKurz = task.getValue();
             kurzStart.setDisable(false);
-            kurzFenster(letzteKurz);
+            blockStart.setDisable(false);
+            if (!visuell) {
+                kurzFenster(letzteKurz);
+            } else if (letzteKurz.tcd() == null) {
+                melde(Zusammenstellung.FEHLT + " " + I18n.t("block.keineDatei"));
+            } else {
+                try {
+                    melde(I18n.t("block.oeffne"));
+                    BlockpruefungFenster.zeige(stage, letzteKurz.tcd(), letzteKurz.ergebnis(), letztesLayout);
+                } catch (IOException | RuntimeException ex) {
+                    melde(Zusammenstellung.FEHLT + " " + I18n.t("status.fehler", String.valueOf(ex.getMessage())));
+                }
+            }
         });
         task.setOnFailed(e -> {
             kurzStart.setDisable(false);
+            blockStart.setDisable(false);
             Throwable ex = task.getException();
             melde(Zusammenstellung.FEHLT + " " + I18n.t("status.fehler",
                     ex == null || ex.getMessage() == null ? String.valueOf(ex) : ex.getMessage()));

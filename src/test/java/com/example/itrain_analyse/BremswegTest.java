@@ -141,4 +141,16 @@ class BremswegTest {
         // V hat an "prev" keinen Nachbarn: Fahrt nach "Nächste" in V hat keine Einfahrt
         assertTrue(e.richtungen("V").stream().noneMatch(Bremsweg.Richtung::nachNext));
     }
+
+    @Test
+    void offsetVornUndHinten(@TempDir Path dir) throws IOException {
+        Bremsweg.Ergebnis e = rechne(dir, tcd(200, -5, "brake=\"0.0\"", "6.0.4"));
+        Bremsweg.Lok lok = e.richtungen("H").get(0).schlechtester().e().zug().lok();
+        assertEquals(2.0, lok.offsetVorn(), 1e-9);
+        assertEquals(2.0, lok.offsetHinten(), 1e-9);
+        assertTrue(lok.offsetEingetragen());
+        assertTrue(BlockpruefungFenster.offsetText("L", 0, 1.5).startsWith("Offset 0 kann es nicht geben")
+                || BlockpruefungFenster.offsetText("L", 0, 1.5).startsWith("An offset of 0"));
+        assertEquals("", BlockpruefungFenster.offsetText("L", 1.5, 1.5));
+    }
 }

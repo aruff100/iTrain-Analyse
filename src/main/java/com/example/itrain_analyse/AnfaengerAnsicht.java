@@ -555,6 +555,7 @@ final class AnfaengerAnsicht {
         javafx.scene.Scene sc = new javafx.scene.Scene(bp, 820, 720);
         Farben.anwenden(sc);
         f.setScene(sc);
+        Fensterlage.merken(f, "anfaenger.runde");
         f.show();
     }
 
@@ -741,6 +742,7 @@ final class AnfaengerAnsicht {
             lv.getSelectionModel().selectLast();
             lv.scrollTo(liste.size() - 1);
         }
+        Fensterlage.merken(f, "anfaenger.bisher");
         f.show();
     }
 

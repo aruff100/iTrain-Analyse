@@ -44,7 +44,8 @@ public final class Bremsweg {
 
     /** Lok mit den Werten der Trägheitssimulation. */
     public record Lok(String name, TreeMap<Integer, Double> profil, Double verzoegerungMs, int schritt,
-                      double reaktionMs, double offsetVorn, Double limit) {
+                      double reaktionMs, double offsetVorn, double offsetHinten, boolean offsetEingetragen,
+                      Double limit) {
 
         public boolean rechenbar() {
             return profil.size() > 1 && verzoegerungMs != null && verzoegerungMs > 0;
@@ -420,15 +421,21 @@ public final class Bremsweg {
         int schritt = dec == null ? 1 : (int) Math.max(1, zahl(dec.getAttribute("step"), 1));
         XmlNode d = l.findChild("delay");
         double reak = d == null ? 0 : zahl(d.getAttribute("forward"), 0);
+        // Offset der Rückmeldung (Lok > Rückmeldung): front = Fahrt vorwärts, rear = Fahrt rückwärts
         double off = 0;
+        double offHinten = 0;
         XmlNode fb = l.findChild("feedback");
         XmlNode o = fb == null ? null : fb.findChild("offset");
+        if (o == null) {
+            o = l.findChild("offset");
+        }
         if (o != null) {
             off = zahl(o.getAttribute("front"), 0);
+            offHinten = zahl(o.getAttribute("rear"), off);
         }
         XmlNode sl = l.findChild("speed-limit");
         Double limit = sl == null ? null : zahl(sl.getAttribute("value"), 0);
-        return new Lok(l.getAttribute("name"), profil, verz, schritt, reak, off, limit == null || limit <= 0 ? null : limit);
+        return new Lok(l.getAttribute("name"), profil, verz, schritt, reak, off, offHinten, o != null, limit == null || limit <= 0 ? null : limit);
     }
 
     private static void bloeckeIn(XmlNode n, Set<String> out) {

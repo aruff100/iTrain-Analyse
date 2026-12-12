@@ -154,6 +154,11 @@ final class ErgebnisFenster {
         Scene sc = new Scene(wurzel, Math.min(980, bild.getWidth() * 0.9), Math.min(980, bild.getHeight() * 0.9));
         Farben.anwenden(sc);
         st.setScene(sc);
+        Fensterlage.merken(st, "ergebnis");
+        if (!Double.isNaN(px)) {
+            st.setX(px);
+            st.setY(py);
+        }
         st.show();
     }
 
