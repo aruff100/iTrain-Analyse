@@ -63,7 +63,9 @@ final class BlockBericht {
 
     /** Tipp wie in der Kurzprüfung (Vorpruefung.pruefungBremswege). */
     static String tipp(String block, Bremsweg.Fall f) {
-        String rutsch = f.durchrutschGefahr() || f.ueberDasEnde() ? Tr.t("Stopp-Position auf -" + f.vorschlagStopp() + " cm",
+        String rutsch = f.hinterGrenze() ? Tr.t("Stopp-Position vor das Grenzzeichen legen (-" + (int) Math.ceil(f.e().grenz() + 1)
+                + " cm)", "put the stop position before the clearance (-" + (int) Math.ceil(f.e().grenz() + 1) + " cm)")
+                : f.durchrutschGefahr() || f.ueberDasEnde() ? Tr.t("Stopp-Position auf -" + f.vorschlagStopp() + " cm",
                 "stop position at -" + f.vorschlagStopp() + " cm") : "";
         String rest = tippOhne(block, f);
         return rutsch.isEmpty() ? rest : rest.isEmpty() ? rutsch : rutsch + "; " + rest;
@@ -91,7 +93,7 @@ final class BlockBericht {
     }
 
     static String ergebnis(Bremsweg.Fall f) {
-        String rutsch = f.hinterGrenze() ? Tr.t("Hinweis: Stopp hinter dem Grenzzeichen", "warning: stop behind the "
+        String rutsch = f.hinterGrenze() ? Tr.t("Fehler: Stopp hinter dem Grenzzeichen", "error: stop behind the "
                 + "clearance")
                 : f.durchrutschGefahr() ? Tr.t("Hinweis: Stopp 0, Durchrutschgefahr (±" + cm(f.durchrutsch())
                 + ")", "warning: stop 0, risk of overrunning (±" + cm(f.durchrutsch()) + ")")

@@ -74,7 +74,7 @@ V64 | 4 | FEHLER | Link im Gleisbild ohne passendes Gegenstück | – | F, A
 V65 | 3 | HINWEIS/ANMERKUNG | Bremsweg bis zum Halt zu kurz | S. 48–49, S. 116–118, S. 122; Forum (Ludwig, Xander) | F, A
 V66 | 4 | ANMERKUNG | Trägheit reicht für die Einfahrt nicht | S. 48–49, S. 122; Forum (Ludwig) | F, A
 V67 | 2 | HINWEIS | Stopp-Position am Blockende (Durchrutschgefahr) | S. 116–117 | F, A
-V68 | 2 | HINWEIS | Stopp-Position hinter dem Grenzzeichen | S. 116–117 | F, A
+V68 | 2 | FEHLER | Stopp-Position hinter dem Grenzzeichen | S. 116–117 | F, A
 V69 | 2 | ANMERKUNG | Durchrutschweg reicht über das Blockende | S. 116–117 | F, A
 V70 | 4 | ANMERKUNG | Halt auf dem letzten Rückmelder zu knapp (ab iTrain 6.0.6) | – | F, A
 V71 | 0 | ANMERKUNG | Bremsweg nicht berechenbar | S. 48–49 | F, A

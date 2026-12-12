@@ -2168,13 +2168,15 @@ public final class Vorpruefung {
                             t("Tipp", "Tip")), rutsch));
         }
         if (!grenze.isEmpty()) {
-            befund(2, Art.HINWEIS, t("Stopp-Position hinter dem Grenzzeichen", "Stop position behind the clearance"),
+            befund(2, Art.FEHLER, t("Stopp-Position hinter dem Grenzzeichen", "Stop position behind the clearance"),
                     t("Das Grenzzeichen dieser Fahrtrichtung liegt näher am Blockanfang als die Stopp-Position (oder "
-                            + "sogar als der Bremsbeginn). Spätestens am Grenzzeichen ist Fahrstufe 0; die Einstellung "
-                            + "passt so nicht zusammen. Stopp-Position vor das Grenzzeichen legen oder das Grenzzeichen "
+                            + "sogar als der Bremsbeginn). Am Grenzzeichen wird Fahrstufe 0 gesendet: Dort endet die "
+                            + "Bremslinie, die eingetragene Stopp-Position wird nicht erreicht. Die Einstellung passt so "
+                            + "nicht zusammen und muss behoben werden. Stopp-Position vor das Grenzzeichen legen oder das Grenzzeichen "
                             + "verkleinern.",
                             "The clearance of this direction lies closer to the block start than the stop position "
                                     + "(or even the brake start). At the clearance at the latest the speed step is 0; "
+                                    + "the braking line ends there and the entered stop position is not reached; "
                                     + "the settings do not fit together. Put the stop position before the clearance or "
                                     + "reduce the clearance."),
                     "S. 116–117", false,

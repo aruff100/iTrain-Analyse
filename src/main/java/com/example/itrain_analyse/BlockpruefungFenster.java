@@ -487,7 +487,7 @@ final class BlockpruefungFenster {
     }
 
     private static String kurzUrteil(Bremsweg.Fall f) {
-        String rutsch = f.hinterGrenze() ? Tr.t("Hinweis: Stopp hinter dem Grenzzeichen", "warning: stop behind the "
+        String rutsch = f.hinterGrenze() ? Tr.t("Fehler: Stopp hinter dem Grenzzeichen", "error: stop behind the "
                 + "clearance")
                 : f.durchrutschGefahr() ? Tr.t("Hinweis: Stopp 0, Durchrutschgefahr am Blockende", "warning: "
                 + "stop 0, risk of overrunning at the block end")
@@ -560,7 +560,11 @@ final class BlockpruefungFenster {
         String urteil = f.art() == null ? Tr.t("passt", "fits")
                 : f.grund() == Bremsweg.Grund.STOPP ? Tr.t("Halt zu kurz", "stop too short")
                 : Tr.t("Trägheit reicht nicht", "inertia not sufficient");
-        String rutsch = Tr.t(", Durchrutschweg ±" + cm(f.durchrutsch()), ", overrun ±" + cm(f.durchrutsch()))
+        String rutsch = f.hinterGrenze() ? Tr.t(" → Fehler: Stopp hinter dem Grenzzeichen, dort endet die Bremslinie; "
+                + "Stopp-Position vor das Grenzzeichen legen (-" + (int) Math.ceil(f.e().grenz() + 1) + " cm)",
+                " → error: stop behind the clearance, the braking line ends there; put the stop position before the "
+                + "clearance (-" + (int) Math.ceil(f.e().grenz() + 1) + " cm)")
+                : Tr.t(", Durchrutschweg ±" + cm(f.durchrutsch()), ", overrun ±" + cm(f.durchrutsch()))
                 + (f.durchrutschGefahr() ? Tr.t(" → Stopp 0 ist zu knapp, Stopp-Position auf -" + f.vorschlagStopp()
                 + " cm", " → stop 0 is too tight, stop position at -" + f.vorschlagStopp() + " cm")
                 : f.ueberDasEnde() ? Tr.t(" → reicht " + cm(f.ueberEnde()) + " über das Blockende (Anmerkung), "
@@ -1029,11 +1033,21 @@ final class BlockpruefungFenster {
                 double stoppAlt = stopp.getValue();
                 Bremsweg.Fall f0p = probe.rechne(false, 0, stoppAlt, vAlt, vbAlt, verz.getValue(), reak.getValue(),
                         weichenGrenze(weichenWahl, null, null));
-                if ((f0p.durchrutschGefahr() || f0p.ueberDasEnde()) && f0p.vorschlagStopp() != null
-                        && f0p.vorschlagStopp() > stoppAlt) {
+                if (f0p.hinterGrenze()) {
+                    // Stopp vor das Grenzzeichen legen (1 cm davor); am Grenzzeichen ist Fahrstufe 0
+                    double neu = Math.ceil(grenz.getValue()) + 1;
                     still[0] = true;
                     mStopp.markiere(stoppAlt);
-                    stopp.setValue(f0p.vorschlagStopp());
+                    stopp.setValue(Math.min(stopp.getMax(), neu));
+                    still[0] = false;
+                    f0p = probe.rechne(false, 0, stopp.getValue(), vAlt, vbAlt, verz.getValue(), reak.getValue(),
+                            weichenGrenze(weichenWahl, null, null));
+                }
+                if ((f0p.durchrutschGefahr() || f0p.ueberDasEnde()) && f0p.vorschlagStopp() != null
+                        && f0p.vorschlagStopp() > stopp.getValue()) {
+                    still[0] = true;
+                    mStopp.markiere(stoppAlt);
+                    stopp.setValue(Math.max(f0p.vorschlagStopp(), stopp.getValue()));
                     still[0] = false;
                 }
                 double bAlt = bremse.getValue();

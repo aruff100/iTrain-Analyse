@@ -134,7 +134,8 @@ public final class Bremsweg {
                        double reaktion, double bedarf, double wegVb, double reaktionVb, double bedarfStopp,
                        Double platzLetzter, Vorpruefung.Art art, Grund grund, Integer vorschlag,
                        Integer vorschlagBremse, boolean letzterZuKurz, double korrektur, double durchrutsch,
-                       double ueberEnde, boolean durchrutschGefahr, Integer vorschlagStopp, boolean hinterGrenze) {
+                       double ueberEnde, boolean durchrutschGefahr, Integer vorschlagStopp, boolean hinterGrenze,
+                       double stoppWirksam, int vMaxEinfahrt, int vMaxBremse) {
 
         /** Fehlender Platz in cm (positiv = zu kurz), für die Auswahl des ungünstigsten Zuges. */
         public double fehlt() {
@@ -474,9 +475,11 @@ public final class Bremsweg {
         // Durchrutschweg (Anwender 12.12.2026): iTrain schätzt die Position seit dem letzten Rückmelder; mit 20 %
         // Toleranz hält der Zug irgendwo zwischen Stopp − d und Stopp + d. Ragt das über das Blockende oder ist keine
         // Stopp-Position gesetzt (Halt am Blockende), besteht Durchrutschgefahr.
-        double korrektur = e.letzterMelder() >= 0 && e.letzterMelder() < st ? e.letzterMelder() : Math.min(e.ein(), st);
-        double durch = TOLERANZ_HALT * Math.max(0, st - korrektur);
-        double ueber = Math.max(0, st + durch - l);
+        // Am Grenzzeichen ist Fahrstufe 0: dort endet die Bremslinie, auch wenn die Stopp-Position dahinter liegt
+        double stW = Math.min(st, grenzPos);
+        double korrektur = e.letzterMelder() >= 0 && e.letzterMelder() < stW ? e.letzterMelder() : Math.min(e.ein(), stW);
+        double durch = TOLERANZ_HALT * Math.max(0, stW - korrektur);
+        double ueber = Math.max(0, stW + durch - l);
         // Stopp 0 ist ein Hinweis (Anwender: „immer zu knapp“); reicht der Durchrutschweg (10 % der Strecke seit dem
         // letzten Rückmelder) über das Blockende, ist das eine Anmerkung.
         boolean gefahr = e.stopp() == null || e.stopp() == 0;
@@ -488,7 +491,25 @@ public final class Bremsweg {
         }
         return new Fall(e, st, start, platz, platz0, weg, reak, bedarf, wegVb, reakVb, bedarfStopp, platzLetzter,
                 art, grund, vorschlag, vorschlagBremse, letzterZuKurz, korrektur, durch, ueber, gefahr, vorschlagStopp,
-                hinterGrenze);
+                hinterGrenze, stW, vMax(lok, e, platz, e.v() * 3 + 50), vMax(lok, e, platz, Math.max(e.vb(), 1) * 3 + 50));
+    }
+
+    /**
+     * Höchste Geschwindigkeit (km/h, ganze Zahl), bei der Bremsweg + Reaktion + Offset noch in {@code platz} passen;
+     * zeigt bei großer Reserve, wie viel schneller der Zug sein dürfte (Anwender 12.12.2026).
+     */
+    static int vMax(Lok lok, Eingabe e, double platz, double obergrenze) {
+        int best = 0;
+        double hoechste = Math.min(obergrenze, Math.max(lok.hoechste(), 1));
+        for (int v = 1; v <= hoechste; v++) {
+            double rv = v / 3.6 * 100 / e.massstab() * e.reaktionMs() / 1000 + e.offset();
+            if (lok.bremsweg(v, e.massstab(), e.verzMs(), e.schritt()) + rv <= platz) {
+                best = v;
+            } else {
+                break;
+            }
+        }
+        return best;
     }
 
     // --- Lesen ---------------------------------------------------------------------------------------------------

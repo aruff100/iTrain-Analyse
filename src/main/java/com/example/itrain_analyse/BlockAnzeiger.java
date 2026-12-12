@@ -218,6 +218,11 @@ public final class BlockAnzeiger {
         // Strecke in Fahrtrichtung: 0 = Einfahrende; Umrechnung in die x-Lage
         java.util.function.DoubleUnaryOperator xAuf = d -> s == 1 ? x0 + d * mass : x1 - d * mass;
         double st = stopp == null || stopp == 0 ? laenge : stopp > 0 ? stopp : laenge + stopp;
+        // Liegt der Stopp hinter dem Grenzzeichen, endet die Bremslinie am Grenzzeichen (Fahrstufe 0)
+        double stEingetragen = st;
+        if (fall != null && fall.stoppWirksam() < st - 0.05) {
+            st = fall.stoppWirksam();
+        }
         // Melder bei der Einfahrt: Anfang des ersten Melders in Fahrtrichtung
         double ein = 0;
         if (!b.melderListe.isEmpty()) {
@@ -327,6 +332,18 @@ public final class BlockAnzeiger {
                     nachRechts ? xg - 4 : xg + 4, oben - 6);
         }
 
+        // Eingetragener Stopp, der hinter dem Grenzzeichen liegt: grau gestrichelt
+        boolean verkuerzt = stEingetragen > st + 0.05;
+        if (verkuerzt) {
+            double xe2 = xAuf.applyAsDouble(stEingetragen);
+            g.setStroke(Color.web("#9aa5b1"));
+            g.setLineWidth(2);
+            g.setLineDashes(3, 3);
+            g.strokeLine(xe2, oben - 4, xe2, unten + 2);
+            g.setLineDashes((double[]) null);
+            g.setLineWidth(1);
+        }
+
         // Stopp-Marke unter dem Balken, Beschriftung darunter
         g.setStroke(Color.web("#d64545"));
         g.setLineWidth(3);
@@ -345,8 +362,9 @@ public final class BlockAnzeiger {
         g.setTextAlign(rechtsBuendig ? TextAlignment.RIGHT : TextAlignment.LEFT);
         g.setFill(Color.web("#d64545"));
         g.setFont(Font.font(11));
-        g.fillText((stopp == null || stopp == 0 ? Tr.tr("Stopp am Blockende")
-                : Tr.tr("Stopp {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 30);
+        g.fillText(verkuerzt ? Tr.tr("Halt am Grenzzeichen {0} vor dem Ende (eingetragener Stopp {1} wird nicht erreicht)",
+                cm(laenge - st), cm(laenge - stEingetragen)) : (stopp == null || stopp == 0 ? Tr.tr("Stopp am Blockende")
+                : Tr.tr("Stopp {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 30, BREITE - 24);
         if (rutschText != null) {
             g.setFill(Color.web(fall.durchrutschGefahr() ? "#c62828" : ueber ? "#a35a00" : "#8a6d00"));
             g.setFont(Font.font(null, FontWeight.BOLD, 10));
@@ -380,7 +398,7 @@ public final class BlockAnzeiger {
                         + "(Bremsweg {2} + Reaktion {3} + Offset {4})", zahl0(f.e().v()), cm(f.bedarf()), cm(f.weg()), cm(f.reaktion()),
                         cm(f.e().offset()))};
         double[] bedarf = {f.bedarfStopp(), f.bedarf()};
-        double xs = xAuf.applyAsDouble(f.stopp());
+        double xs = xAuf.applyAsDouble(f.stoppWirksam());
         double xb = xAuf.applyAsDouble(f.bremsbeginn());
         double richtung = Math.signum(xs - xb) == 0 ? 1 : Math.signum(xs - xb);
         double links = 24;
@@ -440,7 +458,11 @@ public final class BlockAnzeiger {
             g.setStroke(Color.web("#6b7280"));
             g.strokeRect(Math.min(xaK, xs), yy, Math.abs(xs - xaK), 10);
             boolean toleranz = zuKurz && bedarf[i] * (1 - Bremsweg.TOLERANZ) <= f.platz();
-            String zusatz = !zuKurz ? "  –  " + Tr.tr("Reserve {0}", cm(f.platz() - bedarf[i]))
+            // Bei Reserve: bis zu welcher Geschwindigkeit es noch passt (Anwender: was sagen kurze Balken?)
+            int vMax = i == 0 ? f.vMaxBremse() : f.vMaxEinfahrt();
+            String bis = vMax > 0 ? "  –  " + Tr.tr(i == 0 ? "passt bis Bremse {0} km/h" : "passt bis Einfahrt {0} km/h",
+                    vMax) : "";
+            String zusatz = !zuKurz ? "  –  " + Tr.tr("Reserve {0}", cm(f.platz() - bedarf[i])) + bis
                     : toleranz ? "  –  " + Tr.tr("knapp, fehlen {0} (innerhalb der Toleranz)", cm(bedarf[i] - f.platz()))
                     : "  –  " + Tr.tr("fehlen {0}", cm(bedarf[i] - f.platz()));
             g.setFill(schrift);
