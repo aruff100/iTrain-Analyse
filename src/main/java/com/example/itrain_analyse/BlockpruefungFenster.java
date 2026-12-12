@@ -359,6 +359,11 @@ final class BlockpruefungFenster {
             text.setEditable(false);
             text.setWrapText(true);
             text.setPrefRowCount(8);
+            canvas.setOnMouseClicked(e -> klickInGrafik(e.getY()));
+            canvas.setStyle("-fx-cursor: hand;");
+            javafx.scene.control.Tooltip.install(canvas, new javafx.scene.control.Tooltip(Tr.t("Klick in „Fahrt nach Nächste“ oder „Fahrt nach Vorherige“ öffnet "
+                    + "„Was wäre wenn“ für diese Richtung.", "Click into “Travel to Next” or “Travel to Previous” opens "
+                    + "“What if” for this direction.")));
             Button was = Oberflaeche.farbe(new Button("⚙  " + Tr.t("Was wäre wenn", "What if")), Oberflaeche.ORANGE);
             was.setOnAction(e -> {
                 if (waswaere == null) {
@@ -395,7 +400,40 @@ final class BlockpruefungFenster {
 
         /** Zeichnet die Grafik neu; der Text darunter ändert sich erst mit „Aktualisieren“ im „Was wäre wenn“. */
         void aktualisieren() {
-            BlockAnzeiger.zeichnen(canvas.getGraphicsContext2D(), b, aktuell[0], aktuell[1], grenz, nur);
+            BlockAnzeiger.zeichnen(canvas.getGraphicsContext2D(), b, aktuell[0], aktuell[1], grenz, nur, ausfahrt());
+        }
+
+        /**
+         * Je Element (0 = prev, 1 = next): in dieser Fahrtrichtung ist nur eine Ausfahrt möglich (Stumpfgleis: an der
+         * Einfahrseite kein Nachbar, an der anderen Seite schon; Anwender 12.12.2026).
+         */
+        boolean[] ausfahrt() {
+            boolean[] a = new boolean[2];
+            for (int s = 0; s < 2; s++) {
+                Blockplan.Seite einfahrt = s == 1 ? Blockplan.Seite.PREV : Blockplan.Seite.NEXT;
+                a[s] = erg.plan().nachbarn(new Blockplan.Endpunkt(name, einfahrt)).isEmpty()
+                        && !erg.plan().nachbarn(new Blockplan.Endpunkt(name, einfahrt.andere())).isEmpty();
+            }
+            return a;
+        }
+
+        /** Klick in einen Richtungsabschnitt der Grafik öffnet „Was wäre wenn“ für diese Richtung. */
+        void klickInGrafik(double y) {
+            int idx;
+            if (nur == 1) {
+                idx = 0;
+            } else if (nur == 0) {
+                idx = 1;
+            } else if (y < 190) {
+                return;
+            } else {
+                idx = y < 402 ? 0 : 1;
+            }
+            if (waswaere == null) {
+                waswaere = new WasWaereWenn(this);
+            }
+            waswaere.richtungIndex = idx;
+            waswaere.zeigen();
         }
 
         /**
@@ -660,11 +698,14 @@ final class BlockpruefungFenster {
             }
             Blockplan.Seite einfahrt = i == 0 ? Blockplan.Seite.PREV : Blockplan.Seite.NEXT;
             if (erg.plan().nachbarn(new Blockplan.Endpunkt(block.name, einfahrt)).isEmpty()) {
-                return Tr.t("An der Einfahrt dieser Richtung liegt kein Nachbarblock (Stumpfgleis oder Blockende ohne "
-                        + "Verbindung). In dieser Richtung fährt kein Zug in den Block ein, deshalb gibt es nichts zu "
-                        + "rechnen.", "There is no neighbouring block at the entry of this direction (dead end or "
-                        + "block end without connection). No train enters the block in this direction, so there is "
-                        + "nothing to calculate.");
+                return Tr.t("Nur Ausfahrt (Stumpfgleis): An der Einfahrt dieser Richtung liegt kein Nachbarblock. Der "
+                        + "Zug fährt hier nur aus; einen Bremsweg gibt es nicht zu rechnen. Stopp-Position und "
+                        + "Grenzzeichen gelten trotzdem, z. B. wenn ein rotes Signal oder ein belegter Block den Zug "
+                        + "aufhält. Die Grafik zeigt den Bremsweg deshalb nur gestrichelt.", "Exit only (dead end): "
+                        + "there is no neighbouring block at the entry of this direction. The train only leaves here; "
+                        + "there is no braking distance to calculate. Stop position and clearance still apply, e.g. "
+                        + "when a red signal or an occupied block holds the train. The drawing therefore shows the "
+                        + "braking distance dashed only.");
             }
             return Tr.t("Für diese Richtung gibt es keinen Zug mit Geschwindigkeitsprofil und Bremsverzögerung.",
                     "There is no train with speed profile and deceleration for this direction.");

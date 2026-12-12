@@ -83,6 +83,16 @@ public final class BlockAnzeiger {
      */
     public static void zeichnen(GraphicsContext g, Block b, Bremsweg.Fall nachNext, Bremsweg.Fall nachPrev,
                                 Double[] grenz, int nur) {
+        zeichnen(g, b, nachNext, nachPrev, grenz, nur, null);
+    }
+
+    /**
+     * Wie oben; {@code ausfahrt[s]} = in dieser Richtung (Index wie {@code positionen}: 0 = prev, 1 = next) ist nur
+     * eine Ausfahrt möglich (Stumpfgleis, Anwender 12.12.2026): Bremsweg nur als gestrichelte Linie ohne Füllung,
+     * Stopp-Position und Grenzzeichen werden trotzdem gezeigt.
+     */
+    public static void zeichnen(GraphicsContext g, Block b, Bremsweg.Fall nachNext, Bremsweg.Fall nachPrev,
+                                Double[] grenz, int nur, boolean[] ausfahrt) {
         boolean dunkel = Einstellungen.dunkel();
         Color schrift = dunkel ? Color.web("#e0e0e0") : Color.web("#1a1a1a");
         Color linie = dunkel ? Color.web("#9aa5b1") : Color.web("#6b7280");
@@ -180,14 +190,15 @@ public final class BlockAnzeiger {
         // Bremsweg und Stopp je Fahrtrichtung, jeweils durch eine 3D-Linie von der Blockangabe getrennt
         linie3d(g, 186, dunkel);
         if (nur != 0) {
-            richtung(g, b, 1, Tr.tr("Fahrt nach „Nächste“ →"), 250, x0, x1, mass, laenge, schrift, nachNext);
+            richtung(g, b, 1, Tr.tr("Fahrt nach „Nächste“ →"), 250, x0, x1, mass, laenge, schrift, nachNext,
+                    ausfahrt != null && ausfahrt[1], grenzWert(b, grenz, 1));
         }
         if (nur == -1) {
             linie3d(g, 400, dunkel);
         }
         if (nur != 1) {
             richtung(g, b, 0, Tr.tr("← Fahrt nach „Vorherige“"), nur == 0 ? 250 : 464, x0, x1, mass, laenge, schrift,
-                    nachPrev);
+                    nachPrev, ausfahrt != null && ausfahrt[0], grenzWert(b, grenz, 0));
         }
     }
 
@@ -210,8 +221,15 @@ public final class BlockAnzeiger {
      * </ul>
      * Werte &gt; 0 zählen vom Einfahrende, Werte &lt; 0 vom Ende in Fahrtrichtung zurück.
      */
+    private static double grenzWert(Block b, Double[] grenz, int s) {
+        Double[] p = b.positionen[s];
+        Double gz = grenz != null && grenz[s] != null ? grenz[s] : p == null ? null : p[0];
+        return gz == null ? 0 : Math.max(0, gz);
+    }
+
     private static void richtung(GraphicsContext g, Block b, int s, String titel, double y, double x0, double x1,
-                                 double mass, double laenge, Color schrift, Bremsweg.Fall fall) {
+                                 double mass, double laenge, Color schrift, Bremsweg.Fall fall, boolean nurAusfahrt,
+                                 double gzWert) {
         Double[] p = b.positionen[s];
         Double stopp = fall != null ? fall.e().stopp() : p == null ? null : p[2];
         Double bremse = fall != null ? fall.e().bremse() : p == null ? null : p[1];
@@ -254,6 +272,10 @@ public final class BlockAnzeiger {
         if (stopp == null || stopp == 0) {
             hinweis += "  " + Tr.tr("Stopp-Position nicht gesetzt (Zug hält am Blockende).");
         }
+        if (nurAusfahrt) {
+            hinweis = Tr.tr("Nur Ausfahrt (Stumpfgleis): Bremsweg ohne Bedeutung; Stopp-Position und Grenzzeichen gelten "
+                    + "(z. B. Halt vor rotem Signal).");
+        }
         g.setFill(schrift);
         g.setTextAlign(TextAlignment.LEFT);
         g.setFont(Font.font(null, FontWeight.BOLD, 12));
@@ -272,7 +294,13 @@ public final class BlockAnzeiger {
             g.strokeLine(xe, oben, xb, oben);
             g.setLineDashes((double[]) null);
         }
-        if (Math.abs(xs - xb) > 0.5) {
+        if (Math.abs(xs - xb) > 0.5 && nurAusfahrt) {
+            // Stumpfgleis, Richtung nur Ausfahrt: Bremsweg nur als Umriss
+            g.setStroke(Color.web("#9aa5b1"));
+            g.setLineDashes(5, 4);
+            g.strokePolygon(new double[]{xb, xb, xs}, new double[]{oben, unten, unten}, 3);
+            g.setLineDashes((double[]) null);
+        } else if (Math.abs(xs - xb) > 0.5) {
             g.setFill(Color.web("#f6c48f", 0.85));
             g.fillPolygon(new double[]{xb, xb, xs}, new double[]{oben, unten, unten}, 3);
             g.setStroke(Color.web("#c47a2c"));
@@ -316,19 +344,21 @@ public final class BlockAnzeiger {
         }
 
         // Grenzzeichen dieser Fahrtrichtung: spätestens dort Fahrstufe 0 (Anwender 12.12.2026)
-        if (fall != null && fall.e().grenz() > 0) {
-            double xg = xAuf.applyAsDouble(laenge - fall.e().grenz());
-            g.setStroke(Color.web(fall.hinterGrenze() ? "#d32f2f" : "#6b4fa8"));
+        double gzZ = fall != null ? fall.e().grenz() : gzWert;
+        boolean dahinter = fall != null ? fall.hinterGrenze() : gzZ > 0 && stEingetragen > laenge - gzZ + 0.05;
+        if (gzZ > 0) {
+            double xg = xAuf.applyAsDouble(laenge - gzZ);
+            g.setStroke(Color.web(dahinter ? "#d32f2f" : "#6b4fa8"));
             g.setLineWidth(2);
             g.setLineDashes(4, 3);
             g.strokeLine(xg, oben - 12, xg, unten + 4);
             g.setLineDashes((double[]) null);
             g.setLineWidth(1);
-            g.setFill(Color.web(fall.hinterGrenze() ? "#d32f2f" : "#6b4fa8"));
+            g.setFill(Color.web(dahinter ? "#d32f2f" : "#6b4fa8"));
             g.setFont(Font.font(null, FontWeight.BOLD, 9));
             boolean nachRechts = s == 1;
             g.setTextAlign(nachRechts ? TextAlignment.RIGHT : TextAlignment.LEFT);
-            g.fillText(fall.hinterGrenze() ? Tr.tr("Grenzzeichen – Stopp liegt dahinter!") : Tr.tr("Grenzzeichen (Fahrstufe 0)"),
+            g.fillText(dahinter ? Tr.tr("Grenzzeichen – Stopp liegt dahinter!") : Tr.tr("Grenzzeichen (Fahrstufe 0)"),
                     nachRechts ? xg - 4 : xg + 4, oben - 6);
         }
 

@@ -2167,6 +2167,29 @@ public final class Vorpruefung {
                             t("Durchrutschweg ± (cm)", "Overrun ± (cm)"), t("über das Ende (cm)", "beyond the end (cm)"),
                             t("Tipp", "Tip")), rutsch));
         }
+        // Richtungen ohne Rechnung (z. B. Stumpfgleis, nur Ausfahrt): Stopp und Grenzzeichen gelten trotzdem
+        for (Blockplan.Block b : e.plan().bloecke().values()) {
+            if (b.laenge <= 0) {
+                continue;
+            }
+            for (int si = 0; si < 2; si++) {
+                boolean nachNext = si == 1;
+                if (e.richtungen(b.name).stream().anyMatch(x -> x.nachNext() == nachNext)) {
+                    continue;
+                }
+                Double[] p = b.positionen[si];
+                if (p == null || p[0] == null || p[0] <= 0) {
+                    continue;
+                }
+                double l = b.laenge;
+                double st = p[2] == null || p[2] == 0 ? l : p[2] > 0 ? p[2] : l + p[2];
+                if (st > l - p[0] + 0.05) {
+                    grenze.add(List.of(b.name, seite(nachNext ? "next" : "prev"), zahl(p[0]), zahl(l - st), "–",
+                            t("Stopp-Position auf -" + (int) Math.ceil(p[0] + 1) + " cm oder Grenzzeichen verkleinern",
+                                    "stop position at -" + (int) Math.ceil(p[0] + 1) + " cm or reduce the clearance")));
+                }
+            }
+        }
         if (!grenze.isEmpty()) {
             befund(2, Art.FEHLER, t("Stopp-Position hinter dem Grenzzeichen", "Stop position behind the clearance"),
                     t("Das Grenzzeichen dieser Fahrtrichtung liegt näher am Blockanfang als die Stopp-Position (oder "
