@@ -413,6 +413,8 @@ final class BlockpruefungFenster {
         final Bremsweg.Fall[] original = new Bremsweg.Fall[2];
         /** Grenzzeichen aus dem Fenster „Was wäre wenn“ je Element (0 = prev, 1 = next); null = Wert der Datei. */
         final Double[] grenz = new Double[2];
+        /** Stopp-Position (cm vor dem Ende) aus „Was wäre wenn“ für Richtungen ohne Rechnung, je Element. */
+        final Double[] stoppVor = new Double[2];
         WasWaereWenn waswaere;
         /** Gezeichnete Fahrtrichtung: -1 beide, 1 nur „Nächste“, 0 nur „Vorherige“ (bei offenem „Was wäre wenn“). */
         int nur = -1;
@@ -480,7 +482,7 @@ final class BlockpruefungFenster {
         /** Zeichnet die Grafik neu; der Text darunter ändert sich erst mit „Aktualisieren“ im „Was wäre wenn“. */
         void aktualisieren() {
             BlockAnzeiger.zeichnen(canvas.getGraphicsContext2D(), b, aktuell[0], aktuell[1], grenz, nur, ausfahrt(),
-                    gespiegelt());
+                    gespiegelt(), stoppVor);
         }
 
         /**
@@ -787,6 +789,78 @@ final class BlockpruefungFenster {
             return v;
         }
 
+        /**
+         * Stumpfgleis, Richtung nur Ausfahrt (Anwender 12.12.2026): Stopp-Position und Grenzzeichen lassen sich
+         * trotzdem verstellen, damit man die Wirkung auf Halt und maximale Zuglänge sieht.
+         */
+        private void nurAusfahrtRegler(boolean nachNext) {
+            int s = nachNext ? 1 : 0;
+            double l = block.b.laenge;
+            if (l <= 0) {
+                return;
+            }
+            Double[] pos = block.b.positionen[s];
+            Double stDatei = pos == null ? null : pos[2];
+            double stoppDatei = stDatei == null || stDatei == 0 ? 0 : stDatei < 0 ? -stDatei : l - stDatei;
+            double grenzDatei = pos == null || pos[0] == null ? 0 : pos[0];
+            Slider stopp = slider(0, Math.max(1, l), block.stoppVor[s] != null ? block.stoppVor[s] : stoppDatei);
+            Slider grenz = feinSlider(0, Math.max(1, l / 2), block.grenz[s] != null ? block.grenz[s] : grenzDatei);
+            boolean nachRechts = nachNext != block.gespiegelt();
+            javafx.geometry.NodeOrientation abEnde = nachRechts ? javafx.geometry.NodeOrientation.RIGHT_TO_LEFT
+                    : javafx.geometry.NodeOrientation.LEFT_TO_RIGHT;
+            stopp.setNodeOrientation(abEnde);
+            grenz.setNodeOrientation(abEnde);
+            Label lStopp = new Label();
+            Label lGrenz = new Label();
+            Label lInfo = info("");
+            Label aendern = new Label();
+            aendern.setWrapText(true);
+            Button zurueck = Oberflaeche.farbe(new Button(Tr.t("Zurücksetzen", "Reset")), Oberflaeche.ORANGE);
+            zurueck.setOnAction(e -> {
+                block.stoppVor[s] = null;
+                block.grenz[s] = null;
+                reglerAufbauen();
+                block.aktualisieren();
+            });
+            inhalt.getChildren().addAll(Oberflaeche.linie3d(), abschnitt(Tr.t("1. Blockparameter", "1. Block parameters")),
+                    lStopp, skala(new MarkRegler(stopp)), lGrenz, skala(new MarkRegler(grenz)), lInfo,
+                    Oberflaeche.linie3d(), new Label(Tr.t("In iTrain ändern:", "Change in iTrain:")), aendern,
+                    new HBox(8, zurueck));
+            Runnable rechnen = () -> {
+                double sv = stopp.getValue();
+                double gz = grenz.getValue();
+                block.stoppVor[s] = Math.abs(sv - stoppDatei) < 0.05 ? null : sv;
+                block.grenz[s] = Math.abs(gz - grenzDatei) < 0.05 ? null : gz;
+                double st = l - sv;
+                double wirksam = gz > 0 ? Math.min(st, l - gz) : st;
+                lStopp.setText(Tr.t("Stopp-Position: Stopp vor dem Ende ", "Stop position: stop before the end ") + cm(sv));
+                lGrenz.setText(Tr.t("Grenzzeichen (Abstand vom Ende in Fahrtrichtung) ", "Clearance (distance from the "
+                        + "end in travel direction) ") + cm(gz));
+                boolean dahinter = gz > 0 && st > l - gz + 0.05;
+                lInfo.setText((sv < 0.05 ? Tr.t("Stopp 0 ist immer zu knapp. ", "Stop 0 is always too tight. ") : "")
+                        + (dahinter ? Tr.t("Stopp liegt hinter dem Grenzzeichen: Halt am Grenzzeichen. ", "Stop lies "
+                        + "behind the clearance: stop at the clearance. ") : "")
+                        + Tr.t("Maximale Zuglänge: ", "Maximum train length: ") + cm(Math.max(0, wirksam)));
+                lInfo.setTextFill(sv < 0.05 || dahinter ? Color.web("#c62828") : Color.web("#6b7280"));
+                String seite = nachNext ? Tr.t("Richtung „Nächste“", "direction “Next”")
+                        : Tr.t("Richtung „Vorherige“", "direction “Previous”");
+                List<String> l2 = new ArrayList<>();
+                if (block.stoppVor[s] != null) {
+                    l2.add("   " + Tr.t("Stopp-Position: ", "stop position: ") + (sv < 0.05 ? "0"
+                            : String.format(Locale.GERMANY, "%.1f cm", -sv)));
+                }
+                if (block.grenz[s] != null) {
+                    l2.add("   " + Tr.t("Grenzzeichen: ", "clearance: ") + String.format(Locale.GERMANY, "%.1f cm", gz));
+                }
+                aendern.setText(l2.isEmpty() ? Tr.t("nichts (Werte der Datei)", "nothing (values of the file)")
+                        : Tr.t("Im Block ", "In block ") + block.name + ", " + seite + ":\n" + String.join("\n", l2));
+                block.aktualisieren();
+            };
+            stopp.valueProperty().addListener((o, a, n) -> rechnen.run());
+            grenz.valueProperty().addListener((o, a, n) -> rechnen.run());
+            rechnen.run();
+        }
+
         /** Warum in dieser Richtung nicht gerechnet wird. */
         private String ohneRechnung(int i) {
             if (i == 1 && "single".equals(block.b.richtung)) {
@@ -857,6 +931,9 @@ final class BlockpruefungFenster {
                 Label grund = new Label(ohneRechnung(richtungIndex));
                 grund.setWrapText(true);
                 inhalt.getChildren().add(grund);
+                if (block.ausfahrt()[richtungIndex == 0 ? 1 : 0]) {
+                    nurAusfahrtRegler(richtungIndex == 0);
+                }
                 return;
             }
             Bremsweg.Fall f0 = block.aktuell[richtungIndex];
@@ -993,6 +1070,8 @@ final class BlockpruefungFenster {
                 block.aktuell[1] = block.original[1];
                 block.grenz[0] = null;
                 block.grenz[1] = null;
+                block.stoppVor[0] = null;
+                block.stoppVor[1] = null;
                 vorwaerts = true;
                 reglerAufbauen();
                 block.aktualisieren();
@@ -1072,7 +1151,9 @@ final class BlockpruefungFenster {
                 Bremsweg.Eingabe b = basis.e();
                 Bremsweg.Lok lk = b.zug().lok();
                 Double neuBremse = dyn ? null : bremsW < 0.05 ? 0.0 : bremsW;
-                Double neuStopp = stoppW < 0.05 ? null : -stoppW;
+                // Stopp genau am Ende: den Wert der Datei behalten (z. B. positiv = Blocklänge), sonst „nicht gesetzt“
+                Double neuStopp = stoppW >= 0.05 ? -stoppW
+                        : b.stopp() != null && b.stopp() != 0 ? b.stopp() : null;
                 double off = vorwaerts ? lk.offsetVorn() : lk.offsetHinten();
                 // Einfahrt = „Halt erwarten“ im Vorblock, begrenzt durch den Zug und die Lok (wie in der Rechnung)
                 double grenzeZug = Math.min(b.zug().limit() == null ? Double.MAX_VALUE : b.zug().limit(), lk.hoechste());

@@ -108,7 +108,23 @@ public final class BlockAnzeiger {
 
     public static void zeichnen(GraphicsContext g, Block b, Bremsweg.Fall nachNext, Bremsweg.Fall nachPrev,
                                 Double[] grenz, int nur, boolean[] ausfahrt, boolean gespiegelt) {
+        zeichnen(g, b, nachNext, nachPrev, grenz, nur, ausfahrt, gespiegelt, null);
+    }
+
+    /** Stopp-Position aus „Was wäre wenn“ für Richtungen ohne Rechnung (z. B. Stumpfgleis): cm vor dem Ende, je s. */
+    private static Double[] stoppVor;
+
+    private static Double stoppWert(Double[] p, int s) {
+        if (stoppVor != null && stoppVor[s] != null) {
+            return stoppVor[s] < 0.05 ? null : -stoppVor[s];
+        }
+        return p == null ? null : p[2];
+    }
+
+    public static void zeichnen(GraphicsContext g, Block b, Bremsweg.Fall nachNext, Bremsweg.Fall nachPrev,
+                                Double[] grenz, int nur, boolean[] ausfahrt, boolean gespiegelt, Double[] stopps) {
         spiegel = gespiegelt;
+        stoppVor = stopps;
         boolean dunkel = Einstellungen.dunkel();
         Color schrift = dunkel ? Color.web("#e0e0e0") : Color.web("#1a1a1a");
         Color linie = dunkel ? Color.web("#9aa5b1") : Color.web("#6b7280");
@@ -161,7 +177,7 @@ public final class BlockAnzeiger {
                 stz = fz.stoppWirksam();
             } else {
                 Double[] pz = b.positionen[sz];
-                Double sp = pz == null ? null : pz[2];
+                Double sp = stoppWert(pz, sz);
                 stz = sp == null || sp == 0 ? laenge : sp > 0 ? sp : laenge + sp;
                 double gzz = grenzWert(b, grenz, sz);
                 if (gzz > 0) {
@@ -290,7 +306,7 @@ public final class BlockAnzeiger {
                                  double mass, double laenge, Color schrift, Bremsweg.Fall fall, boolean nurAusfahrt,
                                  double gzWert) {
         Double[] p = b.positionen[s];
-        Double stopp = fall != null ? fall.e().stopp() : p == null ? null : p[2];
+        Double stopp = fall != null ? fall.e().stopp() : stoppWert(p, s);
         Double bremse = fall != null ? fall.e().bremse() : p == null ? null : p[1];
         // Strecke in Fahrtrichtung: 0 = Einfahrende; Umrechnung in die x-Lage
         java.util.function.DoubleUnaryOperator xAuf = d -> (s == 1) != spiegel ? x0 + d * mass : x1 - d * mass;
@@ -329,6 +345,8 @@ public final class BlockAnzeiger {
         }
         if (stopp == null || stopp == 0) {
             hinweis += "  " + Tr.tr("Stopp-Position nicht gesetzt (Zug hält am Blockende).");
+        } else if (laenge - stEingetragen < 0.05) {
+            hinweis += "  " + Tr.tr("Stopp-Position genau am Blockende.");
         }
         if (nurAusfahrt) {
             hinweis = Tr.tr("Nur Ausfahrt (Stumpfgleis): Bremsweg ohne Bedeutung; Stopp-Position und Grenzzeichen gelten "
@@ -398,7 +416,7 @@ public final class BlockAnzeiger {
             rutschText = Tr.tr("Gelb: Halt ±{0} (10 % von {1} seit dem Rückmelder)", cm(d), cm(st - fall.korrektur()))
                     + (ueber ? "  –  " + Tr.tr("rutscht {0} über das Blockende", cm(fall.ueberEnde()))
                     + (fall.durchrutschGefahr() ? "" : " " + Tr.tr("(Anmerkung)")) : "")
-                    + (fall.e().stopp() == null || fall.e().stopp() == 0 ? "  –  " + Tr.tr("Stopp 0 ist immer zu knapp") : "");
+                    + (fall.durchrutschGefahr() ? "  –  " + Tr.tr("Stopp 0 ist immer zu knapp") : "");
         }
 
         // Grenzzeichen dieser Fahrtrichtung: spätestens dort Fahrstufe 0 (Anwender 12.12.2026)
@@ -451,7 +469,7 @@ public final class BlockAnzeiger {
         g.setFill(Color.web("#d64545"));
         g.setFont(Font.font(11));
         g.fillText(verkuerzt ? Tr.tr("Halt am Grenzzeichen {0} vor dem Ende (eingetragener Stopp {1} wird nicht erreicht)",
-                cm(laenge - st), cm(laenge - stEingetragen)) : (stopp == null || stopp == 0 ? Tr.tr("Stopp am Blockende")
+                cm(laenge - st), cm(laenge - stEingetragen)) : (stopp == null || stopp == 0 || laenge - st < 0.05 ? Tr.tr("Stopp am Blockende")
                 : Tr.tr("Stopp {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 30, BREITE - 24);
         if (rutschText != null) {
             g.setFill(Color.web(fall.durchrutschGefahr() ? "#c62828" : ueber ? "#a35a00" : "#8a6d00"));

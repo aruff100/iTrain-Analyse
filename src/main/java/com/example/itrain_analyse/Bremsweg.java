@@ -482,7 +482,8 @@ public final class Bremsweg {
         double ueber = Math.max(0, stW + durch - l);
         // Stopp 0 ist ein Hinweis (Anwender: „immer zu knapp“); reicht der Durchrutschweg (10 % der Strecke seit dem
         // letzten Rückmelder) über das Blockende, ist das eine Anmerkung.
-        boolean gefahr = e.stopp() == null || e.stopp() == 0;
+        // Stopp 0, nicht gesetzt oder genau am Blockende (z. B. positiver Wert = Blocklänge, Büro-N-Anlage „Abstell HBf“)
+        boolean gefahr = e.stopp() == null || e.stopp() == 0 || l - st < 0.05;
         Integer vorschlagStopp = null;
         if (gefahr || ueber > 0.05) {
             // st + T·(st − k) ≤ l  →  st ≤ (l + T·k) / (1 + T); mindestens 1 cm vor dem Ende
