@@ -80,16 +80,18 @@ V70 | 4 | ANMERKUNG | Halt auf dem letzten Rückmelder zu knapp (ab iTrain 6.0.6
 V71 | 0 | ANMERKUNG | Bremsweg nicht berechenbar | S. 48–49 | F, A
 V72 | 4 | HINWEIS | Blöcke ohne Richtungspfeil | S. 109 | F, A
 V73 | 4 | HINWEIS | Mehrere Weichen in einer Gruppe | S. 108 | F, A
-V74 | 0 | ANMERKUNG | Gleise ohne Gruppe im Gleisbild | S. 107–108 | F, A
-V75 | 0 | ANMERKUNG | Weiche als gruppiert gespeichert, ohne zugeordnete Gleise | S. 108 | F, A
-V76 | 0 | ANMERKUNG | Rückmeldesymbol direkt neben dem Blocksymbol | S. 107 | F, A
-V77 | 4 | HINWEIS | Bahnhof ohne Blöcke | S. 123–124 | F, A
-V78 | 0 | ANMERKUNG | Bahnhofsrahmen umfasst keinen Block des Bahnhofs | S. 123–124 | F, A
-V79 | 0 | ANMERKUNG | „Freigabe durch Rückmelder“ bei Block ohne Rückmelder hinter der Einfahrt | S. 117–118; Forum (Ludwig) | F, A
-V80 | 0 | ANMERKUNG | Rückmelder mit negativer Position | S. 117 | F, A
-V81 | 2 | FEHLER | Weiche innerhalb eines Blocks | S. 107 | F, A
-V82 | 2 | HINWEIS | Weichenweg endet ohne Block | S. 107; Forum (Xander Berkhout) | F, A
-V83 | 0 | ANMERKUNG | Mehrere Schnittstellen am selben Anschluss | – | F, A
+V74 | 1 | FEHLER | Gleisfeld in der falschen Blockgruppe | S. 107–108 | F, A
+V75 | 2 | HINWEIS | Lücke in einer Blockgruppe | S. 107–108 | F, A
+V76 | 0 | ANMERKUNG | Gleise ohne Gruppe im Gleisbild | S. 107–108 | F, A
+V77 | 0 | ANMERKUNG | Weiche als gruppiert gespeichert, ohne zugeordnete Gleise | S. 108 | F, A
+V78 | 0 | ANMERKUNG | Rückmeldesymbol direkt neben dem Blocksymbol | S. 107 | F, A
+V79 | 4 | HINWEIS | Bahnhof ohne Blöcke | S. 123–124 | F, A
+V80 | 0 | ANMERKUNG | Bahnhofsrahmen umfasst keinen Block des Bahnhofs | S. 123–124 | F, A
+V81 | 0 | ANMERKUNG | „Freigabe durch Rückmelder“ bei Block ohne Rückmelder hinter der Einfahrt | S. 117–118; Forum (Ludwig) | F, A
+V82 | 0 | ANMERKUNG | Rückmelder mit negativer Position | S. 117 | F, A
+V83 | 2 | FEHLER | Weiche innerhalb eines Blocks | S. 107 | F, A
+V84 | 2 | HINWEIS | Weichenweg endet ohne Block | S. 107; Forum (Xander Berkhout) | F, A
+V85 | 0 | ANMERKUNG | Mehrere Schnittstellen am selben Anschluss | – | F, A
 D01 | – | DIAGNOSE | Rückmelder in Block und Weiche zugleich | – | A
 D02 | – | DIAGNOSE | Signal in mehreren Blöcken | – | A
 D03 | – | DIAGNOSE | Rückmelder in mehreren Blöcken | – | A

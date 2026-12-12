@@ -218,6 +218,15 @@ public final class Anlage {
      * Lage zur Weiche (N/S/E/W/NE/…)}.
      */
     public final List<String[]> weichenImBlockDetail = new ArrayList<>();
+    /**
+     * Falsch gruppierte Gleisfelder (Forum t=30703, Ludwig Test_GF_5): Feld einer Blockgruppe, das nicht an der
+     * Strecke dieses Blocks liegt. {Block, Gleisbild, x, y, Element, liegt an}.
+     */
+    public final List<String[]> blockFeldFremd = new ArrayList<>();
+    /** Gleisfelder ohne Gruppe mit Lage: {Gleisbild, x, y, liegt an, einBlock (Name, wenn beidseitig derselbe)}. */
+    public final List<String[]> gleiseOhneGruppeDetail = new ArrayList<>();
+    /** Freie Gleisfelder zwischen zwei Feldern desselben Blocks: "Gleisbild|x|y". */
+    public final Set<String> gleisLuecken = new HashSet<>();
     /** Rückmelder, die beim Zubehör eingetragen sind (Endposition, Lage- oder Weichenbelegtmelder). */
     public final Set<String> zubehoerMelder = new LinkedHashSet<>();
     /** Blockseiten, deren Weichenweg an einer Weiche ohne folgenden Block endet: [Block, Seite, Weiche]. */
@@ -651,8 +660,10 @@ public final class Anlage {
                 }
                 if (gleis.contains(tag)) {
                     frei += groesse(k);
+                    r.freieFelder.addAll(r.lege(k, null));
+                } else {
+                    r.lege(k, null);
                 }
-                r.lege(k, null);
             }
             if (frei > 0) {
                 String titel = leer(sb.getAttribute("title"));
@@ -670,6 +681,7 @@ public final class Anlage {
             }
             r.bahnhofRahmen(bahnhofRahmenBloecke, bahnhofRahmenGleisbildBloecke);
             r.weichenImBlock(weichenImBlock, weichenImBlockDetail);
+            r.gruppenPruefen(blockFeldFremd, gleiseOhneGruppeDetail, gleisLuecken);
         }
         weicheMitGleis.forEach((n, g) -> {
             if (!g) {
@@ -732,10 +744,16 @@ public final class Anlage {
             // Position und Schritt bleiben vom vorigen Element erhalten
         }
 
-        void lege(Element e, String block) {
+        /** Gleisfelder ohne Gruppe (frei im track). */
+        final List<int[]> freieFelder = new ArrayList<>();
+        /** Richtungen je Feld (direction und start), für die Gleisverbindung zwischen Nachbarfeldern. */
+        private final Map<String, List<int[]>> feldRichtung = new HashMap<>();
+
+        List<int[]> lege(Element e, String block) {
             if (!gesetzt) {
-                return;
+                return List.of();
             }
+            int[] ankunft = schritt;
             if (schritt != null) {
                 x += schritt[0];
                 y += schritt[1];
@@ -753,6 +771,18 @@ public final class Anlage {
             int[] letztes = felder.get(felder.size() - 1);
             x = letztes[0];
             y = letztes[1];
+            for (int[] c : felder) {
+                List<int[]> rl = feldRichtung.computeIfAbsent(c[0] + "," + c[1], k -> new ArrayList<>());
+                rl.add(d);
+                // Bogen: verbunden mit dem Feld, aus dem er erreicht wird (start, sonst die Ankunftsrichtung)
+                int[] st = vektor(e.getAttribute("start"));
+                if (st == null && e.getTagName().startsWith("curve")) {
+                    st = ankunft;
+                }
+                if (st != null) {
+                    rl.add(st);
+                }
+            }
             int[] f = vektor(e.hasAttribute("follow") ? e.getAttribute("follow") : richtung);
             schritt = f == null ? d : f;
             // Bei verlängerten Elementen (size > 1) zeichnet iTrain das Symbol nur im ersten Feld,
@@ -789,6 +819,94 @@ public final class Anlage {
                     melder.add(new Object[]{fb.getAttribute("name"), symbol});
                 }
             }
+            return felder;
+        }
+
+        /**
+         * Gruppierung gegen den Gleisverlauf prüfen (Forum t=30703, Ludwig Test_GF_5): Ein Feld einer Blockgruppe,
+         * das mit keinem anderen Feld derselben Gruppe verbunden ist, aber an einem Feld einer anderen Gruppe liegt,
+         * ist vermutlich der falschen Gruppe zugeordnet. Freie Gleisfelder (ohne Gruppe) werden mit ihren
+         * Nachbarblöcken gemeldet.
+         */
+        void gruppenPruefen(List<String[]> fremd, List<String[]> frei, Set<String> luecken) {
+            Map<String, String> feldBlock = new HashMap<>();
+            blockFelder.forEach((b, fs) -> fs.forEach(c -> feldBlock.put(c[0] + "," + c[1], b)));
+            List<String[]> kandidaten = new ArrayList<>();
+            Map<String, Boolean> eingeklemmt = new HashMap<>();
+            for (Map.Entry<String, List<int[]>> en : blockFelder.entrySet()) {
+                String b = en.getKey();
+                Set<String> eigene = new HashSet<>();
+                en.getValue().forEach(c -> eigene.add(c[0] + "," + c[1]));
+                if (eigene.size() < 2) {
+                    continue;
+                }
+                for (String f : new java.util.TreeSet<>(eigene)) {
+                    String[] art = feldElement.getOrDefault(f, new String[]{"", ""});
+                    if (art[0].equals("link-item") || art[0].endsWith("table-item")) {
+                        continue;   // Links verbinden über das Gleisbild hinweg
+                    }
+                    Set<String> nachbarn = verbundeneNachbarn(f);
+                    boolean eigenerNachbar = nachbarn.stream().anyMatch(eigene::contains);
+                    if (eigenerNachbar) {
+                        continue;
+                    }
+                    Set<String> andere = new java.util.TreeSet<>();
+                    nachbarn.forEach(n -> {
+                        String o = feldBlock.get(n);
+                        if (o != null && !o.equals(b)) {
+                            andere.add(o);
+                        }
+                    });
+                    if (andere.isEmpty()) {
+                        continue;
+                    }
+                    String[] el = feldElement.getOrDefault(f, new String[]{"?", ""});
+                    String[] xy = f.split(",");
+                    kandidaten.add(new String[]{b, titel == null ? "" : titel, xy[0], xy[1], el[0],
+                            String.join(", ", andere), f});
+                    long gleiche = nachbarn.stream().map(feldBlock::get).filter(o -> o != null && andere.contains(o)).count();
+                    eingeklemmt.put(f, andere.size() == 1 && gleiche >= 2);
+                }
+            }
+            // Liegt ein Feld zwischen zwei Feldern einer anderen Gruppe, ist es sicher falsch zugeordnet. Ein
+            // Nachbarfeld dieser anderen Gruppe, das nur deswegen allein steht, wird nicht gemeldet.
+            for (String[] k : kandidaten) {
+                boolean folge = !eingeklemmt.get(k[6]) && kandidaten.stream().anyMatch(o -> eingeklemmt.get(o[6])
+                        && o[5].equals(k[0]) && verbundeneNachbarn(o[6]).contains(k[6]));
+                if (!folge) {
+                    fremd.add(java.util.Arrays.copyOf(k, 6));
+                }
+            }
+            for (int[] c : freieFelder) {
+                String f = c[0] + "," + c[1];
+                Set<String> andere = new java.util.TreeSet<>();
+                int[] treffer = {0};
+                verbundeneNachbarn(f).forEach(n -> {
+                    String o = feldBlock.get(n);
+                    if (o != null) {
+                        andere.add(o);
+                        treffer[0]++;
+                    }
+                });
+                if (andere.size() == 1 && treffer[0] >= 2) {
+                    luecken.add((titel == null ? "" : titel) + "|" + c[0] + "|" + c[1]);
+                }
+                frei.add(new String[]{titel == null ? "" : titel, String.valueOf(c[0]), String.valueOf(c[1]),
+                        String.join(", ", andere)});
+            }
+        }
+
+        /** Nachbarfelder in den Richtungen der Elemente dieses Felds (beide Enden). */
+        private Set<String> verbundeneNachbarn(String f) {
+            Set<String> n = new HashSet<>();
+            String[] xy = f.split(",");
+            int x0 = Integer.parseInt(xy[0]);
+            int y0 = Integer.parseInt(xy[1]);
+            for (int[] d : feldRichtung.getOrDefault(f, List.of())) {
+                n.add((x0 + d[0]) + "," + (y0 + d[1]));
+                n.add((x0 - d[0]) + "," + (y0 - d[1]));
+            }
+            return n;
         }
 
         static int zahl0(String w) {

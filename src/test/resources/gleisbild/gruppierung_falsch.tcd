@@ -1,0 +1,971 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<train-control xmlns="http://www.berros.eu/xml/train" version="6.0.5-b311" os="Windows 11" arch="amd64" cores="8" java="21.0.13.1" vendor="BellSoft">
+  <settings>
+    <scale>87.0</scale>
+    <options/>
+    <train control="automatic" gauge="n">
+      <speeds max="140.0" expected-stop="90.0" restricted="70.0" brake="30.0" station="90.0" shunt="40.0" unit="km_h" factor="10.0"/>
+      <options>
+        <option>detect_ghost</option>
+      </options>
+    </train>
+    <car>
+      <options/>
+    </car>
+  </settings>
+  <clock day="monday" time="--:--:--">
+    <configuration factor="10" start="05:00:00" end="01:00:00"/>
+  </clock>
+  <control-items>
+    <functions count="9">
+      <function name="Licht vorn/hinten" side="both">
+        <options/>
+        <vehicle>
+          <type>locomotive</type>
+          <type>wagon</type>
+          <type>car</type>
+        </vehicle>
+        <type>light.main</type>
+        <image>MainLight</image>
+      </function>
+      <function name="Abkuppeln">
+        <options/>
+        <vehicle>
+          <type>locomotive</type>
+          <type>wagon</type>
+        </vehicle>
+        <type>decouple</type>
+        <image>Decouple</image>
+      </function>
+      <function name="Direkte Kontrolle" side="all">
+        <options/>
+        <vehicle>
+          <type>locomotive</type>
+          <type>wagon</type>
+          <type>car</type>
+        </vehicle>
+        <type>direct</type>
+        <image>Direct</image>
+      </function>
+      <function name="Licht vorn" side="front">
+        <options/>
+        <vehicle>
+          <type>locomotive</type>
+          <type>wagon</type>
+        </vehicle>
+        <type>light.main.front</type>
+        <image>MainLightFront</image>
+      </function>
+      <function name="Licht hinten" side="rear">
+        <options/>
+        <vehicle>
+          <type>locomotive</type>
+          <type>wagon</type>
+        </vehicle>
+        <type>light.main.rear</type>
+        <image>MainLightRear</image>
+      </function>
+      <function name="Licht hinten/vorn Innenseite aus" side="inside">
+        <options/>
+        <vehicle/>
+        <type>light.main.off</type>
+        <image>MainLightInsideOff</image>
+      </function>
+      <function name="Innenbeleuchtung" side="all">
+        <options/>
+        <vehicle>
+          <type>locomotive</type>
+          <type>wagon</type>
+          <type>car</type>
+        </vehicle>
+        <type>light.interior</type>
+        <image>InteriorLight</image>
+      </function>
+      <function name="Nummernschild" side="all">
+        <options/>
+        <vehicle>
+          <type>locomotive</type>
+          <type>wagon</type>
+          <type>car</type>
+        </vehicle>
+        <type>light.number</type>
+        <image>NumberLight</image>
+      </function>
+      <function name="Zuglaufschild" side="all">
+        <options/>
+        <vehicle>
+          <type>locomotive</type>
+          <type>wagon</type>
+          <type>car</type>
+        </vehicle>
+        <type>light.destination</type>
+        <image>DestinationLight</image>
+      </function>
+    </functions>
+    <interfaces count="1">
+      <interface name="Demo" type="demo">
+        <description>Demo Interface</description>
+        <control>
+          <type>vehicles</type>
+          <type>accessories</type>
+          <type>feedbacks</type>
+          <type>boosters</type>
+        </control>
+        <options>
+          <option>stop_on_disconnect</option>
+          <option>init_vehicles</option>
+          <option>init_accessories</option>
+        </options>
+        <accessory protocol="dcc" switching-time="250" switch-pause="25"/>
+      </interface>
+    </interfaces>
+    <feedbacks count="20">
+      <feedback name="RAD" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="1"/>
+        <options/>
+      </feedback>
+      <feedback name="RAG" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="2"/>
+        <options/>
+      </feedback>
+      <feedback name="RBD" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="3"/>
+        <options/>
+      </feedback>
+      <feedback name="RBG" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="4"/>
+        <options/>
+      </feedback>
+      <feedback name="RCD" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="5"/>
+        <options/>
+      </feedback>
+      <feedback name="RCG" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="6"/>
+        <options/>
+      </feedback>
+      <feedback name="RDD" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="7"/>
+        <options/>
+      </feedback>
+      <feedback name="RDG" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="8"/>
+        <options/>
+      </feedback>
+      <feedback name="RED" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="9"/>
+        <options/>
+      </feedback>
+      <feedback name="REG" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="11"/>
+        <options/>
+      </feedback>
+      <feedback name="RFD" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="12"/>
+        <options/>
+      </feedback>
+      <feedback name="RFG" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="13"/>
+        <options/>
+      </feedback>
+      <feedback name="RGD" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="14"/>
+        <options/>
+      </feedback>
+      <feedback name="RGG" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="15"/>
+        <options/>
+      </feedback>
+      <feedback name="RHD" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="16"/>
+        <options/>
+      </feedback>
+      <feedback name="RHG" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="17"/>
+        <options/>
+      </feedback>
+      <feedback name="RID" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="18"/>
+        <options/>
+      </feedback>
+      <feedback name="RIG" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="19"/>
+        <options/>
+      </feedback>
+      <feedback name="RJD" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="20"/>
+        <options/>
+      </feedback>
+      <feedback name="RJG" type="occupancy" selected="false">
+        <length unit="cm">50.0</length>
+        <interface name="Demo" address="21"/>
+        <options/>
+      </feedback>
+    </feedbacks>
+    <accessories count="15">
+      <signal name="S1" type="de_ks_m" state="hp0">
+        <interface name="Demo">
+          <address nr="30" count="10"/>
+        </interface>
+        <options/>
+        <state-mappings>
+          <mapping state="hp0" output="1"/>
+          <mapping state="ks1" output="0"/>
+          <mapping state="ks1_zs3" output="3"/>
+          <mapping state="ks1_zs3_zs3v" output="4"/>
+          <mapping state="ks1_zs3v" output="5"/>
+          <mapping state="ks2" output="2"/>
+          <mapping state="ks2_zs3" output="6"/>
+          <mapping state="hp0_sh1" output="7"/>
+          <mapping state="hp0_zs7" output="8"/>
+        </state-mappings>
+      </signal>
+      <signal name="S2" type="de_ks_m" state="hp0">
+        <interface name="Demo">
+          <address nr="40" count="5"/>
+        </interface>
+        <options/>
+        <state-mappings>
+          <mapping state="hp0" output="1"/>
+          <mapping state="ks1" output="0"/>
+          <mapping state="ks1_zs3" output="3"/>
+          <mapping state="ks1_zs3_zs3v" output="4"/>
+          <mapping state="ks1_zs3v" output="5"/>
+          <mapping state="ks2" output="2"/>
+          <mapping state="ks2_zs3" output="6"/>
+          <mapping state="hp0_sh1" output="7"/>
+          <mapping state="hp0_zs7" output="8"/>
+          <mapping state="ke"/>
+        </state-mappings>
+      </signal>
+      <signal name="S3" type="de_ks_h" state="hp0">
+        <interface name="Demo">
+          <address nr="50" count="4"/>
+        </interface>
+        <options/>
+        <state-mappings>
+          <mapping state="hp0" output="1"/>
+          <mapping state="ks1" output="0"/>
+          <mapping state="ks1_zs3" output="2"/>
+          <mapping state="hp0_sh1" output="3"/>
+          <mapping state="hp0_zs1" active="false" output="4"/>
+          <mapping state="hp0_zs7" active="false" output="5"/>
+          <mapping state="ke" output="6"/>
+        </state-mappings>
+      </signal>
+      <signal name="S4" type="de_ks_m" state="hp0">
+        <interface name="Demo">
+          <address nr="55" count="5"/>
+        </interface>
+        <options/>
+        <state-mappings>
+          <mapping state="hp0" output="1"/>
+          <mapping state="ks1" output="0"/>
+          <mapping state="ks1_zs3" output="3"/>
+          <mapping state="ks1_zs3_zs3v" output="4"/>
+          <mapping state="ks1_zs3v" output="5"/>
+          <mapping state="ks2" output="2"/>
+          <mapping state="ks2_zs3" output="6"/>
+          <mapping state="hp0_sh1" output="7"/>
+          <mapping state="hp0_zs7" output="8"/>
+          <mapping state="ke"/>
+        </state-mappings>
+      </signal>
+      <signal name="S8" type="de_ks_m" state="hp0">
+        <interface name="Demo">
+          <address nr="60" count="5"/>
+        </interface>
+        <options/>
+        <state-mappings>
+          <mapping state="hp0" output="1"/>
+          <mapping state="ks1" output="0"/>
+          <mapping state="ks1_zs3" output="3"/>
+          <mapping state="ks1_zs3_zs3v" output="4"/>
+          <mapping state="ks1_zs3v" output="5"/>
+          <mapping state="ks2" output="2"/>
+          <mapping state="ks2_zs3" output="6"/>
+          <mapping state="hp0_sh1" output="7"/>
+          <mapping state="hp0_zs7" output="8"/>
+        </state-mappings>
+      </signal>
+      <turnout name="A1" type="right" initial-state="straight" state="branch">
+        <interface name="Demo" address="101"/>
+        <options/>
+        <length unit="cm">20.0</length>
+        <speeds count="1" state="branch" value="8"/>
+      </turnout>
+      <turnout name="A2" type="right" initial-state="straight" state="branch">
+        <interface name="Demo" address="102"/>
+        <options/>
+        <length unit="cm">20.0</length>
+        <speeds count="1" state="branch" value="8"/>
+      </turnout>
+      <signal name="S5" type="de_ks_m" state="hp0">
+        <interface name="Demo">
+          <address nr="45" count="5"/>
+        </interface>
+        <options/>
+        <state-mappings>
+          <mapping state="hp0" output="1"/>
+          <mapping state="ks1" output="0"/>
+          <mapping state="ks1_zs3" output="3"/>
+          <mapping state="ks1_zs3_zs3v" output="4"/>
+          <mapping state="ks1_zs3v" output="5"/>
+          <mapping state="ks2" output="2"/>
+          <mapping state="ks2_zs3" output="6"/>
+          <mapping state="hp0_sh1" output="7"/>
+          <mapping state="hp0_zs7" output="8"/>
+        </state-mappings>
+      </signal>
+      <turnout name="A3" type="right" initial-state="straight" state="branch">
+        <interface name="Demo" address="103"/>
+        <options/>
+        <length unit="cm">20.0</length>
+        <speeds count="1" state="branch" value="5"/>
+      </turnout>
+      <signal name="S6" type="de_ks_h" state="hp0">
+        <interface name="Demo">
+          <address nr="65" count="3"/>
+        </interface>
+        <options/>
+        <state-mappings>
+          <mapping state="hp0" output="1"/>
+          <mapping state="ks1" output="0"/>
+          <mapping state="ks1_zs3" output="2"/>
+          <mapping state="hp0_sh1" output="3"/>
+          <mapping state="hp0_zs7" output="4"/>
+        </state-mappings>
+      </signal>
+      <signal name="S7" type="de_ks_m" state="hp0">
+        <interface name="Demo">
+          <address nr="70" count="5"/>
+        </interface>
+        <options/>
+        <state-mappings>
+          <mapping state="hp0" output="1"/>
+          <mapping state="ks1" output="0"/>
+          <mapping state="ks1_zs3" output="3"/>
+          <mapping state="ks1_zs3_zs3v" output="4"/>
+          <mapping state="ks1_zs3v" output="5"/>
+          <mapping state="ks2" output="2"/>
+          <mapping state="ks2_zs3" output="6"/>
+          <mapping state="hp0_sh1" output="7"/>
+          <mapping state="hp0_zs7" output="8"/>
+        </state-mappings>
+      </signal>
+      <signal name="S9" type="de_ks_h" state="hp0">
+        <interface name="Demo">
+          <address nr="75" count="3"/>
+        </interface>
+        <options/>
+        <state-mappings>
+          <mapping state="hp0" output="1"/>
+          <mapping state="ks1" output="0"/>
+          <mapping state="ks1_zs3" output="2"/>
+          <mapping state="hp0_sh1" output="3"/>
+          <mapping state="hp0_zs7" output="4"/>
+        </state-mappings>
+      </signal>
+      <turnout name="A5" type="right" state="straight">
+        <interface name="Demo" address="104"/>
+        <options/>
+        <length unit="cm">20.0</length>
+        <speeds count="1" state="branch" value="4"/>
+      </turnout>
+      <turnout name="A4" type="right" initial-state="straight" state="branch">
+        <interface name="Demo" address="105"/>
+        <options/>
+        <length unit="cm">20.0</length>
+      </turnout>
+      <signal name="S4V" type="de_ks_v" state="ks2">
+        <interface name="Demo">
+          <address nr="78" count="2"/>
+        </interface>
+        <options/>
+      </signal>
+    </accessories>
+    <blocks count="10">
+      <block name="A" type="free" direction="preferred" gauge="n" polarity="normal">
+        <length unit="cm">100.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="2" unit="cm">
+          <feedback name="RAG" position="0.0"/>
+          <feedback name="RAD" position="50.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-11.0"/>
+          <side-block/>
+        </prev>
+        <next>
+          <signal name="S1"/>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-13.0"/>
+          <side-block name="B" side="prev" choice="preferred"/>
+        </next>
+      </block>
+      <block name="B" type="free" direction="preferred" gauge="n" polarity="normal">
+        <length unit="cm">100.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="2" unit="cm">
+          <feedback name="RBG" position="0.0"/>
+          <feedback name="RBD" position="50.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-10.0"/>
+          <side-block name="A" side="next" choice="preferred"/>
+        </prev>
+        <next>
+          <signal name="S2"/>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-10.0"/>
+          <side-block name="C" side="prev" choice="preferred"/>
+        </next>
+      </block>
+      <block name="C" type="free" direction="preferred" gauge="n" polarity="normal">
+        <length unit="cm">100.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <speeds expected-stop="30.0" restricted="70.0" brake="30.0" shunt="40.0" unit="km_h"/>
+        <feedbacks count="2" unit="cm">
+          <feedback name="RCG" position="0.0"/>
+          <feedback name="RCD" position="50.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-10.0"/>
+          <side-block name="B" side="next" choice="preferred"/>
+        </prev>
+        <next>
+          <signal name="S3"/>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-14.0"/>
+          <side-block name="D" side="prev" choice="preferred"/>
+        </next>
+      </block>
+      <block name="D" type="free" direction="preferred" gauge="n" polarity="normal">
+        <length unit="cm">100.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="2" unit="cm">
+          <feedback name="RDG" position="0.0"/>
+          <feedback name="RDD" position="50.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-10.0"/>
+          <side-block name="C" side="next" choice="preferred"/>
+        </prev>
+        <next>
+          <warning-signal name="S4V"/>
+          <signal name="S4"/>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-10.0"/>
+          <side-block>
+            <turnout name="A1">
+              <block name="E" side="prev" choice="preferred"/>
+              <turnout name="A2" offset="1">
+                <block name="H" side="prev" choice="preferred"/>
+              </turnout>
+            </turnout>
+          </side-block>
+        </next>
+      </block>
+      <block name="H" type="free" direction="preferred" gauge="n" polarity="normal">
+        <length unit="cm">100.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <speeds expected-stop="50.0" restricted="40.0" brake="15.0" unit="km_h"/>
+        <feedbacks count="2" unit="cm">
+          <feedback name="RHG" position="0.0"/>
+          <feedback name="RHD" position="50.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-2.0"/>
+          <side-block>
+            <turnout name="A2">
+              <block name="E" choice="preferred"/>
+              <turnout name="A1" offset="1">
+                <block name="D" side="next" choice="preferred"/>
+              </turnout>
+            </turnout>
+          </side-block>
+        </prev>
+        <next feedback_release="true">
+          <signal name="S8"/>
+          <positions unit="cm" clearance="0.0" brake="0.0" stop="-10.0"/>
+          <side-block>
+            <turnout name="A4">
+              <turnout name="A5">
+                <block name="I" side="prev" choice="preferred"/>
+              </turnout>
+              <block name="J" side="prev" choice="preferred"/>
+            </turnout>
+          </side-block>
+        </next>
+      </block>
+      <block name="E" type="free" direction="preferred" gauge="n" polarity="normal">
+        <length unit="cm">100.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="2" unit="cm">
+          <feedback name="REG" position="0.0"/>
+          <feedback name="RED" position="50.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-1.0"/>
+          <side-block>
+            <turnout name="A1">
+              <block name="D" side="next" choice="preferred"/>
+            </turnout>
+          </side-block>
+        </prev>
+        <next feedback_release="true">
+          <signal name="S5"/>
+          <positions unit="cm" clearance="0.0" brake="0.0" stop="-10.0"/>
+          <side-block>
+            <turnout name="A3">
+              <block name="F" side="prev" choice="preferred"/>
+              <turnout name="A5" offset="1">
+                <block name="I" side="prev" choice="preferred"/>
+              </turnout>
+            </turnout>
+          </side-block>
+        </next>
+      </block>
+      <block name="F" type="free" direction="preferred" gauge="n" polarity="normal">
+        <length unit="cm">100.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="2" unit="cm">
+          <feedback name="RFG" position="0.0"/>
+          <feedback name="RFD" position="50.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-1.0"/>
+          <side-block>
+            <turnout name="A3">
+              <block name="E" side="next" choice="preferred"/>
+            </turnout>
+          </side-block>
+        </prev>
+        <next feedback_release="true">
+          <signal name="S6"/>
+          <positions unit="cm" clearance="0.0" brake="0.0" stop="-10.0"/>
+          <side-block/>
+        </next>
+      </block>
+      <block name="G" type="free" direction="preferred" gauge="n" polarity="normal">
+        <length unit="cm">100.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="2" unit="cm">
+          <feedback name="RGG" position="0.0"/>
+          <feedback name="RGD" position="50.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-10.0"/>
+          <side-block/>
+        </prev>
+        <next feedback_release="true">
+          <signal name="S7"/>
+          <positions unit="cm" clearance="0.0" brake="0.0" stop="-10.0"/>
+          <side-block name="E" choice="preferred"/>
+        </next>
+      </block>
+      <block name="I" type="free" direction="preferred" gauge="n" polarity="normal">
+        <length unit="cm">100.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="2" unit="cm">
+          <feedback name="RIG" position="0.0"/>
+          <feedback name="RID" position="50.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="10.0" brake="0.0" stop="-10.0"/>
+          <side-block>
+            <turnout name="A5">
+              <turnout name="A4">
+                <block name="H" side="next" choice="preferred"/>
+              </turnout>
+              <turnout name="A3" offset="1">
+                <block name="E" side="next" choice="preferred"/>
+              </turnout>
+            </turnout>
+          </side-block>
+        </prev>
+        <next feedback_release="true">
+          <signal name="S9"/>
+          <positions unit="cm" clearance="0.0" brake="0.0" stop="-10.0"/>
+          <side-block/>
+        </next>
+      </block>
+      <block name="J" type="station" direction="preferred" gauge="n" polarity="normal">
+        <length unit="cm">100.0</length>
+        <options>
+          <option>electrified</option>
+        </options>
+        <feedbacks count="2" unit="cm">
+          <feedback name="RJG" position="0.0"/>
+          <feedback name="RJD" position="50.0"/>
+        </feedbacks>
+        <prev>
+          <positions unit="cm" clearance="5.0" brake="0.0" stop="-1.0"/>
+          <side-block>
+            <turnout name="A4" offset="1">
+              <block name="H" side="next" choice="preferred"/>
+            </turnout>
+          </side-block>
+        </prev>
+        <next feedback_release="true">
+          <positions unit="cm" clearance="0.0" brake="0.0" stop="-5.0"/>
+          <side-block/>
+        </next>
+      </block>
+    </blocks>
+    <locomotives count="1">
+      <locomotive name="V 60 706" type="diesel" gauge="n" cabin="both" polarity="normal" direction="forward">
+        <description>D MARKLIN 37650</description>
+        <interface name="Demo" address="60"/>
+        <decoder protocol="dcc" steps="28"/>
+        <length unit="cm">12.0</length>
+        <options/>
+        <feedback count="1" unit="cm">
+          <offset type="occupancy" front="2.0" rear="2.0"/>
+        </feedback>
+        <delay value="380" unit="ms"/>
+        <acceleration delay="100" unit="ms" step="1"/>
+        <deceleration delay="100" unit="ms" step="1"/>
+        <speed-limit value="80.0" unit="km_h"/>
+        <speed-control count="29" unit="km_h">
+          <speed step="1" value="1.0"/>
+          <speed step="2" value="5.4074073"/>
+          <speed step="3" value="9.814815"/>
+          <speed step="4" value="14.222221"/>
+          <speed step="5" value="18.62963"/>
+          <speed step="6" value="23.037037"/>
+          <speed step="7" value="27.444443"/>
+          <speed step="8" value="31.85185"/>
+          <speed step="9" value="36.25926"/>
+          <speed step="10" value="40.666664"/>
+          <speed step="11" value="45.074074"/>
+          <speed step="12" value="49.48148"/>
+          <speed step="13" value="53.888885"/>
+          <speed step="14" value="58.296295"/>
+          <speed step="15" value="62.7037"/>
+          <speed step="16" value="67.11111"/>
+          <speed step="17" value="71.51852"/>
+          <speed step="18" value="75.92593"/>
+          <speed step="19" value="80.33333"/>
+          <speed step="20" value="84.74074"/>
+          <speed step="21" value="89.14815"/>
+          <speed step="22" value="93.55555"/>
+          <speed step="23" value="97.96296"/>
+          <speed step="24" value="102.37037"/>
+          <speed step="25" value="106.77777"/>
+          <speed step="26" value="111.18518"/>
+          <speed step="27" value="115.59259"/>
+          <speed step="28" value="120.0"/>
+        </speed-control>
+        <image file="Dropbox/IMAGE/v60.jpg"/>
+        <functions count="1">
+          <function nr="0" name="Licht vorn/hinten" description="Fanal"/>
+        </functions>
+        <maintenance unit="s" period="216000"/>
+        <total>
+          <distance unit="m">22493.12</distance>
+          <time unit="s">84751</time>
+        </total>
+        <comment>MAI 03  220.00 NATHOU</comment>
+      </locomotive>
+    </locomotives>
+    <trains count="1">
+      <train name="V 60 706" gauge="n" direction="forward">
+        <description>D MARKLIN 37650</description>
+        <actions>
+          <start>
+            <train-function name="Licht hinten/vorn Innenseite aus" state="on"/>
+          </start>
+          <stop>
+            <train-function name="Licht hinten/vorn Innenseite aus" state="off"/>
+          </stop>
+        </actions>
+        <composition count="1">
+          <locomotive name="V 60 706" main="true"/>
+        </composition>
+      </train>
+    </trains>
+  </control-items>
+  <control-state sound-muted="false">
+    <blocks count="10">
+      <block name="A" count="1">
+        <train name="V 60 706" direction="next" position="75.0"/>
+      </block>
+    </blocks>
+  </control-state>
+  <switchboards count="1">
+    <switchboard gridWidth="54" gridHeight="8" count="104" title="Ks-Signale" active="true">
+      <key-mappings/>
+      <track>
+        <grid gridX="33" gridY="2"/>
+        <turnout-item direction="E" type="right">
+          <turnout name="A1"/>
+        </turnout-item>
+        <grid gridX="43" gridY="2"/>
+        <turnout-item direction="E" type="right">
+          <turnout name="A3"/>
+        </turnout-item>
+        <grid gridX="52" gridY="2"/>
+        <straight-item direction="E"/>
+        <grid gridX="34" gridY="3"/>
+        <turnout-item direction="W" type="right">
+          <turnout name="A2"/>
+        </turnout-item>
+        <grid gridX="43" gridY="3"/>
+        <turnout-item direction="E" type="right">
+          <turnout name="A4"/>
+        </turnout-item>
+        <turnout-item direction="W" type="right">
+          <turnout name="A5"/>
+        </turnout-item>
+        <block name="A">
+          <grid gridX="0" gridY="2"/>
+          <buffer-item direction="W" follow="E"/>
+          <feedback-item direction="E">
+            <feedback name="RAG"/>
+          </feedback-item>
+          <direction-item direction="E"/>
+          <block-item size="2" direction="E"/>
+          <feedback-item direction="E">
+            <feedback name="RAD"/>
+          </feedback-item>
+          <signal-item direction="E" type="de_ks_m">
+            <signal name="S1"/>
+          </signal-item>
+        </block>
+        <block name="B">
+          <straight-item direction="E"/>
+          <feedback-item size="2" direction="E">
+            <feedback name="RBG"/>
+          </feedback-item>
+          <direction-item size="2" direction="E"/>
+          <block-item size="2" direction="E"/>
+          <feedback-item direction="E">
+            <feedback name="RBD"/>
+          </feedback-item>
+          <signal-item direction="E" type="de_ks_m">
+            <signal name="S2"/>
+          </signal-item>
+        </block>
+        <block name="C">
+          <straight-item direction="E"/>
+          <feedback-item direction="E">
+            <feedback name="RCG"/>
+          </feedback-item>
+          <direction-item size="2" direction="E"/>
+          <block-item size="2" direction="E"/>
+          <feedback-item direction="E">
+            <feedback name="RCD"/>
+          </feedback-item>
+          <signal-item direction="E" type="de_ks_h">
+            <signal name="S3"/>
+          </signal-item>
+          <grid gridX="28" gridY="3"/>
+          <straight-item direction="E"/>
+        </block>
+        <block name="D">
+          <grid gridX="24" gridY="2"/>
+          <straight-item direction="E"/>
+          <signal-item direction="E" type="de_ks_v">
+            <signal name="S4V"/>
+          </signal-item>
+          <feedback-item direction="E">
+            <feedback name="RDG"/>
+          </feedback-item>
+          <direction-item size="2" direction="E"/>
+          <block-item size="2" direction="E"/>
+          <feedback-item direction="E">
+            <feedback name="RDD"/>
+          </feedback-item>
+          <signal-item direction="E" type="de_ks_m">
+            <signal name="S4"/>
+          </signal-item>
+        </block>
+        <block name="E">
+          <grid gridX="34" gridY="2"/>
+          <straight-item direction="E"/>
+          <direction-item direction="E"/>
+          <feedback-item size="2" direction="E">
+            <feedback name="REG"/>
+          </feedback-item>
+          <block-item size="2" direction="E"/>
+          <feedback-item direction="E">
+            <feedback name="RED"/>
+          </feedback-item>
+          <signal-item size="2" direction="E" type="de_ks_m">
+            <signal name="S5"/>
+          </signal-item>
+          <grid gridX="33" gridY="3"/>
+          <straight-item direction="E"/>
+        </block>
+        <block name="F">
+          <grid gridX="44" gridY="2"/>
+          <straight-item direction="E"/>
+          <feedback-item size="2" direction="E">
+            <feedback name="RFG"/>
+          </feedback-item>
+          <direction-item size="2" direction="E"/>
+          <block-item size="2" direction="E"/>
+          <feedback-item direction="E">
+            <feedback name="RFD"/>
+          </feedback-item>
+          <grid gridX="53" gridY="2"/>
+          <buffer-item direction="E"/>
+        </block>
+        <block name="G">
+          <grid gridX="24" gridY="3"/>
+          <straight-item size="2" direction="E"/>
+          <feedback-item direction="E">
+            <feedback name="RGG"/>
+          </feedback-item>
+          <direction-item direction="E"/>
+          <grid gridX="29" gridY="3"/>
+          <block-item size="2" direction="E"/>
+          <feedback-item direction="E">
+            <feedback name="RGD"/>
+          </feedback-item>
+          <signal-item direction="E" type="de_ks_m">
+            <signal name="S7"/>
+          </signal-item>
+        </block>
+        <block name="H">
+          <grid gridX="35" gridY="3"/>
+          <direction-item direction="E"/>
+          <feedback-item size="2" direction="E">
+            <feedback name="RHG"/>
+          </feedback-item>
+          <block-item size="2" direction="E"/>
+          <feedback-item direction="E">
+            <feedback name="RHD"/>
+          </feedback-item>
+          <signal-item size="2" direction="E" type="de_ks_m">
+            <signal name="S8"/>
+          </signal-item>
+        </block>
+        <block name="I">
+          <grid gridX="45" gridY="3"/>
+          <feedback-item size="2" direction="E">
+            <feedback name="RIG"/>
+          </feedback-item>
+          <direction-item size="2" direction="E"/>
+          <block-item size="2" direction="E"/>
+          <feedback-item size="2" direction="E">
+            <feedback name="RID"/>
+          </feedback-item>
+          <buffer-item direction="E"/>
+          <grid gridX="45" gridY="5"/>
+          <straight-item direction="SE" follow="NW"/>
+        </block>
+        <block name="J">
+          <straight-item direction="SE"/>
+          <grid gridX="46" gridY="6"/>
+          <curve-item start="SE" direction="E"/>
+          <feedback-item direction="E">
+            <feedback name="RJG"/>
+          </feedback-item>
+          <direction-item direction="E"/>
+          <block-item size="2" direction="E"/>
+          <feedback-item size="2" direction="E">
+            <feedback name="RJD"/>
+          </feedback-item>
+          <buffer-item direction="E"/>
+        </block>
+      </track>
+      <other>
+        <grid gridX="3" gridY="1"/>
+        <text-item>
+          <color value="#66ffff"/>
+          <font name="Arial" size="12" bold="true"/>
+          <text>A</text>
+        </text-item>
+        <grid gridX="12" gridY="1"/>
+        <text-item>
+          <color value="#66ffff"/>
+          <font name="Arial" size="12" bold="true"/>
+          <text>B</text>
+        </text-item>
+        <grid gridX="20" gridY="1"/>
+        <text-item>
+          <color value="#66ffff"/>
+          <font name="Arial" size="12" bold="true"/>
+          <text>C</text>
+        </text-item>
+        <grid gridX="29" gridY="1"/>
+        <text-item>
+          <color value="#66ffff"/>
+          <font name="Arial" size="12" bold="true"/>
+          <text>D</text>
+        </text-item>
+        <grid gridX="38" gridY="1"/>
+        <text-item>
+          <color value="#66ffff"/>
+          <font name="Arial" size="12" bold="true"/>
+          <text>E</text>
+        </text-item>
+        <grid gridX="49" gridY="1"/>
+        <text-item>
+          <color value="#66ffff"/>
+          <font name="Arial" size="12" bold="true"/>
+          <text>F</text>
+        </text-item>
+        <grid gridX="29" gridY="4"/>
+        <text-item>
+          <color value="#66ffff"/>
+          <font name="Arial" size="12" bold="true"/>
+          <text>G</text>
+        </text-item>
+        <grid gridX="38" gridY="4"/>
+        <text-item>
+          <color value="#66ffff"/>
+          <font name="Arial" size="12" bold="true"/>
+          <text>H</text>
+        </text-item>
+        <grid gridX="49" gridY="4"/>
+        <text-item>
+          <color value="#66ffff"/>
+          <font name="Arial" size="12" bold="true"/>
+          <text>I</text>
+        </text-item>
+        <grid gridX="49" gridY="7"/>
+        <text-item>
+          <color value="#66ffff"/>
+          <font name="Arial" size="12" bold="true"/>
+          <text>J</text>
+        </text-item>
+      </other>
+    </switchboard>
+  </switchboards>
+</train-control>

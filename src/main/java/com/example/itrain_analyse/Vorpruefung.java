@@ -113,6 +113,7 @@ public final class Vorpruefung {
             bt = v.bahnsteige(bh);
         }
         v.verknuepfeBlockverbindungen();
+        v.verknuepfeGruppierung();
         List<Befund> sortiert = new ArrayList<>(v.befunde);
         // je Stufe zuerst die Fehler, dann Hinweise (Forum t=30703: Ralph übersah Fehler Nr. 6 zwischen Hinweisen)
         sortiert.sort(Comparator.comparingInt((Befund b) -> b.stufe() == 0 ? 9 : b.stufe())
@@ -2562,9 +2563,55 @@ public final class Vorpruefung {
                                     + "the turnout and remove the other turnouts from the group with “Shift” + “G”: ")
                             + liste(a.weichenGruppenMehrfach) + ".", "S. 108", false, null);
         }
-        if (!a.gleiseOhneGruppe.isEmpty()) {
+        if (!a.blockFeldFremd.isEmpty()) {
+            List<List<String>> z = new ArrayList<>();
+            for (String[] r : a.blockFeldFremd) {
+                z.add(List.of(r[0], r[1], r[2] + " / " + r[3], elementArt(r[4]), r[5]));
+            }
+            befund(1, Art.FEHLER, t("Gleisfeld in der falschen Blockgruppe", "Track cell in the wrong block group"),
+                    t("Diese Gleisfelder sind einem Block zugeordnet, liegen im Gleisbild aber an der Strecke eines "
+                            + "anderen Blocks und haben keine Verbindung zu ihrer eigenen Gruppe. iTrain verbindet die "
+                            + "Blöcke nach der Gruppierung, nicht nach der Zeichnung. Ein falsch gruppiertes Feld "
+                            + "erzeugt deshalb Blockverbindungen, die es im Gleisbild nicht gibt, oder es fehlen "
+                            + "welche. Handlung: Im Gleisbildeditor das Feld auswählen, mit „Umschalt“ + „G“ aus der "
+                            + "Gruppe nehmen und dem Block zuordnen, an dessen Strecke es liegt (oder der Weiche "
+                            + "davor). Danach die Blockverbindungen in den Blockeigenschaften prüfen.",
+                            "These track cells are assigned to a block but lie on another block's line in the track "
+                                    + "plan and have no connection to their own group. iTrain connects blocks by "
+                                    + "grouping, not by the drawing. A wrongly grouped cell therefore creates block "
+                                    + "connections that do not exist in the track plan, or removes existing ones. "
+                                    + "Action: in the track plan editor select the cell, remove it from the group with "
+                                    + "“Shift” + “G” and assign it to the block whose line it lies on (or to the "
+                                    + "turnout before it). Then check the block connections in the block properties."),
+                    "S. 107–108", false, new Tabelle(List.of(t("Block (Gruppe)", "Block (group)"),
+                            t("Gleisbild", "Track plan"), t("Spalte / Zeile", "Column / row"), t("Element", "Element"),
+                            t("liegt an Block", "lies on block")), z));
+        }
+        List<List<String>> luecken = new ArrayList<>();
+        List<List<String>> freiNeben = new ArrayList<>();
+        for (String[] r : a.gleiseOhneGruppeDetail) {
+            String[] nb = r[3].isEmpty() ? new String[0] : r[3].split(", ");
+            List<String> zeile = List.of(r[0], r[1] + " / " + r[2], r[3].isEmpty() ? "–" : r[3]);
+            (nb.length == 1 && luecke(a, r) ? luecken : freiNeben).add(zeile);
+        }
+        if (!luecken.isEmpty()) {
+            befund(2, Art.HINWEIS, t("Lücke in einer Blockgruppe", "Gap in a block group"),
+                    t("Ein Gleisfeld ohne Gruppe liegt mitten in einem Block, zwischen zwei Feldern derselben "
+                            + "Blockgruppe. Die Blockzeichnung ist dadurch unterbrochen; iTrain kann den Block an "
+                            + "dieser Stelle nicht durchgehend anzeigen. Handlung: Im Gleisbildeditor das Feld dem "
+                            + "Block zuordnen (Block und Feld auswählen, „G“).",
+                            "A track cell without a group lies in the middle of a block, between two cells of the "
+                                    + "same block group. The block drawing is interrupted; iTrain cannot show the "
+                                    + "block continuously there. Action: in the track plan editor assign the cell to "
+                                    + "the block (select block and cell, “G”)."),
+                    "S. 107–108", false, new Tabelle(List.of(t("Gleisbild", "Track plan"),
+                            t("Spalte / Zeile", "Column / row"), t("Block", "Block")), luecken));
+        }
+        if (!freiNeben.isEmpty()) {
             List<String> teile = new ArrayList<>();
-            a.gleiseOhneGruppe.forEach((g, n) -> teile.add(t("„", "“") + g + t("“", "”") + ": " + n));
+            Map<String, Integer> anz = new LinkedHashMap<>();
+            freiNeben.forEach(z -> anz.merge(z.get(0), 1, Integer::sum));
+            anz.forEach((g, n) -> teile.add(t("„", "“") + g + t("“", "”") + ": " + n));
             befund(0, Art.ANMERKUNG, t("Gleise ohne Gruppe im Gleisbild", "Tracks without a group in the track plan"),
                     t("Diese Gleiselemente gehören weder zu einem Block noch zu einer Weiche und erscheinen im "
                             + "Editor schwarz. In einem gut definierten Gleisbild hat jedes Gleis außer den Weichen "
@@ -2575,7 +2622,9 @@ public final class Vorpruefung {
                                     + "the editor. In a well-defined track plan every track except the turnouts has a "
                                     + "colour; tracks between turnouts are assigned to a turnout, preferably on the "
                                     + "pointed side. Decorative tracks without a connection are not a fault. Number of "
-                                    + "cells per track plan: ") + String.join("; ", teile) + ".", "S. 107–108", false, null);
+                                    + "cells per track plan: ") + String.join("; ", teile) + ".", "S. 107–108", false,
+                    new Tabelle(List.of(t("Gleisbild", "Track plan"), t("Spalte / Zeile", "Column / row"),
+                            t("neben Block", "next to block")), freiNeben));
         }
         if (!a.weichenGruppeOhneGleis.isEmpty()) {
             befund(0, Art.ANMERKUNG, t("Weiche als gruppiert gespeichert, ohne zugeordnete Gleise",
@@ -2826,6 +2875,22 @@ public final class Vorpruefung {
         }
     }
 
+    /** Freies Gleisfeld zwischen zwei Feldern desselben Blocks (Anlage liefert nur die Nachbarblöcke). */
+    private static boolean luecke(Anlage a, String[] r) {
+        return a.gleisLuecken.contains(r[0] + "|" + r[1] + "|" + r[2]);
+    }
+
+    private String elementArt(String tag) {
+        return switch (tag) {
+            case "straight-item", "curve-item" -> t("Gleisstück", "Track");
+            case "signal-item" -> t("Signal", "Signal");
+            case "feedback-item" -> t("Rückmelder", "Feedback");
+            case "buffer-item" -> t("Prellbock", "Buffer stop");
+            case "block-item" -> t("Blocksymbol", "Block symbol");
+            default -> tag.replace("-item", "");
+        };
+    }
+
     /** "Signal ohne Namen in „Ebene 01“, Spalte 23, Zeile 14, unterhalb der Weiche". */
     private String elementText(String[] d) {
         String art = switch (d[2]) {
@@ -2884,6 +2949,55 @@ public final class Vorpruefung {
                 + "connection " + String.join(", ", paare) + " is missing (see “" + tEinseitig + "”); routes over it "
                 + "are not possible.");
         // Ursache vor der Folge, und der Zusammenhang vor „So ändern Sie es“
+        int iw = befunde.indexOf(w);
+        int ie = befunde.indexOf(e);
+        Befund nw = new Befund(1, w.art(), w.titel(), vorAenderung(w.text(), ursache), w.quelle(), w.vermutlich(),
+                w.tabelle());
+        Befund ne = new Befund(1, Art.FEHLER, e.titel(), vorAenderung(e.text(), folge), e.quelle(), e.vermutlich(),
+                e.tabelle());
+        befunde.set(Math.min(iw, ie), nw);
+        befunde.set(Math.max(iw, ie), ne);
+    }
+
+    /**
+     * Falsch gruppiertes Gleisfeld und einseitige Blockverbindung (Forum t=30703, Ludwig Test_GF_5): Die
+     * Verbindung „ohne Seite“ entsteht, weil iTrain über das fremde Feld in den Block gelangt. Ursache und Folge
+     * nennen sich gegenseitig.
+     */
+    void verknuepfeGruppierung() {
+        String tFremd = t("Gleisfeld in der falschen Blockgruppe", "Track cell in the wrong block group");
+        String tEinseitig = t("Blockverbindung nur in einer Richtung", "Block connection in one direction only");
+        Befund w = befunde.stream().filter(b -> b.titel().equals(tFremd)).findFirst().orElse(null);
+        Befund e = befunde.stream().filter(b -> b.titel().equals(tEinseitig)).findFirst().orElse(null);
+        if (w == null || e == null || w.tabelle() == null || e.tabelle() == null) {
+            return;
+        }
+        Set<String> bloecke = new TreeSet<>();
+        w.tabelle().zeilen().forEach(z -> {
+            bloecke.add(z.get(0));
+            bloecke.addAll(List.of(z.get(4).split(", ")));
+        });
+        List<String> paare = new ArrayList<>();
+        for (List<String> z : e.tabelle().zeilen()) {
+            String nachbar = z.get(2).replaceAll(" \\(.*\\)$", "");
+            if (bloecke.contains(z.get(0)) && bloecke.contains(nachbar)) {
+                paare.add(z.get(0) + " – " + nachbar);
+            }
+        }
+        if (paare.isEmpty()) {
+            return;
+        }
+        String folge = t("\n\nZusammenhang: Die Verbindung " + String.join(", ", paare) + " gibt es im Gleisbild "
+                + "nicht. Sie entsteht durch ein falsch gruppiertes Gleisfeld (siehe „" + tFremd + "“); „ohne "
+                + "Seite“ heißt, iTrain erreicht den Block nicht an einem seiner Enden. Zuerst die Gruppierung "
+                + "korrigieren, dann die Blockverbindungen neu prüfen.",
+                "\n\nRelation: the connection " + String.join(", ", paare) + " does not exist in the track plan. It "
+                        + "comes from a wrongly grouped track cell (see “" + tFremd + "”); “without side” means "
+                        + "iTrain does not reach the block at one of its ends. Correct the grouping first, then check "
+                        + "the block connections again.");
+        String ursache = t("\n\nFolge: Dadurch entsteht die Blockverbindung " + String.join(", ", paare)
+                + " (siehe „" + tEinseitig + "“).", "\n\nConsequence: this creates the block connection "
+                + String.join(", ", paare) + " (see “" + tEinseitig + "”).");
         int iw = befunde.indexOf(w);
         int ie = befunde.indexOf(e);
         Befund nw = new Befund(1, w.art(), w.titel(), vorAenderung(w.text(), ursache), w.quelle(), w.vermutlich(),

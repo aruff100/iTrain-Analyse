@@ -113,4 +113,20 @@ class GleisbildTest {
         assertTrue(rechts);
         assertTrue(!keiner);
     }
+
+    /** Ludwigs Test_GF_5 (Forum t=30703, 12.12.2026): absichtlich falsch gruppierte Gleisfelder. */
+    @Test
+    void falscheGruppierungWirdErkannt() throws IOException {
+        Anlage a = lies("gruppierung_falsch");
+        java.util.Set<String> f = new java.util.TreeSet<>();
+        a.blockFeldFremd.forEach(r -> f.add(r[0] + "@" + r[2] + "/" + r[3] + ">" + r[5]));
+        assertEquals(java.util.Set.of("C@28/3>G", "E@33/3>G", "I@45/5>J"), f);
+        assertTrue(a.gleisLuecken.contains("Ks-Signale|52|2"));
+        Vorpruefung.Ergebnis e = Vorpruefung.pruefe(a, true, false, false);
+        assertTrue(hat(e, "Gleisfeld in der falschen Blockgruppe"));
+        assertTrue(hat(e, "Lücke in einer Blockgruppe"));
+        Vorpruefung.Befund b = e.befunde().stream()
+                .filter(x -> x.titel().equals("Blockverbindung nur in einer Richtung")).findFirst().orElseThrow();
+        assertTrue(b.text().contains("falsch gruppiertes Gleisfeld"));
+    }
 }
