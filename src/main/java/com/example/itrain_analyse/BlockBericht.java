@@ -88,29 +88,54 @@ final class BlockBericht {
             return Tr.t("passt", "fits");
         }
         String art = Vorpruefung.art(f.art(), Tr.deutsch());
-        return art + ": " + (f.grund() == Bremsweg.Grund.STOPP ? Tr.t("Halt zu kurz", "stop too short")
-                : Tr.t("Trägheit reicht nicht", "inertia not sufficient"));
+        return art + ": " + (f.grund() == Bremsweg.Grund.STOPP
+                ? (f.art() == Vorpruefung.Art.HINWEIS ? Tr.t("Halt zu kurz", "stop too short")
+                : Tr.t("Halt knapp (Toleranz)", "stop tight (tolerance)"))
+                : Tr.t("Trägheit reicht nicht, iTrain bremst stärker (kann ruckeln)",
+                "inertia not sufficient, iTrain brakes harder (may jerk)"));
     }
 
-    /** Erklärung der Rechnung (für beide Berichte). */
+    /** Erklärung der Rechnung (für beide Berichte), Halt in zwei Abschnitten (Handbuch S. 122). */
     static String erklaerung(double massstab) {
-        return Tr.t("So rechnet die Blockprüfung (Maßstab 1:" + String.format(Locale.GERMANY, "%.0f", massstab) + "): "
+        String m = String.format(Locale.GERMANY, "%.0f", massstab);
+        return Tr.t("So rechnet die Blockprüfung (Maßstab 1:" + m + "). Jeder Halt im Block läuft in zwei Abschnitten "
+                        + "ab: Der Zug kommt aus dem Vorblock mit „Halt erwarten“ (die Geschwindigkeit, mit der er einen "
+                        + "Block verlässt, wenn im nächsten Block ein Halt zu erwarten ist). Im Block bremst er zuerst auf "
+                        + "die Geschwindigkeit „Bremse“ herunter und hält dann an der Stopp-Position.\n"
+                        + "1. Halt aus der Bremsgeschwindigkeit: der letzte Abschnitt bis zum Stillstand. Passt er nicht "
+                        + "in den Block, hält der Zug zu spät: Hinweis (innerhalb der Toleranz von 20 % nur Anmerkung).\n"
+                        + "2. Einfahrt nur mit Trägheit: der ganze Halt ab „Halt erwarten“ mit der eingestellten "
+                        + "Bremsverzögerung der Lok. Reicht der Platz nicht, muss iTrain stärker bremsen. Der Zug hält "
+                        + "rechtzeitig, es kann aber ruckeln: Anmerkung.\n"
                         + "Bremsweg = Summe über alle Bremsschritte (Modellgeschwindigkeit der Fahrstufe × "
-                        + "Bremsverzögerung der Lok); Modellgeschwindigkeit = Vorbildgeschwindigkeit ÷ 3,6 × 100 ÷ Maßstab "
-                        + "in cm/s. Reaktion = Modellgeschwindigkeit × Reaktionsverzögerung. Dazu kommt der Offset der "
+                        + "Bremsverzögerung); Modellgeschwindigkeit = Vorbildgeschwindigkeit ÷ 3,6 × 100 ÷ Maßstab in "
+                        + "cm/s. Reaktion = Modellgeschwindigkeit × Reaktionsverzögerung. Dazu kommt der Offset der "
                         + "Rückmeldung. Platz = Bremsbeginn bis Stopp-Position (Bremsposition 0 oder nicht aktiviert: ab "
-                        + "dem Melder bei der Einfahrt). Der Halt aus der Bremsgeschwindigkeit muss in den Platz passen "
-                        + "(Toleranz 20 %), sonst Hinweis. Reicht nur die Trägheit aus „Halt erwarten“ nicht, ist das eine "
-                        + "Anmerkung: iTrain bremst dann stärker. Gerechnet wird je Block und Richtung mit dem "
-                        + "ungünstigsten Zug.",
-                "How the block check calculates (scale 1:" + String.format(Locale.GERMANY, "%.0f", massstab) + "): "
-                        + "braking distance = sum over all braking steps (model speed of the speed step × deceleration "
-                        + "of the loco); model speed = prototype speed ÷ 3.6 × 100 ÷ scale in cm/s. Reaction = model "
+                        + "dem Melder bei der Einfahrt). Gerechnet wird je Block und Richtung mit dem ungünstigsten Zug.",
+                "How the block check calculates (scale 1:" + m + "). Every stop in a block runs in two sections: the "
+                        + "train comes from the previous block at “Expect stop” (the speed at which it leaves a block "
+                        + "when a stop is expected in the next block). In the block it first brakes down to the "
+                        + "“Brake” speed and then stops at the stop position.\n"
+                        + "1. Stop from the brake speed: the last section to standstill. If it does not fit into the "
+                        + "block, the train stops too late: warning (within the tolerance of 20 % only a note).\n"
+                        + "2. Entry with inertia only: the whole stop from “Expect stop” with the set deceleration of "
+                        + "the loco. If the space is not sufficient, iTrain has to brake harder. The train stops in "
+                        + "time, but it may jerk: note.\n"
+                        + "Braking distance = sum over all braking steps (model speed of the speed step × "
+                        + "deceleration); model speed = prototype speed ÷ 3.6 × 100 ÷ scale in cm/s. Reaction = model "
                         + "speed × reaction delay. The feedback offset is added. Space = brake start to stop position "
-                        + "(brake position 0 or not activated: from the feedback at the entry). The stop from the brake "
-                        + "speed must fit into the space (tolerance 20 %), otherwise a warning. If only the inertia from "
-                        + "“Expect stop” is not sufficient, it is a note: iTrain then brakes harder. Calculated per block "
+                        + "(brake position 0 or not activated: from the feedback at the entry). Calculated per block "
                         + "and direction with the least favourable train.");
+    }
+
+    /** Farben des Felds Ergebnis (Anwender 12.12.2026): passt grün, Anmerkung gelb, dazwischen orange, Hinweis rot. */
+    static float[] farbe(Bremsweg.Fall f) {
+        return switch (BlockpruefungFenster.schwere(f)) {
+            case 0 -> new float[]{0.84f, 0.94f, 0.78f};
+            case 1 -> new float[]{1.00f, 0.96f, 0.72f};
+            case 2 -> new float[]{0.98f, 0.85f, 0.68f};
+            default -> new float[]{0.96f, 0.78f, 0.78f};
+        };
     }
 
     /** „Ergebnisse per PDF“: schriftliche Berechnung aller Blöcke. */
@@ -127,6 +152,7 @@ final class BlockBericht {
             int traeg = 0;
             int gerechnet = 0;
             List<List<String>> zeilen = new ArrayList<>();
+            List<float[]> farben = new ArrayList<>();
             for (var en : erg.bloecke().entrySet()) {
                 for (Bremsweg.Richtung r : en.getValue()) {
                     Bremsweg.Fall f = r.schlechtester();
@@ -141,6 +167,7 @@ final class BlockBericht {
                     }
                     Bremsweg.Eingabe e = f.e();
                     double vb = Math.min(e.vb(), e.v());
+                    farben.add(farbe(f));
                     zeilen.add(List.of(
                             r.block() + (defekt.contains(r.block()) ? Tr.t(" [rot]", " [red]") : "") + "\n" + richtung(r.nachNext())
                                     + (e.vorblock() == null ? "" : "\n(" + e.vorblock() + ")"),
@@ -163,16 +190,21 @@ final class BlockBericht {
                     gerechnet + " block directions calculated, " + stopp + " with a stop that is too short and " + traeg
                             + " with insufficient inertia only. Red border in the traffic control ([red]): "
                             + defekt.size() + " blocks."));
+            p.klein(Tr.t("Farben im Feld Ergebnis: grün = passt, gelb = Anmerkung (Trägheit, kann ruckeln), orange = "
+                    + "Anmerkung (Halt knapp innerhalb der Toleranz), rot = Hinweis (Halt zu kurz).",
+                    "Colours in the result field: green = fits, yellow = note (inertia, may jerk), orange = note (stop "
+                    + "tight within tolerance), red = warning (stop too short)."));
             p.tabelle(List.of(Tr.t("Block / Richtung (Vorblock)", "Block / direction (previous block)"),
                             Tr.t("Brems- und Stopp-Position", "brake and stop position"),
                             Tr.t("Platz (cm)", "space (cm)"), Tr.t("Zug", "train"),
-                            Tr.t("Einfahrt", "entry"),
-                            Tr.t("Halt aus Bremsgeschw.: Bremsweg + Reaktion + Offset (cm)",
-                                    "stop from brake speed: braking + reaction + offset (cm)"),
-                            Tr.t("Einfahrt nur mit Trägheit: Bremsweg + Reaktion + Offset (cm)",
-                                    "entry with inertia only: braking + reaction + offset (cm)"),
+                            Tr.t("Einfahrt mit „Halt erwarten“", "entry at “Expect stop”"),
+                            Tr.t("1. Halt aus Bremsgeschw.: Bremsweg + Reaktion + Offset (cm)",
+                                    "1. stop from brake speed: braking + reaction + offset (cm)"),
+                            Tr.t("2. Einfahrt nur mit Trägheit: Bremsweg + Reaktion + Offset (cm)",
+                                    "2. entry with inertia only: braking + reaction + offset (cm)"),
                             Tr.t("Ergebnis", "result"), Tr.t("Tipp", "tip")),
-                    zeilen, new float[]{9, 11, 5, 10, 11, 14, 14, 9, 14}, 7.5f);
+                    zeilen, new float[]{9, 11, 5, 10, 11, 14, 14, 10, 13}, 7.5f,
+                    (z, sp) -> sp == 7 ? farben.get(z) : null);
             List<String> ohne = new ArrayList<>();
             for (Blockplan.Block b : erg.plan().bloecke().values()) {
                 if (erg.richtungen(b.name).isEmpty() && !"turnout".equals(b.typ) && !"turntable".equals(b.typ)) {
@@ -197,7 +229,8 @@ final class BlockBericht {
 
     /** „Änderungen anzeigen (PDF)“: Einträge für iTrain und die Rechnung vorher/nachher. */
     static Path aenderungen(String layout, String block, String aenderungen, Bremsweg.Fall vorher,
-                            Bremsweg.Fall nachher) throws IOException {
+                            Bremsweg.Fall nachher, String vorblock, double vorHeAlt, double vorHeNeu)
+            throws IOException {
         Path ziel = ordner().resolve(Tr.t("Aenderungen_", "Changes_") + basis(layout) + "_"
                 + block.replaceAll("[\\\\/:*?\"<>|]", "_") + ".pdf");
         try (PdfSchreiber p = new PdfSchreiber(false)) {
@@ -213,7 +246,10 @@ final class BlockBericht {
             z.add(List.of(Tr.t("Stopp vor dem Ende", "stop before the end"), cm(vorher.e().laenge() - vorher.stopp()),
                     cm(nachher.e().laenge() - nachher.stopp())));
             z.add(List.of(Tr.t("Platz", "space"), cm(vorher.platz()), cm(nachher.platz())));
-            z.add(List.of(Tr.t("Einfahrt", "entry"), kmh(vorher.e().v()), kmh(nachher.e().v())));
+            z.add(List.of(Tr.t("„Halt erwarten“ im Vorblock ", "“Expect stop” in previous block ")
+                    + (vorblock == null ? "" : vorblock), kmh(vorHeAlt), kmh(vorHeNeu)));
+            z.add(List.of(Tr.t("Einfahrt (begrenzt durch den Zug)", "entry (limited by the train)"), kmh(vorher.e().v()),
+                    kmh(nachher.e().v())));
             z.add(List.of(Tr.t("Bremsgeschwindigkeit", "brake speed"), kmh(Math.min(vorher.e().vb(), vorher.e().v())),
                     kmh(Math.min(nachher.e().vb(), nachher.e().v()))));
             z.add(List.of(Tr.t("Bremsverzögerung", "deceleration"), String.format(Locale.GERMANY, "%.0f ms",
@@ -221,13 +257,15 @@ final class BlockBericht {
             z.add(List.of(Tr.t("Reaktionsverzögerung", "reaction delay"), String.format(Locale.GERMANY, "%.0f ms",
                     vorher.e().reaktionMs()), String.format(Locale.GERMANY, "%.0f ms", nachher.e().reaktionMs())));
             z.add(List.of(Tr.t("Offset", "offset"), cm(vorher.e().offset()), cm(nachher.e().offset())));
-            z.add(List.of(Tr.t("Halt aus Bremsgeschwindigkeit", "stop from brake speed"), cm(vorher.bedarfStopp()),
+            z.add(List.of(Tr.t("1. Halt aus Bremsgeschwindigkeit", "1. stop from brake speed"), cm(vorher.bedarfStopp()),
                     cm(nachher.bedarfStopp())));
-            z.add(List.of(Tr.t("Einfahrt nur mit Trägheit", "entry with inertia only"), cm(vorher.bedarf()),
+            z.add(List.of(Tr.t("2. Einfahrt nur mit Trägheit", "2. entry with inertia only"), cm(vorher.bedarf()),
                     cm(nachher.bedarf())));
             z.add(List.of(Tr.t("Ergebnis", "result"), ergebnis(vorher), ergebnis(nachher)));
+            int letzte = z.size() - 1;
             p.tabelle(List.of("", Tr.t("Datei", "file"), Tr.t("Nach der Änderung", "after the change")), z,
-                    new float[]{10, 9, 9}, 9);
+                    new float[]{10, 9, 9}, 9, (zz, sp) -> zz == letzte && sp > 0 ? farbe(sp == 1 ? vorher : nachher)
+                            : null);
             p.klein(erklaerung(nachher.e().massstab()));
             p.speichern(ziel, layout + " · " + block);
         }

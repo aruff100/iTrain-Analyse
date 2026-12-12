@@ -318,11 +318,11 @@ public final class BlockAnzeiger {
                                   double mass, double y, Color schrift) {
         double vb = Math.min(f.e().vb(), f.e().v());
         String[] texte = {
-                Tr.tr("Grün: Anhalteweg aus der Bremsgeschwindigkeit {0} km/h bis zum Stopp = {1} (Bremsweg {2} + "
-                        + "Reaktion {3} + Offset {4})", zahl0(vb), cm(f.bedarfStopp()), cm(f.wegVb()),
+                Tr.tr("Grün, 1. Halt aus der Bremsgeschwindigkeit: letzter Abschnitt von {0} km/h bis zum Stillstand = {1} "
+                        + "(Bremsweg {2} + Reaktion {3} + Offset {4}), muss in den Block passen", zahl0(vb), cm(f.bedarfStopp()), cm(f.wegVb()),
                         cm(f.reaktionVb()), cm(f.e().offset())),
-                Tr.tr("Blau: Bremsweg aus „Halt erwarten“ {0} km/h nur mit der Trägheit der Lok = {1} (Bremsweg {2} + "
-                        + "Reaktion {3} + Offset {4})", zahl0(f.e().v()), cm(f.bedarf()), cm(f.weg()), cm(f.reaktion()),
+                Tr.tr("Blau, 2. Einfahrt mit „Halt erwarten“ {0} km/h: ganzer Halt nur mit der Trägheit der Lok = {1} "
+                        + "(Bremsweg {2} + Reaktion {3} + Offset {4})", zahl0(f.e().v()), cm(f.bedarf()), cm(f.weg()), cm(f.reaktion()),
                         cm(f.e().offset()))};
         double[] bedarf = {f.bedarfStopp(), f.bedarf()};
         double xs = xAuf.applyAsDouble(f.stopp());
@@ -367,14 +367,14 @@ public final class BlockAnzeiger {
                 // Beschriftung des fehlenden Teils unter dem Balken
                 String fehlt = cm(bedarf[i] - f.platz());
                 String erkl = hinweis
-                        ? Tr.tr("Rot: Es fehlen {0}. Der Zug hält aus der Bremsgeschwindigkeit nicht rechtzeitig (Hinweis).", fehlt)
+                        ? Tr.tr("Rot: Es fehlen {0}. Der letzte Abschnitt bis zum Stillstand passt nicht, der Zug hält zu spät (Hinweis).", fehlt)
                         : i == 0
                         ? Tr.tr("Orange: Es fehlen {0}, das liegt innerhalb der Toleranz von 20 % (nur Anmerkung).", fehlt)
                         : bedarf[i] * (1 - Bremsweg.TOLERANZ) <= f.platz()
                         ? Tr.tr("Orange: Mit der Trägheit der Lok allein fehlen {0}, das liegt innerhalb der Toleranz "
                         + "von 20 % (kein Befund).", fehlt)
-                        : Tr.tr("Orange: Mit der Trägheit der Lok allein fehlen {0}. iTrain bremst deshalb stärker als "
-                        + "eingestellt, der Zug hält trotzdem (nur Anmerkung).", fehlt);
+                        : Tr.tr("Orange: Mit der Trägheit der Lok allein fehlen {0}. iTrain muss stärker bremsen; der Zug "
+                        + "hält rechtzeitig, kann dabei aber ruckeln (nur Anmerkung).", fehlt);
                 g.setFill(Color.web(hinweis ? "#c62828" : "#a35a00"));
                 g.setFont(Font.font(null, FontWeight.BOLD, 10));
                 boolean nachLinks = xb > xaK;

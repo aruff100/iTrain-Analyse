@@ -98,6 +98,12 @@ final class PdfSchreiber implements AutoCloseable {
 
     /** Tabelle mit festen Spaltenanteilen (Summe beliebig); der Kopf wiederholt sich auf jeder neuen Seite. */
     void tabelle(List<String> kopf, List<List<String>> zeilen, float[] anteile, float groesse) throws IOException {
+        tabelle(kopf, zeilen, anteile, groesse, null);
+    }
+
+    /** Wie oben; {@code farben} liefert je Zeile und Spalte eine Hintergrundfarbe (RGB 0..1) oder null. */
+    void tabelle(List<String> kopf, List<List<String>> zeilen, float[] anteile, float groesse,
+                 java.util.function.BiFunction<Integer, Integer, float[]> farben) throws IOException {
         float summe = 0;
         for (float a : anteile) {
             summe += a;
@@ -106,17 +112,19 @@ final class PdfSchreiber implements AutoCloseable {
         for (int i = 0; i < w.length; i++) {
             w[i] = anteile[i] * breite / summe;
         }
-        zeile(kopf, w, fett, groesse, true);
-        for (List<String> z : zeilen) {
-            if (zeile(z, w, normal, groesse, false)) {
-                zeile(kopf, w, fett, groesse, true);
-                zeile(z, w, normal, groesse, false);
+        zeile(kopf, w, fett, groesse, true, null, -1);
+        for (int i = 0; i < zeilen.size(); i++) {
+            List<String> z = zeilen.get(i);
+            if (zeile(z, w, normal, groesse, false, farben, i)) {
+                zeile(kopf, w, fett, groesse, true, null, -1);
+                zeile(z, w, normal, groesse, false, farben, i);
             }
         }
         y -= 6;
     }
 
-    private boolean zeile(List<String> zellen, float[] w, PDFont f, float groesse, boolean kopf) throws IOException {
+    private boolean zeile(List<String> zellen, float[] w, PDFont f, float groesse, boolean kopf,
+                          java.util.function.BiFunction<Integer, Integer, float[]> farben, int nr) throws IOException {
         List<List<String>> teile = new ArrayList<>();
         int n = 1;
         for (int i = 0; i < w.length; i++) {
@@ -142,6 +150,13 @@ final class PdfSchreiber implements AutoCloseable {
         cs.setStrokingColor(0.55f, 0.55f, 0.55f);
         cs.setLineWidth(0.5f);
         for (int i = 0; i < w.length; i++) {
+            float[] c = farben == null ? null : farben.apply(nr, i);
+            if (c != null) {
+                cs.setNonStrokingColor(c[0], c[1], c[2]);
+                cs.addRect(x, y - h, w[i], h);
+                cs.fill();
+                cs.setNonStrokingColor(0f, 0f, 0f);
+            }
             cs.addRect(x, y - h, w[i], h);
             cs.stroke();
             float yy = y - 2;
