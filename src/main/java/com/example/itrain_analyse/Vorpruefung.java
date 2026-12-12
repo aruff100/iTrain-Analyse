@@ -2006,11 +2006,17 @@ public final class Vorpruefung {
         List<List<String>> stopp = new ArrayList<>();
         List<List<String>> traeg = new ArrayList<>();
         List<List<String>> letzter = new ArrayList<>();
+        List<List<String>> rutsch = new ArrayList<>();
         boolean stoppHinweis = false;
         for (List<Bremsweg.Richtung> rl : e.bloecke().values()) {
             for (Bremsweg.Richtung r : rl) {
                 Bremsweg.Fall f = r.schlechtester();
                 String richtung = seite(r.nachNext() ? "next" : "prev");
+                if (f.durchrutschGefahr()) {
+                    rutsch.add(List.of(r.block(), richtung, zahl(f.e().laenge() - f.stopp()), zahl(f.durchrutsch()),
+                            zahl(f.ueberEnde()), t("Stopp-Position auf -" + f.vorschlagStopp() + " cm",
+                                    "stop position at -" + f.vorschlagStopp() + " cm")));
+                }
                 if (f.art() != null) {
                     String tipp;
                     if (f.verschoben() && f.bedarfStopp() <= f.platz0()
@@ -2082,6 +2088,27 @@ public final class Vorpruefung {
                                     + "whether it does so is not documented. Remedy: lower “Expect stop” in the "
                                     + "previous block."),
                     "S. 48–49, S. 122; Forum (Ludwig)", true, new Tabelle(kopf, traeg));
+        }
+        if (!rutsch.isEmpty()) {
+            befund(2, Art.HINWEIS, t("Stopp-Position am Blockende (Durchrutschgefahr)",
+                            "Stop position at the block end (risk of overrunning)"),
+                    t("Die Stopp-Position ist 0 oder nicht gesetzt: Der Zug hält genau am Blockende und kann darüber "
+                            + "hinausrutschen. iTrain schätzt die Position seit dem letzten Rückmelder; mit 20 % Toleranz dieser "
+                            + "Strecke hält der Zug vor oder hinter der Stopp-Position (Durchrutschweg). Eine "
+                            + "Stopp-Position 0 (Halt genau am Blockende) ist immer zu knapp. Abhilfe: Stopp-Position "
+                            + "weiter vor das Blockende legen (negativer Wert vom Ende) oder einen Rückmelder kurz vor "
+                            + "dem Halt einbauen.",
+                            "The stop position is 0 or not set: the train stops exactly at the block end and may "
+                                    + "slide beyond it. iTrain estimates the position since the last feedback; with 20 % tolerance "
+                                    + "of this distance the train stops before or behind the stop position (overrun "
+                                    + "distance). A stop position 0 (stop exactly at the block end) is always too "
+                                    + "tight. Remedy: move the stop position further from the block end (negative "
+                                    + "value from the end) or add a feedback shortly before the stop."),
+                    "S. 116–117; Anwender 12.12.2026", true,
+                    new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction"),
+                            t("Stopp vor dem Ende (cm)", "Stop before the end (cm)"),
+                            t("Durchrutschweg ± (cm)", "Overrun ± (cm)"), t("über das Ende (cm)", "beyond the end (cm)"),
+                            t("Tipp", "Tip")), rutsch));
         }
         if (!letzter.isEmpty()) {
             befund(4, Art.ANMERKUNG, t("Halt auf dem letzten Rückmelder zu knapp (ab iTrain 6.0.6)",

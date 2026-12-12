@@ -63,6 +63,13 @@ final class BlockBericht {
 
     /** Tipp wie in der Kurzprüfung (Vorpruefung.pruefungBremswege). */
     static String tipp(String block, Bremsweg.Fall f) {
+        String rutsch = f.durchrutschGefahr() ? Tr.t("Stopp-Position auf -" + f.vorschlagStopp() + " cm",
+                "stop position at -" + f.vorschlagStopp() + " cm") : "";
+        String rest = tippOhne(block, f);
+        return rutsch.isEmpty() ? rest : rest.isEmpty() ? rutsch : rutsch + "; " + rest;
+    }
+
+    private static String tippOhne(String block, Bremsweg.Fall f) {
         if (f.art() == null) {
             return "";
         }
@@ -84,9 +91,18 @@ final class BlockBericht {
     }
 
     static String ergebnis(Bremsweg.Fall f) {
+        String rutsch = f.durchrutschGefahr() ? Tr.t("Hinweis: Durchrutschgefahr (±" + cm(f.durchrutsch()) + ")",
+                "warning: risk of overrunning (±" + cm(f.durchrutsch()) + ")") : "";
         if (f.art() == null) {
-            return Tr.t("passt", "fits");
+            return rutsch.isEmpty() ? Tr.t("passt", "fits") : rutsch;
         }
+        if (!rutsch.isEmpty()) {
+            return rutsch + "; " + ergebnisOhne(f);
+        }
+        return ergebnisOhne(f);
+    }
+
+    private static String ergebnisOhne(Bremsweg.Fall f) {
         String art = Vorpruefung.art(f.art(), Tr.deutsch());
         return art + ": " + (f.grund() == Bremsweg.Grund.STOPP
                 ? (f.art() == Vorpruefung.Art.HINWEIS ? Tr.t("Halt zu kurz", "stop too short")

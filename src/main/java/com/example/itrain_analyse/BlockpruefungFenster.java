@@ -116,7 +116,8 @@ final class BlockpruefungFenster {
         for (List<Bremsweg.Richtung> rl : erg.bloecke().values()) {
             for (Bremsweg.Richtung r : rl) {
                 Bremsweg.Fall f = r.schlechtester();
-                if (f != null && f.art() == Vorpruefung.Art.HINWEIS && f.grund() == Bremsweg.Grund.STOPP) {
+                if (f != null && (f.art() == Vorpruefung.Art.HINWEIS && f.grund() == Bremsweg.Grund.STOPP
+                        || f.durchrutschGefahr())) {
                     defekt.add(r.block());
                 }
             }
@@ -473,6 +474,9 @@ final class BlockpruefungFenster {
 
     /** Schwere eines Falls: 0 passt, 1 Anmerkung Trägheit, 2 Anmerkung Halt knapp, 3 Hinweis Halt zu kurz. */
     static int schwere(Bremsweg.Fall f) {
+        if (f.durchrutschGefahr()) {
+            return 3;
+        }
         if (f.art() == null) {
             return 0;
         }
@@ -483,6 +487,16 @@ final class BlockpruefungFenster {
     }
 
     private static String kurzUrteil(Bremsweg.Fall f) {
+        String rutsch = f.durchrutschGefahr() ? Tr.t("Hinweis: Stopp 0, Durchrutschgefahr am Blockende", "warning: "
+                + "stop 0, risk of overrunning at the block end") : null;
+        if (rutsch != null && f.art() != null) {
+            return rutsch + "; " + (f.grund() == Bremsweg.Grund.TRAEGHEIT ? Tr.t("Anmerkung: Trägheit reicht nicht",
+                    "note: inertia not sufficient") : f.art() == Vorpruefung.Art.HINWEIS ? Tr.t("Halt zu kurz",
+                    "stop too short") : Tr.t("Halt knapp", "stop tight"));
+        }
+        if (rutsch != null) {
+            return rutsch;
+        }
         return switch (schwere(f)) {
             case 0 -> Tr.t("passt", "fits");
             case 1 -> Tr.t("Anmerkung: Trägheit reicht nicht (iTrain bremst stärker, kann ruckeln)", "note: inertia "
@@ -542,12 +556,18 @@ final class BlockpruefungFenster {
         String urteil = f.art() == null ? Tr.t("passt", "fits")
                 : f.grund() == Bremsweg.Grund.STOPP ? Tr.t("Halt zu kurz", "stop too short")
                 : Tr.t("Trägheit reicht nicht", "inertia not sufficient");
+        String rutsch = Tr.t(", Durchrutschweg ±" + cm(f.durchrutsch()), ", overrun ±" + cm(f.durchrutsch()))
+                + (f.durchrutschGefahr() ? Tr.t(" → Stopp 0 ist zu knapp, Stopp-Position auf -" + f.vorschlagStopp()
+                + " cm", " → stop 0 is too tight, stop position at -" + f.vorschlagStopp() + " cm")
+                : f.ueberEnde() > 0.05 ? Tr.t(" (reicht " + cm(f.ueberEnde()) + " über das Blockende; ganz sicher mit "
+                + "Stopp-Position -" + f.vorschlagStopp() + " cm)", " (reaches " + cm(f.ueberEnde()) + " beyond the "
+                + "block end; fully safe with stop position -" + f.vorschlagStopp() + " cm)") : "");
         return Tr.t("Zug " + f.e().zug().name() + ", Einfahrt " + String.format(Locale.GERMANY, "%.0f", f.e().v())
                         + " km/h (" + f.e().vQuelle() + "), Platz " + cm(f.platz()) + ", Halt " + cm(f.bedarfStopp())
                         + ", Einfahrt mit Trägheit " + cm(f.bedarf()) + " → " + urteil,
                 "train " + f.e().zug().name() + ", entry " + String.format(Locale.GERMANY, "%.0f", f.e().v())
                         + " km/h (" + f.e().vQuelle() + "), space " + cm(f.platz()) + ", stop " + cm(f.bedarfStopp())
-                        + ", entry with inertia " + cm(f.bedarf()) + " → " + urteil);
+                        + ", entry with inertia " + cm(f.bedarf()) + " → " + urteil) + rutsch;
     }
 
     // --- Was wäre wenn ---------------------------------------------------------------------------------------------
@@ -903,7 +923,8 @@ final class BlockpruefungFenster {
                         : bremse.getValue() < 0.05 ? Tr.t("Bremsposition ist 0 (empfohlen)", "Brake position is 0 (recommended)")
                         : Tr.t("Bremsbeginn ", "Brake start ") + cm(bremse.getValue()) + Tr.t(" (nicht empfohlen)",
                         " (not recommended)")) + mBremse.bisher(BlockpruefungFenster::cm));
-                lStopp.setText(Tr.t("Stopp-Position: Stopp vor dem Ende ", "Stop position: stop before the end ") + cm(sv));
+                lStopp.setText(Tr.t("Stopp-Position: Stopp vor dem Ende ", "Stop position: stop before the end ") + cm(sv)
+                        + mStopp.bisher(BlockpruefungFenster::cm));
                 lGrenz.setText(Tr.t("Grenzzeichen (Abstand vom Blockanfang) ", "Clearance (distance from block start) ")
                         + cm(grenz.getValue()));
                 lNutzbar.setText(Tr.t("Nutzbare Länge vom Grenzzeichen bis zum Stopp: ", "Usable length from the "
@@ -959,6 +980,16 @@ final class BlockpruefungFenster {
                 // Grenzzeichen und Fahrzeugwerte bleiben, wie sie sind.
                 double vbAlt = vb.getValue();
                 double vAlt = v.getValue();
+                // 0. Stopp-Position weit genug vor das Blockende (Durchrutschweg, Anwender 12.12.2026)
+                double stoppAlt = stopp.getValue();
+                Bremsweg.Fall f0p = probe.rechne(false, 0, stoppAlt, vAlt, vbAlt, verz.getValue(), reak.getValue(),
+                        weichenGrenze(weichenWahl, null, null));
+                if (f0p.durchrutschGefahr() && f0p.vorschlagStopp() != null && f0p.vorschlagStopp() > stoppAlt) {
+                    still[0] = true;
+                    mStopp.markiere(stoppAlt);
+                    stopp.setValue(f0p.vorschlagStopp());
+                    still[0] = false;
+                }
                 double bAlt = bremse.getValue();
                 boolean dynAlt = dynamisch.isSelected();
                 double sv = stopp.getValue();
@@ -1004,7 +1035,7 @@ final class BlockpruefungFenster {
                 vb.setValue(neuVb);
                 v.setValue(neuV);
                 still[0] = false;
-                boolean nichts = !dynAlt && Math.abs(bAlt) < 0.05 && Math.abs(neuVb - vbAlt) < 0.5
+                boolean nichts = Math.abs(stopp.getValue() - stoppAlt) < 0.05 && !dynAlt && Math.abs(bAlt) < 0.05 && Math.abs(neuVb - vbAlt) < 0.5
                         && Math.abs(neuV - vAlt) < 0.5 && weicheNeu == null;
                 lEmpf.setText(f.art() != null
                         ? Tr.t("Mit Bremsposition, Bremse, Weichen und „Halt erwarten“ allein passt es nicht. Der Block ist für "

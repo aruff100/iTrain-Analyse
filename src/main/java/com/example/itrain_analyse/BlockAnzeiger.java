@@ -281,23 +281,60 @@ public final class BlockAnzeiger {
         }
         g.fillText(Tr.tr("Bremsweg {0}", cm(Math.abs(st - start))), (xb + xs) / 2, unten + 14);
 
+        // Durchrutschweg (Anwender 12.12.2026): mit 20 % Toleranz der Strecke seit dem letzten Rückmelder hält der Zug
+        // irgendwo zwischen Stopp − d und Stopp + d (gelb); was über das Blockende hinausgeht, ist rot.
+        String rutschText = null;
+        boolean ueber = false;
+        if (fall != null && fall.durchrutsch() > 0.01) {
+            double d = fall.durchrutsch();
+            double za = xAuf.applyAsDouble(Math.max(0, st - d));
+            double ze = xAuf.applyAsDouble(Math.min(laenge, st + d));
+            g.setFill(Color.web("#ffe066", 0.55));
+            g.fillRect(Math.min(za, ze), oben - 6, Math.abs(ze - za), unten - oben + 10);
+            g.setStroke(Color.web("#c9a400"));
+            g.setLineDashes(4, 3);
+            g.strokeRect(Math.min(za, ze), oben - 6, Math.abs(ze - za), unten - oben + 10);
+            g.setLineDashes((double[]) null);
+            if (fall.ueberEnde() > 0.05) {
+                double xEnde = xAuf.applyAsDouble(laenge);
+                double xU = Math.max(24, Math.min(BREITE - 24, xAuf.applyAsDouble(st + d)));
+                g.setFill(Color.web("#f2a7a7", 0.85));
+                g.fillRect(Math.min(xEnde, xU), oben - 6, Math.abs(xU - xEnde), unten - oben + 10);
+                g.setStroke(Color.web("#d64545"));
+                g.strokeRect(Math.min(xEnde, xU), oben - 6, Math.abs(xU - xEnde), unten - oben + 10);
+                ueber = true;
+            }
+            rutschText = Tr.tr("Gelb: Halt ±{0} (20 % von {1} seit dem Rückmelder)", cm(d), cm(st - fall.korrektur()))
+                    + (ueber ? "  –  " + Tr.tr("rutscht {0} über das Blockende", cm(fall.ueberEnde())) : "")
+                    + (fall.e().stopp() == null || fall.e().stopp() == 0 ? "  –  " + Tr.tr("Stopp 0 ist immer zu knapp") : "");
+        }
+
         // Stopp-Marke unter dem Balken, Beschriftung darunter
         g.setStroke(Color.web("#d64545"));
         g.setLineWidth(3);
         g.strokeLine(xs, oben - 4, xs, unten + 2);
         g.setLineWidth(1);
-        g.setFill(Color.web("#d64545"));
-        g.setFont(Font.font(11));
-        g.fillText(stopp == null || stopp == 0 ? Tr.tr("Stopp am Blockende")
-                : Tr.tr("Stopp {0} vor dem Ende", cm(laenge - st)), xs, unten + 30);
+        String melder = "";
         double abPrev = s == 1 ? st : laenge - st;
         for (Melder m : b.melderListe) {
             if (abPrev >= m.position() - 0.01 && abPrev <= m.bis() + 0.01) {
-                g.setFill(schrift);
-                g.fillText(Tr.tr("im Melder {0}", m.name()), xs, unten + 44);
+                melder = "  " + Tr.tr("im Melder {0}", m.name());
                 break;
             }
         }
+        boolean rechtsBuendig = xs > BREITE * 0.55;
+        double xt = rechtsBuendig ? Math.min(xs + 40, BREITE - 12) : Math.max(xs - 40, 12);
+        g.setTextAlign(rechtsBuendig ? TextAlignment.RIGHT : TextAlignment.LEFT);
+        g.setFill(Color.web("#d64545"));
+        g.setFont(Font.font(11));
+        g.fillText((stopp == null || stopp == 0 ? Tr.tr("Stopp am Blockende")
+                : Tr.tr("Stopp {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 30);
+        if (rutschText != null) {
+            g.setFill(Color.web(fall.durchrutschGefahr() ? "#c62828" : "#8a6d00"));
+            g.setFont(Font.font(null, FontWeight.BOLD, 10));
+            g.fillText(rutschText, xt, unten + 44, BREITE - 24);
+        }
+        g.setTextAlign(TextAlignment.CENTER);
             if (fall != null) {
             vergleich(g, fall, xAuf, mass, unten + 58, schrift);
         }
