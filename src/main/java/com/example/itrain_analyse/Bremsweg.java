@@ -42,6 +42,9 @@ public final class Bremsweg {
     /** Toleranz der Abschätzung. */
     public static final double TOLERANZ = 0.2;
 
+    /** Toleranz der Halteposition für den Durchrutschweg (Anwender 12.12.2026: 10 %). */
+    public static final double TOLERANZ_HALT = 0.1;
+
     /** Lok mit den Werten der Trägheitssimulation. */
     public record Lok(String name, TreeMap<Integer, Double> profil, Double verzoegerungMs, int schritt,
                       double reaktionMs, double offsetVorn, double offsetHinten, boolean offsetEingetragen,
@@ -129,6 +132,11 @@ public final class Bremsweg {
             return Math.max(bedarfStopp - platz, (bedarf - platz) * 0.5);
         }
 
+        /** Durchrutschweg reicht über das Blockende (Anmerkung). */
+        public boolean ueberDasEnde() {
+            return !durchrutschGefahr && ueberEnde > 0.05;
+        }
+
         public boolean verschoben() {
             return e.bremse() != null && e.bremse() != 0;
         }
@@ -192,6 +200,9 @@ public final class Bremsweg {
                 Fall f = r.schlechtester();
                 if (f != null && f.durchrutschGefahr() && (art == null || Vorpruefung.Art.HINWEIS.ordinal() < art.ordinal())) {
                     art = Vorpruefung.Art.HINWEIS;
+                }
+                if (f != null && f.ueberDasEnde() && art == null) {
+                    art = Vorpruefung.Art.ANMERKUNG;
                 }
                 if (f != null && f.art() != null && (art == null || f.art().ordinal() < art.ordinal())) {
                     art = f.art();
@@ -449,16 +460,15 @@ public final class Bremsweg {
         // Toleranz hält der Zug irgendwo zwischen Stopp − d und Stopp + d. Ragt das über das Blockende oder ist keine
         // Stopp-Position gesetzt (Halt am Blockende), besteht Durchrutschgefahr.
         double korrektur = e.letzterMelder() >= 0 && e.letzterMelder() < st ? e.letzterMelder() : Math.min(e.ein(), st);
-        double durch = TOLERANZ * Math.max(0, st - korrektur);
+        double durch = TOLERANZ_HALT * Math.max(0, st - korrektur);
         double ueber = Math.max(0, st + durch - l);
-        // Als Befund zählt nur Stopp 0 (Anwender: „immer zu knapp“). Der Durchrutschweg über das Ende wird nur
-        // gezeigt: mit 20 % der Strecke seit dem letzten Rückmelder träfe er sonst fast jeden Block (Thalhausen 81
-        // von 93 Richtungen), auch auf Anlagen, die laufen.
+        // Stopp 0 ist ein Hinweis (Anwender: „immer zu knapp“); reicht der Durchrutschweg (10 % der Strecke seit dem
+        // letzten Rückmelder) über das Blockende, ist das eine Anmerkung.
         boolean gefahr = e.stopp() == null || e.stopp() == 0;
         Integer vorschlagStopp = null;
         if (gefahr || ueber > 0.05) {
-            // st + TOLERANZ·(st − k) ≤ l  →  st ≤ (l + TOLERANZ·k) / (1 + TOLERANZ); mindestens 1 cm vor dem Ende
-            double stMax = (l + TOLERANZ * korrektur) / (1 + TOLERANZ);
+            // st + T·(st − k) ≤ l  →  st ≤ (l + T·k) / (1 + T); mindestens 1 cm vor dem Ende
+            double stMax = (l + TOLERANZ_HALT * korrektur) / (1 + TOLERANZ_HALT);
             vorschlagStopp = (int) Math.max(1, Math.ceil(l - stMax - 1e-9));
         }
         return new Fall(e, st, start, platz, platz0, weg, reak, bedarf, wegVb, reakVb, bedarfStopp, platzLetzter,

@@ -478,7 +478,7 @@ final class BlockpruefungFenster {
             return 3;
         }
         if (f.art() == null) {
-            return 0;
+            return f.ueberDasEnde() ? 2 : 0;
         }
         if (f.grund() == Bremsweg.Grund.TRAEGHEIT) {
             return 1;
@@ -488,7 +488,9 @@ final class BlockpruefungFenster {
 
     private static String kurzUrteil(Bremsweg.Fall f) {
         String rutsch = f.durchrutschGefahr() ? Tr.t("Hinweis: Stopp 0, Durchrutschgefahr am Blockende", "warning: "
-                + "stop 0, risk of overrunning at the block end") : null;
+                + "stop 0, risk of overrunning at the block end")
+                : f.ueberDasEnde() ? Tr.t("Anmerkung: Durchrutschweg reicht " + cm(f.ueberEnde()) + " über das Ende",
+                "note: overrun reaches " + cm(f.ueberEnde()) + " beyond the end") : null;
         if (rutsch != null && f.art() != null) {
             return rutsch + "; " + (f.grund() == Bremsweg.Grund.TRAEGHEIT ? Tr.t("Anmerkung: Trägheit reicht nicht",
                     "note: inertia not sufficient") : f.art() == Vorpruefung.Art.HINWEIS ? Tr.t("Halt zu kurz",
@@ -559,9 +561,9 @@ final class BlockpruefungFenster {
         String rutsch = Tr.t(", Durchrutschweg ±" + cm(f.durchrutsch()), ", overrun ±" + cm(f.durchrutsch()))
                 + (f.durchrutschGefahr() ? Tr.t(" → Stopp 0 ist zu knapp, Stopp-Position auf -" + f.vorschlagStopp()
                 + " cm", " → stop 0 is too tight, stop position at -" + f.vorschlagStopp() + " cm")
-                : f.ueberEnde() > 0.05 ? Tr.t(" (reicht " + cm(f.ueberEnde()) + " über das Blockende; ganz sicher mit "
-                + "Stopp-Position -" + f.vorschlagStopp() + " cm)", " (reaches " + cm(f.ueberEnde()) + " beyond the "
-                + "block end; fully safe with stop position -" + f.vorschlagStopp() + " cm)") : "");
+                : f.ueberDasEnde() ? Tr.t(" → reicht " + cm(f.ueberEnde()) + " über das Blockende (Anmerkung), "
+                + "Stopp-Position auf -" + f.vorschlagStopp() + " cm", " → reaches " + cm(f.ueberEnde()) + " beyond "
+                + "the block end (note), stop position at -" + f.vorschlagStopp() + " cm") : "");
         return Tr.t("Zug " + f.e().zug().name() + ", Einfahrt " + String.format(Locale.GERMANY, "%.0f", f.e().v())
                         + " km/h (" + f.e().vQuelle() + "), Platz " + cm(f.platz()) + ", Halt " + cm(f.bedarfStopp())
                         + ", Einfahrt mit Trägheit " + cm(f.bedarf()) + " → " + urteil,
@@ -615,6 +617,32 @@ final class BlockpruefungFenster {
             reglerAufbauen();
             stage.show();
             stage.toFront();
+        }
+
+        /**
+         * Regler mit „weniger“ und „mehr“ an den Enden (Anwender 12.12.2026). Gespiegelte Regler (0 rechts) tragen die
+         * Beschriftung lila mit „⇄ gespiegelt wie die Grafik“, damit sofort sichtbar ist, dass sie anders herum laufen.
+         */
+        private VBox skala(MarkRegler m) {
+            boolean gespiegelt = m.s.getNodeOrientation() == javafx.geometry.NodeOrientation.RIGHT_TO_LEFT;
+            Label links = new Label(gespiegelt ? Tr.t("◀ mehr", "◀ more") : Tr.t("◀ weniger", "◀ less"));
+            Label rechts = new Label(gespiegelt ? Tr.t("weniger ▶", "less ▶") : Tr.t("mehr ▶", "more ▶"));
+            Label mitte = new Label(gespiegelt ? Tr.t("⇄ gespiegelt wie die Grafik", "⇄ mirrored like the drawing") : "");
+            String farbe = gespiegelt ? "#6b4fa8" : "#6b7280";
+            for (Label l : List.of(links, rechts, mitte)) {
+                l.setStyle("-fx-font-size: 10px; -fx-text-fill: " + farbe + ";" + (gespiegelt ? " -fx-font-weight: bold;" : ""));
+            }
+            Region a = new Region();
+            Region b = new Region();
+            HBox.setHgrow(a, Priority.ALWAYS);
+            HBox.setHgrow(b, Priority.ALWAYS);
+            HBox kopf = new HBox(links, a, mitte, b, rechts);
+            kopf.setPadding(new Insets(0, 4, 0, 4));
+            VBox v = new VBox(0, kopf, m);
+            if (gespiegelt) {
+                v.setStyle("-fx-background-color: rgba(107,79,168,0.08); -fx-background-radius: 4;");
+            }
+            return v;
         }
 
         /** Warum in dieser Richtung nicht gerechnet wird. */
@@ -865,15 +893,15 @@ final class BlockpruefungFenster {
                             "The sliders are laid out like the drawing: left the end “Previous”, right the end “Next”. "
                             + "Travel to “" + (nachNext ? "Next" : "Previous") + "”: entry " + (nachNext ? "left" : "right")
                             + ", stop " + (nachNext ? "right" : "left") + ".")),
-                    dynamisch, lDynBisher, lBremse, mBremse, lStopp, mStopp, lGrenz, mGrenz, lNutzbar,
+                    dynamisch, lDynBisher, lBremse, skala(mBremse), lStopp, skala(mStopp), lGrenz, skala(mGrenz), lNutzbar,
                     Oberflaeche.linie3d(), abschnitt(Tr.t("2. Einstellungen im Vorblock", "2. Settings in the previous block")
                             + (vorblock == null ? "" : " " + vorblock)),
-                    lV, mV, lVQuelle, weichenBox, lVBegrenzt,
+                    lV, skala(mV), lVQuelle, weichenBox, lVBegrenzt,
                     Oberflaeche.linie3d(), abschnitt(Tr.t("3. Geschwindigkeiten", "3. Speeds")),
-                    lVb, mVb, lVbQuelle, lHeBlock,
+                    lVb, skala(mVb), lVbQuelle, lHeBlock,
                     Oberflaeche.linie3d(), abschnitt(Tr.t("4. Fahrzeugparameter", "4. Vehicle parameters")
                             + " (" + Tr.t("Lok ", "loco ") + e0.zug().lok().name() + ")"),
-                    lVerz, mVerz, lBesch, lReak, mReak, lokZeile, lOffset, offsetFehler,
+                    lVerz, skala(mVerz), lBesch, lReak, skala(mReak), lokZeile, lOffset, offsetFehler,
                     Oberflaeche.linie3d(), new Label(Tr.t("Ergebnis", "Result")), ergebnis,
                     new Label(Tr.t("In iTrain ändern:", "Change in iTrain:")), aendern, lEmpf,
                     new HBox(8, empfehlung, aktual, zurueck), new HBox(8, pdf));
@@ -984,7 +1012,8 @@ final class BlockpruefungFenster {
                 double stoppAlt = stopp.getValue();
                 Bremsweg.Fall f0p = probe.rechne(false, 0, stoppAlt, vAlt, vbAlt, verz.getValue(), reak.getValue(),
                         weichenGrenze(weichenWahl, null, null));
-                if (f0p.durchrutschGefahr() && f0p.vorschlagStopp() != null && f0p.vorschlagStopp() > stoppAlt) {
+                if ((f0p.durchrutschGefahr() || f0p.ueberDasEnde()) && f0p.vorschlagStopp() != null
+                        && f0p.vorschlagStopp() > stoppAlt) {
                     still[0] = true;
                     mStopp.markiere(stoppAlt);
                     stopp.setValue(f0p.vorschlagStopp());

@@ -304,8 +304,9 @@ public final class BlockAnzeiger {
                 g.strokeRect(Math.min(xEnde, xU), oben - 6, Math.abs(xU - xEnde), unten - oben + 10);
                 ueber = true;
             }
-            rutschText = Tr.tr("Gelb: Halt ±{0} (20 % von {1} seit dem Rückmelder)", cm(d), cm(st - fall.korrektur()))
-                    + (ueber ? "  –  " + Tr.tr("rutscht {0} über das Blockende", cm(fall.ueberEnde())) : "")
+            rutschText = Tr.tr("Gelb: Halt ±{0} (10 % von {1} seit dem Rückmelder)", cm(d), cm(st - fall.korrektur()))
+                    + (ueber ? "  –  " + Tr.tr("rutscht {0} über das Blockende", cm(fall.ueberEnde()))
+                    + (fall.durchrutschGefahr() ? "" : " " + Tr.tr("(Anmerkung)")) : "")
                     + (fall.e().stopp() == null || fall.e().stopp() == 0 ? "  –  " + Tr.tr("Stopp 0 ist immer zu knapp") : "");
         }
 
@@ -330,7 +331,7 @@ public final class BlockAnzeiger {
         g.fillText((stopp == null || stopp == 0 ? Tr.tr("Stopp am Blockende")
                 : Tr.tr("Stopp {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 30);
         if (rutschText != null) {
-            g.setFill(Color.web(fall.durchrutschGefahr() ? "#c62828" : "#8a6d00"));
+            g.setFill(Color.web(fall.durchrutschGefahr() ? "#c62828" : ueber ? "#a35a00" : "#8a6d00"));
             g.setFont(Font.font(null, FontWeight.BOLD, 10));
             g.fillText(rutschText, xt, unten + 44, BREITE - 24);
         }

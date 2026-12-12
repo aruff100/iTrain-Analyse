@@ -63,7 +63,7 @@ final class BlockBericht {
 
     /** Tipp wie in der Kurzprüfung (Vorpruefung.pruefungBremswege). */
     static String tipp(String block, Bremsweg.Fall f) {
-        String rutsch = f.durchrutschGefahr() ? Tr.t("Stopp-Position auf -" + f.vorschlagStopp() + " cm",
+        String rutsch = f.durchrutschGefahr() || f.ueberDasEnde() ? Tr.t("Stopp-Position auf -" + f.vorschlagStopp() + " cm",
                 "stop position at -" + f.vorschlagStopp() + " cm") : "";
         String rest = tippOhne(block, f);
         return rutsch.isEmpty() ? rest : rest.isEmpty() ? rutsch : rutsch + "; " + rest;
@@ -91,8 +91,10 @@ final class BlockBericht {
     }
 
     static String ergebnis(Bremsweg.Fall f) {
-        String rutsch = f.durchrutschGefahr() ? Tr.t("Hinweis: Durchrutschgefahr (±" + cm(f.durchrutsch()) + ")",
-                "warning: risk of overrunning (±" + cm(f.durchrutsch()) + ")") : "";
+        String rutsch = f.durchrutschGefahr() ? Tr.t("Hinweis: Stopp 0, Durchrutschgefahr (±" + cm(f.durchrutsch())
+                + ")", "warning: stop 0, risk of overrunning (±" + cm(f.durchrutsch()) + ")")
+                : f.ueberDasEnde() ? Tr.t("Anmerkung: Durchrutschweg " + cm(f.ueberEnde()) + " über das Ende",
+                "note: overrun " + cm(f.ueberEnde()) + " beyond the end") : "";
         if (f.art() == null) {
             return rutsch.isEmpty() ? Tr.t("passt", "fits") : rutsch;
         }
@@ -207,7 +209,8 @@ final class BlockBericht {
                             + " with insufficient inertia only. Red border in the traffic control ([red]): "
                             + defekt.size() + " blocks."));
             p.klein(Tr.t("Farben im Feld Ergebnis: grün = passt, gelb = Anmerkung (Trägheit, kann ruckeln), orange = "
-                    + "Anmerkung (Halt knapp innerhalb der Toleranz), rot = Hinweis (Halt zu kurz).",
+                    + "Anmerkung (Halt knapp innerhalb der Toleranz oder Durchrutschweg über das Ende), rot = Hinweis "
+                    + "(Halt zu kurz oder Stopp 0).",
                     "Colours in the result field: green = fits, yellow = note (inertia, may jerk), orange = note (stop "
                     + "tight within tolerance), red = warning (stop too short)."));
             p.tabelle(List.of(Tr.t("Block / Richtung (Vorblock)", "Block / direction (previous block)"),
