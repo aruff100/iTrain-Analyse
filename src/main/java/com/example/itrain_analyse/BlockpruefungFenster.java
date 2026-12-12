@@ -61,6 +61,9 @@ final class BlockpruefungFenster {
     private final Map<String, BlockFenster> offen = new LinkedHashMap<>();
     private final Set<String> defekt = new HashSet<>();
     private String gewaehlt;
+    /** Statuszeile unten in der Verkehrsleitung (Anwender 12.12.2026). */
+    private final Label status = new Label();
+    private String statusGrund = "";
 
     private BlockpruefungFenster(Bremsweg.Ergebnis erg, Vorpruefung.Ergebnis kurz, String layout) {
         this.erg = erg;
@@ -174,10 +177,34 @@ final class BlockpruefungFenster {
         anleitung.setWrapText(true);
         Button schliessen = Oberflaeche.farbe(new Button(I18n.t("knopf.fertig")), Oberflaeche.ROSA);
         schliessen.setOnAction(e -> stage.close());
+        // Oben: schriftliche Berechnung aller Blöcke als PDF (Anwender 12.12.2026)
+        Button pdf = Oberflaeche.farbe(new Button("📄  " + Tr.t("Ergebnisse per PDF", "Results as PDF")),
+                Oberflaeche.TUERKIS);
+        pdf.setOnAction(e -> {
+            try {
+                java.nio.file.Path ziel = BlockBericht.ergebnisse(erg, defekt, layout);
+                status(Tr.t("Ergebnisse gespeichert: ", "Results saved: ") + ziel);
+                Oberflaeche.oeffne(ziel.toFile(), null, false);
+            } catch (java.io.IOException | RuntimeException ex) {
+                status(Tr.t("PDF nicht erstellt: ", "PDF not created: ") + ex.getMessage());
+            }
+        });
+        Region l1 = new Region();
+        HBox.setHgrow(l1, Priority.ALWAYS);
+        HBox kopfZeile = new HBox(10, kopf, l1, pdf);
+        kopfZeile.setAlignment(Pos.CENTER_LEFT);
         Region l2 = new Region();
         HBox.setHgrow(l2, Priority.ALWAYS);
-        HBox knoepfe = new HBox(8, l2, schliessen);
-        VBox root = new VBox(6, kopf, anleitung, legende, tabs, knoepfe);
+        status.setStyle("-fx-font-size: 11px;");
+        status.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(status, Priority.ALWAYS);
+        HBox knoepfe = new HBox(8, status, schliessen);
+        knoepfe.setAlignment(Pos.CENTER_LEFT);
+        javafx.scene.layout.StackPane statusRahmen = new javafx.scene.layout.StackPane(knoepfe);
+        statusRahmen.setStyle("-fx-border-color: #b0b0b0 transparent transparent transparent; -fx-border-width: 1 0 0 0; "
+                + "-fx-padding: 6 0 0 0;");
+        status(null);
+        VBox root = new VBox(6, kopfZeile, anleitung, legende, tabs, statusRahmen);
         VBox.setVgrow(tabs, Priority.ALWAYS);
         root.setPadding(new Insets(10));
         // Ohne Besitzer-Fenster, damit sich Verkehrsleitung, Block- und Was-wäre-wenn-Fenster frei anordnen lassen
@@ -191,6 +218,42 @@ final class BlockpruefungFenster {
         stage.show();
     }
 
+    /**
+     * Statuszeile: links die Zahlen der Prüfung, dahinter die letzte Meldung (z. B. gespeichertes PDF, geöffneter
+     * Block). {@code meldung} null = nur die Zahlen.
+     */
+    void status(String meldung) {
+        int bloecke = 0;
+        int gerechnet = 0;
+        int halt = 0;
+        int knapp = 0;
+        for (Block b : erg.plan().bloecke().values()) {
+            if ("turnout".equals(b.typ) || "turntable".equals(b.typ)) {
+                continue;
+            }
+            bloecke++;
+            if (!erg.richtungen(b.name).isEmpty()) {
+                gerechnet++;
+            }
+            Vorpruefung.Art a = erg.art(b.name);
+            if (a == Vorpruefung.Art.HINWEIS || a == Vorpruefung.Art.FEHLER) {
+                halt++;
+            } else if (a != null) {
+                knapp++;
+            }
+        }
+        String zahlen = Tr.t(bloecke + " Blöcke · " + gerechnet + " gerechnet · Halt zu kurz: " + halt
+                        + " · knapp oder Trägheit: " + knapp + " · rot umrandet: " + defekt.size() + " · Maßstab 1:"
+                        + String.format(Locale.GERMANY, "%.0f", erg.massstab()),
+                bloecke + " blocks · " + gerechnet + " calculated · stop too short: " + halt + " · tight or inertia: "
+                        + knapp + " · red border: " + defekt.size() + " · scale 1:"
+                        + String.format(Locale.GERMANY, "%.0f", erg.massstab()));
+        if (meldung != null) {
+            statusGrund = meldung;
+        }
+        status.setText(zahlen + (statusGrund.isEmpty() ? "" : "   |   " + statusGrund));
+    }
+
     private static HBox legende(Color c, String text) {
         Rectangle r = new Rectangle(18, 12, c == null ? Color.WHITE : c);
         r.setStroke(Color.web("#4b5563"));
@@ -201,6 +264,7 @@ final class BlockpruefungFenster {
 
     private void oeffneBlock(String name) {
         gewaehlt = name;
+        status(Tr.t("Block ", "Block ") + name + Tr.t(" geöffnet", " opened"));
         ansichten.forEach(BlockplanAnsicht::neuZeichnen);
         BlockFenster f = offen.get(name);
         if (f != null) {
@@ -227,6 +291,8 @@ final class BlockpruefungFenster {
         /** Aktuelle Rechnung je Richtung (0 = nach next, 1 = nach prev) mit den Werten der Regler. */
         final Bremsweg.Fall[] aktuell = new Bremsweg.Fall[2];
         final Bremsweg.Fall[] original = new Bremsweg.Fall[2];
+        /** Grenzzeichen aus dem Fenster „Was wäre wenn“ je Element (0 = prev, 1 = next); null = Wert der Datei. */
+        final Double[] grenz = new Double[2];
         WasWaereWenn waswaere;
 
         BlockFenster(Block b) {
@@ -284,7 +350,7 @@ final class BlockpruefungFenster {
         }
 
         void aktualisieren() {
-            BlockAnzeiger.zeichnen(canvas.getGraphicsContext2D(), b, aktuell[0], aktuell[1]);
+            BlockAnzeiger.zeichnen(canvas.getGraphicsContext2D(), b, aktuell[0], aktuell[1], grenz);
             text.setText(befundeText(this));
         }
     }
@@ -372,6 +438,10 @@ final class BlockpruefungFenster {
         int richtungIndex = 0;
         /** Fahrtrichtung der Lok: true = vorwärts (Offset vorn), false = rückwärts (Offset hinten). */
         boolean vorwaerts = true;
+        /** Letzte Rechnung und Änderungsliste für „Änderungen anzeigen (PDF)“. */
+        Bremsweg.Fall letzteBasis;
+        Bremsweg.Fall letzte;
+        String letzteAenderungen = "";
 
         WasWaereWenn(BlockFenster block) {
             this.block = block;
@@ -379,7 +449,7 @@ final class BlockpruefungFenster {
             inhalt.setPadding(new Insets(10));
             ScrollPane sp = new ScrollPane(inhalt);
             sp.setFitToWidth(true);
-            Scene sc = new Scene(sp, 400, 820);
+            Scene sc = new Scene(sp, 430, 900);
             Farben.anwenden(sc);
             stage.setScene(sc);
             // Kein Besitzer-Fenster: Das Fenster lässt sich unabhängig vom Blockfenster und der Verkehrsleitung
@@ -417,6 +487,25 @@ final class BlockpruefungFenster {
                     "There is no train with speed profile and deceleration for this direction.");
         }
 
+        private Label abschnitt(String text) {
+            Label l = new Label(text);
+            l.setFont(Font.font(null, FontWeight.BOLD, 13));
+            l.setPadding(new Insets(2, 0, 0, 0));
+            return l;
+        }
+
+        private Label info(String text) {
+            Label l = new Label(text);
+            l.setWrapText(true);
+            l.setStyle("-fx-font-size: 11px; -fx-opacity: 0.85;");
+            return l;
+        }
+
+        /**
+         * Aufbau (Anwender 12.12.2026): Richtung und Zug, dann durch 3D-Striche getrennt 1. Blockparameter,
+         * 2. Einstellungen im Vorblock, 3. Geschwindigkeiten, 4. Fahrzeugparameter; darunter das Ergebnis in einem
+         * Textfeld, die Änderungen für iTrain und der Knopf „Änderungen anzeigen (PDF)“.
+         */
         void reglerAufbauen() {
             inhalt.getChildren().clear();
             Label h = new Label(Tr.t("Was wäre wenn", "What if"));
@@ -438,8 +527,7 @@ final class BlockpruefungFenster {
             GridPane g = new GridPane();
             g.setHgap(6);
             g.setVgap(4);
-            int z = 0;
-            g.addRow(z++, new Label(Tr.t("Richtung", "Direction")), richtung);
+            g.addRow(0, new Label(Tr.t("Richtung", "Direction")), richtung);
             GridPane.setHgrow(richtung, Priority.ALWAYS);
             inhalt.getChildren().add(g);
             if (block.aktuell[richtungIndex] == null) {
@@ -450,68 +538,143 @@ final class BlockpruefungFenster {
             }
             Bremsweg.Fall f0 = block.aktuell[richtungIndex];
             Bremsweg.Eingabe e0 = f0.e();
+            boolean nachNext = richtungIndex == 0;
+            int s = nachNext ? 1 : 0;
+            Blockplan.Seite einfahrt = nachNext ? Blockplan.Seite.PREV : Blockplan.Seite.NEXT;
+            Blockplan.Seite ausfahrt = einfahrt.andere();
             Bremsweg.Richtung rr = erg.richtungen(block.name).stream()
-                    .filter(r -> r.nachNext() == (richtungIndex == 0)).findFirst().orElse(null);
+                    .filter(r -> r.nachNext() == nachNext).findFirst().orElse(null);
             ComboBox<String> zug = new ComboBox<>();
             if (rr != null) {
                 rr.faelle().forEach(x -> zug.getItems().add(x.e().zug().name()));
             }
             zug.setValue(e0.zug().name());
             zug.setMaxWidth(Double.MAX_VALUE);
+            g.addRow(1, new Label(Tr.t("Zug", "Train")), zug);
+            double l = e0.laenge();
+
+            // 1. Blockparameter
+            javafx.scene.control.CheckBox dynamisch = new javafx.scene.control.CheckBox(
+                    Tr.t("Dynamisches Bremsen (Bremsposition nicht aktiviert)", "Dynamic braking (brake position not activated)"));
+            dynamisch.setSelected(e0.bremse() == null);
+            double bwert = e0.bremse() == null || e0.bremse() == 0 ? 0 : e0.bremse() > 0 ? e0.bremse() : l + e0.bremse();
+            Slider bremse = slider(0, l, bwert);
+            double stoppVor = e0.stopp() == null || e0.stopp() == 0 ? 0 : e0.stopp() < 0 ? -e0.stopp() : l - e0.stopp();
+            Slider stopp = slider(0, Math.max(1, l), stoppVor);
+            Double[] pos = block.b.positionen[s];
+            double grenzDatei = pos == null || pos[0] == null ? 0 : pos[0];
+            Slider grenz = feinSlider(0, Math.max(1, l / 2), block.grenz[s] != null ? block.grenz[s] : grenzDatei);
+            Label lBremse = new Label();
+            Label lStopp = new Label();
+            Label lGrenz = new Label();
+            Label lNutzbar = info("");
+
+            // 2. Vorblock
+            String vorblock = e0.vorblock();
+            Blockplan.Endpunkt vorEnde = vorblock == null ? null : erg.plan().nachbarn(new Blockplan.Endpunkt(block.name,
+                    einfahrt)).stream().filter(x -> x.block().equals(vorblock)).findFirst().orElse(null);
+            double vorHe = vorEnde == null ? e0.v() : erg.tempo(vorblock, vorEnde.seite(), "expected-stop");
+            Slider v = slider(5, Math.max(160, vorHe), vorHe);
+            Label lV = new Label();
+            Label lVQuelle = info(vorEnde == null ? "" : Tr.t("eingetragen ", "entered ")
+                    + erg.quelle(vorblock, vorEnde.seite(), "expected-stop"));
+            Label lVBegrenzt = info("");
+            List<String> weichen = new ArrayList<>();
+            Blockplan.Verbindung vb0 = vorblock == null ? null : erg.plan().zwischen(block.name, vorblock);
+            if (vb0 != null) {
+                for (String w : vb0.weichen()) {
+                    String[] t = erg.weichenTempo().get(w);
+                    boolean wert = t != null && (t[0] != null || t[1] != null);
+                    weichen.add(w + (!wert ? "" : " (" + Tr.t("Geschwindigkeit gerade ", "speed straight ")
+                            + (t[0] == null ? "–" : t[0]) + Tr.t(", Abzweig ", ", branch ") + (t[1] == null ? "–" : t[1])
+                            + ")"));
+                }
+            }
+            Label lWeichen = info(vorblock == null ? "" : weichen.isEmpty()
+                    ? Tr.t("Hinführende Weiche: keine (direkte Verbindung)", "Leading turnout: none (direct connection)")
+                    : Tr.t("Hinführende Weichen: ", "Leading turnouts: ") + String.join(", ", weichen));
+
+            // 3. Geschwindigkeiten dieses Blocks
+            double heBlock = erg.tempo(block.name, ausfahrt, "expected-stop");
+            Label lHeBlock = info(Tr.t("„Halt erwarten“ in diesem Block: ", "“Expect stop” in this block: ")
+                    + String.format(Locale.GERMANY, "%.0f km/h", heBlock) + ", " + erg.quelle(block.name, ausfahrt,
+                    "expected-stop") + Tr.t(" (gilt für die Einfahrt in den nächsten Block, nicht für diese Rechnung)",
+                    " (applies to the entry into the next block, not to this calculation)"));
+            Slider vb = slider(5, Math.max(60, e0.vb()), e0.vb());
+            Label lVb = new Label();
+            Label lVbQuelle = info(Tr.t("eingetragen ", "entered ") + erg.quelle(block.name, ausfahrt, "brake"));
+
+            // 4. Fahrzeugparameter
+            Slider verz = slider(50, Math.max(2000, e0.verzMs()), e0.verzMs());
+            Slider reak = slider(0, Math.max(2000, e0.reaktionMs()), e0.reaktionMs());
+            Label lVerz = new Label();
+            Label lReak = new Label();
+            Label lBesch = info("");
             ComboBox<String> lokRichtung = new ComboBox<>();
             lokRichtung.getItems().addAll(Tr.t("vorwärts (Offset vorn)", "forward (front offset)"),
                     Tr.t("rückwärts (Offset hinten)", "backward (rear offset)"));
             lokRichtung.getSelectionModel().select(vorwaerts ? 0 : 1);
             lokRichtung.setMaxWidth(Double.MAX_VALUE);
-
-            double l = e0.laenge();
-            ComboBox<String> modus = new ComboBox<>();
-            modus.getItems().addAll(Tr.t("deaktiviert", "deactivated"), "0", Tr.t("Wert", "value"));
-            modus.getSelectionModel().select(e0.bremse() == null ? 0 : e0.bremse() == 0 ? 1 : 2);
-            double bwert = e0.bremse() == null || e0.bremse() == 0 ? l / 2 : e0.bremse() > 0 ? e0.bremse() : l + e0.bremse();
-            Slider bremse = slider(0, l, bwert);
-            double stoppVor = e0.stopp() == null || e0.stopp() == 0 ? 0 : e0.stopp() < 0 ? -e0.stopp() : l - e0.stopp();
-            Slider stopp = slider(0, Math.max(1, l), stoppVor);
-            Slider v = slider(5, Math.max(160, e0.v()), e0.v());
-            Slider vb = slider(5, Math.max(60, e0.vb()), e0.vb());
-            Slider verz = slider(50, Math.max(2000, e0.verzMs()), e0.verzMs());
-            Slider reak = slider(0, Math.max(2000, e0.reaktionMs()), e0.reaktionMs());
-            Bremsweg.Lok lok0 = e0.zug().lok();
-            Slider offVorn = feinSlider(0, Math.max(15, lok0.offsetVorn() * 2), lok0.offsetVorn());
-            Slider offHinten = feinSlider(0, Math.max(15, lok0.offsetHinten() * 2), lok0.offsetHinten());
-
-            g.addRow(z++, new Label(Tr.t("Zug", "Train")), zug);
-            g.addRow(z++, new Label(Tr.t("Lok fährt", "Loco runs")), lokRichtung);
-            g.addRow(z++, new Label(Tr.t("Bremsposition", "Brake position")), modus);
-            Label lBremse = new Label();
-            Label lStopp = new Label();
-            Label lV = new Label();
-            Label lVb = new Label();
-            Label lVerz = new Label();
-            Label lReak = new Label();
-            Label lOffV = new Label();
-            Label lOffH = new Label();
+            Label lOffset = new Label();
+            lOffset.setWrapText(true);
             Label offsetFehler = new Label();
             offsetFehler.setWrapText(true);
             offsetFehler.setTextFill(Color.web("#c62828"));
             offsetFehler.setFont(Font.font(null, FontWeight.BOLD, 12));
-            VBox schieber = new VBox(2, lBremse, bremse, lStopp, stopp, lV, v, lVb, vb, lVerz, verz, lReak, reak,
-                    lOffV, offVorn, lOffH, offHinten, offsetFehler);
-            Label ergebnis = new Label();
+            GridPane lokZeile = new GridPane();
+            lokZeile.setHgap(6);
+            lokZeile.addRow(0, new Label(Tr.t("Lok fährt", "Loco runs")), lokRichtung);
+            GridPane.setHgrow(lokRichtung, Priority.ALWAYS);
+
+            // Ergebnis
+            TextArea ergebnis = new TextArea();
+            ergebnis.setEditable(false);
             ergebnis.setWrapText(true);
-            ergebnis.setFont(Font.font(null, FontWeight.BOLD, 12));
+            ergebnis.setPrefRowCount(4);
             Label aendern = new Label();
             aendern.setWrapText(true);
             Button zurueck = Oberflaeche.farbe(new Button(Tr.t("Zurücksetzen", "Reset")), Oberflaeche.ORANGE);
             zurueck.setOnAction(e -> {
                 block.aktuell[0] = block.original[0];
                 block.aktuell[1] = block.original[1];
+                block.grenz[0] = null;
+                block.grenz[1] = null;
                 vorwaerts = true;
                 reglerAufbauen();
                 block.aktualisieren();
             });
-            inhalt.getChildren().addAll(schieber, ergebnis, new Label(Tr.t("In iTrain ändern:", "Change in iTrain:")),
-                    aendern, zurueck);
+            Button pdf = Oberflaeche.farbe(new Button("📄  " + Tr.t("Änderungen anzeigen (PDF)", "Show changes (PDF)")),
+                    Oberflaeche.TUERKIS);
+            pdf.setOnAction(e -> {
+                if (letzte == null) {
+                    return;
+                }
+                try {
+                    java.nio.file.Path ziel = BlockBericht.aenderungen(layout, block.name, letzteAenderungen,
+                            letzteBasis, letzte);
+                    status(Tr.t("Änderungen gespeichert: ", "Changes saved: ") + ziel);
+                    Oberflaeche.oeffne(ziel.toFile(), null, false);
+                } catch (java.io.IOException | RuntimeException ex) {
+                    status(Tr.t("PDF nicht erstellt: ", "PDF not created: ") + ex.getMessage());
+                }
+            });
+            Region l2 = new Region();
+            HBox.setHgrow(l2, Priority.ALWAYS);
+
+            inhalt.getChildren().addAll(
+                    Oberflaeche.linie3d(), abschnitt(Tr.t("1. Blockparameter", "1. Block parameters")),
+                    dynamisch, lBremse, bremse, lStopp, stopp, lGrenz, grenz, lNutzbar,
+                    Oberflaeche.linie3d(), abschnitt(Tr.t("2. Einstellungen im Vorblock", "2. Settings in the previous block")
+                            + (vorblock == null ? "" : " " + vorblock)),
+                    lV, v, lVQuelle, lVBegrenzt, lWeichen,
+                    Oberflaeche.linie3d(), abschnitt(Tr.t("3. Geschwindigkeiten", "3. Speeds")),
+                    lVb, vb, lVbQuelle, lHeBlock,
+                    Oberflaeche.linie3d(), abschnitt(Tr.t("4. Fahrzeugparameter", "4. Vehicle parameters")
+                            + " (" + Tr.t("Lok ", "loco ") + e0.zug().lok().name() + ")"),
+                    lVerz, verz, lBesch, lReak, reak, lokZeile, lOffset, offsetFehler,
+                    Oberflaeche.linie3d(), new Label(Tr.t("Ergebnis", "Result")), ergebnis,
+                    new Label(Tr.t("In iTrain ändern:", "Change in iTrain:")), aendern,
+                    new HBox(8, zurueck, l2, pdf));
 
             boolean[] still = {false};
             Runnable rechnen = () -> {
@@ -520,58 +683,82 @@ final class BlockpruefungFenster {
                 }
                 Bremsweg.Fall basis = basis(rr, f0, zug.getValue());
                 Bremsweg.Eingabe b = basis.e();
+                Bremsweg.Lok lk = b.zug().lok();
                 vorwaerts = lokRichtung.getSelectionModel().getSelectedIndex() != 1;
-                int m = modus.getSelectionModel().getSelectedIndex();
-                Double neuBremse = m == 0 ? null : m == 1 ? 0.0 : Math.max(0.1, bremse.getValue());
+                boolean dyn = dynamisch.isSelected();
+                Double neuBremse = dyn ? null : bremse.getValue() < 0.05 ? 0.0 : bremse.getValue();
                 double sv = stopp.getValue();
                 Double neuStopp = sv < 0.05 ? null : -sv;
-                double off = vorwaerts ? offVorn.getValue() : offHinten.getValue();
+                double off = vorwaerts ? lk.offsetVorn() : lk.offsetHinten();
+                // Einfahrt = „Halt erwarten“ im Vorblock, begrenzt durch den Zug und die Lok (wie in der Rechnung)
+                double grenzeZug = Math.min(b.zug().limit() == null ? Double.MAX_VALUE : b.zug().limit(), lk.hoechste());
+                double ein = Math.min(v.getValue(), grenzeZug);
                 Bremsweg.Eingabe n = new Bremsweg.Eingabe(b.block(), b.nachNext(), b.laenge(), b.ein(), neuBremse,
-                        neuStopp, v.getValue(), b.vQuelle(), b.vorblock(), vb.getValue(), b.letzterMelder(), b.zug(),
+                        neuStopp, ein, ein < v.getValue() - 1e-6 ? Tr.tr("Höchstgeschwindigkeit des Zuges")
+                        : b.vQuelle(), b.vorblock(), vb.getValue(), b.letzterMelder(), b.zug(),
                         verz.getValue(), b.schritt(), reak.getValue(), off, b.massstab());
                 Bremsweg.Fall f = Bremsweg.rechne(n, b.zug().routenBloecke().contains(b.block()));
                 block.aktuell[richtungIndex] = f;
-                bremse.setDisable(m != 2);
-                lBremse.setText(Tr.t("Bremsbeginn", "Brake start") + " " + cm(bremse.getValue()));
-                lStopp.setText(Tr.t("Stopp vor dem Ende", "Stop before end") + " " + cm(sv));
-                lV.setText(Tr.t("„Halt erwarten“", "“Expect stop”") + String.format(Locale.GERMANY, " %.0f km/h", v.getValue()));
-                lVb.setText(Tr.t("Bremsgeschwindigkeit", "Brake speed") + String.format(Locale.GERMANY, " %.0f km/h",
-                        vb.getValue()));
-                lVerz.setText(Tr.t("Bremsverzögerung", "Deceleration") + String.format(Locale.GERMANY, " %.0f ms / %d",
-                        verz.getValue(), b.schritt()));
-                lReak.setText(Tr.t("Reaktionsverzögerung", "Reaction delay") + String.format(Locale.GERMANY, " %.0f ms",
+                block.grenz[s] = Math.abs(grenz.getValue() - grenzDatei) < 0.05 ? null : grenz.getValue();
+                bremse.setDisable(dyn);
+                lBremse.setText(dyn ? Tr.t("Bremsposition: nicht aktiviert (nicht empfohlen)",
+                        "Brake position: not activated (not recommended)")
+                        : bremse.getValue() < 0.05 ? Tr.t("Bremsposition ist 0 (empfohlen)", "Brake position is 0 (recommended)")
+                        : Tr.t("Bremsbeginn ", "Brake start ") + cm(bremse.getValue()) + Tr.t(" (nicht empfohlen)",
+                        " (not recommended)"));
+                lStopp.setText(Tr.t("Stopp-Position: Stopp vor dem Ende ", "Stop position: stop before the end ") + cm(sv));
+                lGrenz.setText(Tr.t("Grenzzeichen (Abstand vom Blockanfang) ", "Clearance (distance from block start) ")
+                        + cm(grenz.getValue()));
+                lNutzbar.setText(Tr.t("Nutzbare Länge vom Grenzzeichen bis zum Stopp: ", "Usable length from the "
+                        + "clearance to the stop: ") + cm(Math.max(0, f.stopp() - grenz.getValue()))
+                        + Tr.t(" (Handbuch S. 117)", " (manual p. 117)"));
+                lV.setText(Tr.t("„Halt erwarten“ im Vorblock ", "“Expect stop” in the previous block ")
+                        + String.format(Locale.GERMANY, "%.0f km/h", v.getValue()));
+                lVBegrenzt.setManaged(ein < v.getValue() - 1e-6);
+                lVBegrenzt.setVisible(lVBegrenzt.isManaged());
+                lVBegrenzt.setText(ein < v.getValue() - 1e-6 ? Tr.t("Der Zug fährt höchstens ", "The train runs at most ")
+                        + String.format(Locale.GERMANY, "%.0f km/h", ein) + Tr.t(" (Zug, Zuggattung oder Lok); damit "
+                        + "fährt er ein.", " (train, train type or loco); it enters at this speed.") : "");
+                lVb.setText(Tr.t("Bremse (Bremsgeschwindigkeit) ", "Brake (brake speed) ")
+                        + String.format(Locale.GERMANY, "%.0f km/h", vb.getValue()));
+                lVerz.setText(Tr.t("Trägheitssimulation: Bremsverzögerung ", "Inertia simulation: deceleration ")
+                        + String.format(Locale.GERMANY, "%.0f ms / %d", verz.getValue(), b.schritt())
+                        + Tr.t(" Stufe(n)", " step(s)"));
+                lBesch.setText(Tr.t("Beschleunigung ", "Acceleration ") + (lk.beschleunigungMs() == null ? "–"
+                        : String.format(Locale.GERMANY, "%.0f ms / %d", lk.beschleunigungMs(), lk.beschleunigungSchritt()))
+                        + Tr.t(" (nur Anzeige, geht nicht in diese Rechnung ein)", " (display only, not part of this "
+                        + "calculation)"));
+                lReak.setText(Tr.t("Reaktionsverzögerung ", "Reaction delay ") + String.format(Locale.GERMANY, "%.0f ms",
                         reak.getValue()));
-                lOffV.setText(Tr.t("Offset vorn (Fahrt vorwärts)", "Front offset (forward)") + " " + cm(offVorn.getValue())
-                        + (vorwaerts ? "  ◀" : ""));
-                lOffH.setText(Tr.t("Offset hinten (Fahrt rückwärts)", "Rear offset (backward)") + " "
-                        + cm(offHinten.getValue()) + (vorwaerts ? "" : "  ◀"));
-                offsetFehler.setText(offsetText(b.zug().lok().name(), offVorn.getValue(), offHinten.getValue()));
+                lOffset.setText(Tr.t("Offset vorn ", "Front offset ") + cm(lk.offsetVorn()) + (vorwaerts ? "  ◀" : "")
+                        + "     " + Tr.t("Offset hinten ", "Rear offset ") + cm(lk.offsetHinten())
+                        + (vorwaerts ? "" : "  ◀") + "\n" + Tr.t("(nur Anzeige, in iTrain bei der Lok unter „Rückmeldung“)",
+                        "(display only, in iTrain for the loco under “Feedback”)"));
+                offsetFehler.setText(offsetText(lk.name(), lk.offsetVorn(), lk.offsetHinten()));
                 offsetFehler.setVisible(!offsetFehler.getText().isEmpty());
                 offsetFehler.setManaged(offsetFehler.isVisible());
                 ergebnis.setText(rechnung(f));
-                ergebnis.setTextFill(f.art() == null ? Color.web("#2f7d32") : f.grund() == Bremsweg.Grund.STOPP
-                        ? Color.web("#c0392b") : Color.web("#b26a00"));
-                aendern.setText(aenderungen(basis, f, n, offVorn.getValue(), offHinten.getValue()));
+                String farbe = f.art() == null ? "#2f7d32" : f.grund() == Bremsweg.Grund.STOPP ? "#c0392b" : "#b26a00";
+                ergebnis.setStyle("-fx-text-fill: " + farbe + "; -fx-font-weight: bold;");
+                letzteBasis = basis;
+                letzte = f;
+                letzteAenderungen = aenderungen(basis, f, n, vorblock, vorHe, v.getValue(), grenzDatei,
+                        grenz.getValue());
+                aendern.setText(letzteAenderungen);
                 block.aktualisieren();
             };
             zug.setOnAction(e -> {
                 Bremsweg.Fall basis = basis(rr, f0, zug.getValue());
-                Bremsweg.Lok lk = basis.e().zug().lok();
                 still[0] = true;
-                v.setValue(basis.e().v());
                 verz.setValue(basis.e().verzMs());
                 reak.setValue(basis.e().reaktionMs());
-                offVorn.setMax(Math.max(15, lk.offsetVorn() * 2));
-                offVorn.setValue(lk.offsetVorn());
-                offHinten.setMax(Math.max(15, lk.offsetHinten() * 2));
-                offHinten.setValue(lk.offsetHinten());
                 still[0] = false;
                 rechnen.run();
             });
-            modus.setOnAction(e -> rechnen.run());
+            dynamisch.setOnAction(e -> rechnen.run());
             lokRichtung.setOnAction(e -> rechnen.run());
-            for (Slider s : List.of(bremse, stopp, v, vb, verz, reak, offVorn, offHinten)) {
-                s.valueProperty().addListener((o, a, n) -> rechnen.run());
+            for (Slider sl : List.of(bremse, stopp, grenz, v, vb, verz, reak)) {
+                sl.valueProperty().addListener((o, a, nw) -> rechnen.run());
             }
             rechnen.run();
         }
@@ -614,7 +801,7 @@ final class BlockpruefungFenster {
         return s;
     }
 
-    /** Regler in Schritten von 0,1 (für den Offset in cm). */
+    /** Regler in Schritten von 0,1 cm. */
     private static Slider feinSlider(double min, double max, double wert) {
         Slider s = new Slider(min, max, Math.max(min, Math.min(max, wert)));
         s.setMaxWidth(Double.MAX_VALUE);
@@ -626,8 +813,8 @@ final class BlockpruefungFenster {
     }
 
     /** Was in iTrain einzutragen wäre, damit die Datei der Einstellung der Regler entspricht. */
-    private String aenderungen(Bremsweg.Fall alt, Bremsweg.Fall neu, Bremsweg.Eingabe n, double offVorn,
-                               double offHinten) {
+    private String aenderungen(Bremsweg.Fall alt, Bremsweg.Fall neu, Bremsweg.Eingabe n, String vorblock,
+                               double vorHeAlt, double vorHeNeu, double grenzAlt, double grenzNeu) {
         List<String> l = new ArrayList<>();
         Bremsweg.Eingabe a = alt.e();
         String seite = n.nachNext() ? Tr.t("Richtung „Nächste“", "direction “Next”")
@@ -637,6 +824,7 @@ final class BlockpruefungFenster {
         if (!modusGleich || n.bremse() != null && n.bremse() != 0 && Math.abs(alt.bremsbeginn() - neu.bremsbeginn()) > 0.05) {
             l.add(Tr.t("Block " + n.block() + ", " + seite + ", Bremsposition: ", "Block " + n.block() + ", " + seite
                     + ", brake position: ") + (n.bremse() == null ? Tr.t("deaktivieren", "deactivate")
+                    : n.bremse() == 0 ? Tr.t("aktivieren mit 0", "activate with 0")
                     : String.format(Locale.GERMANY, "%.1f cm", n.bremse())));
         }
         if (Math.abs(alt.stopp() - neu.stopp()) > 0.05) {
@@ -644,31 +832,26 @@ final class BlockpruefungFenster {
                     + ", stop position: ") + (n.stopp() == null ? "0" : String.format(Locale.GERMANY, "%.1f cm",
                     n.stopp())));
         }
-        if (Math.abs(a.v() - n.v()) > 0.5) {
-            l.add(a.vorblock() == null ? Tr.t("„Halt erwarten“: ", "“Expect stop”: ") + Math.round(n.v()) + " km/h"
-                    : Tr.t("Block " + a.vorblock() + ", „Halt erwarten“: ", "Block " + a.vorblock()
-                    + ", “Expect stop”: ") + Math.round(n.v()) + " km/h");
+        if (Math.abs(grenzAlt - grenzNeu) > 0.05) {
+            l.add(Tr.t("Block " + n.block() + ", " + seite + ", Grenzzeichen: ", "Block " + n.block() + ", " + seite
+                    + ", clearance: ") + String.format(Locale.GERMANY, "%.1f cm", grenzNeu));
+        }
+        if (Math.abs(vorHeAlt - vorHeNeu) > 0.5) {
+            l.add(vorblock == null ? Tr.t("„Halt erwarten“: ", "“Expect stop”: ") + Math.round(vorHeNeu) + " km/h"
+                    : Tr.t("Block " + vorblock + ", „Halt erwarten“: ", "Block " + vorblock
+                    + ", “Expect stop”: ") + Math.round(vorHeNeu) + " km/h");
         }
         if (Math.abs(a.vb() - n.vb()) > 0.5) {
-            l.add(Tr.t("Block " + n.block() + ", Bremsgeschwindigkeit: ", "Block " + n.block() + ", brake speed: ")
+            l.add(Tr.t("Block " + n.block() + ", Bremse: ", "Block " + n.block() + ", brake: ")
                     + Math.round(n.vb()) + " km/h");
         }
         if (Math.abs(a.verzMs() - n.verzMs()) > 0.5) {
-            l.add(Tr.t("Lok " + a.zug().lok().name() + ", Trägheit Bremsen: ", "Loco " + a.zug().lok().name()
-                    + ", braking inertia: ") + Math.round(n.verzMs()) + " ms");
+            l.add(Tr.t("Lok " + a.zug().lok().name() + ", Trägheitssimulation, Bremsverzögerung: ", "Loco "
+                    + a.zug().lok().name() + ", inertia simulation, deceleration: ") + Math.round(n.verzMs()) + " ms");
         }
         if (Math.abs(a.reaktionMs() - n.reaktionMs()) > 0.5) {
             l.add(Tr.t("Lok " + a.zug().lok().name() + ", Reaktionsverzögerung: ", "Loco " + a.zug().lok().name()
                     + ", reaction delay: ") + Math.round(n.reaktionMs()) + " ms");
-        }
-        Bremsweg.Lok lk = a.zug().lok();
-        if (Math.abs(lk.offsetVorn() - offVorn) > 0.05) {
-            l.add(Tr.t("Lok " + lk.name() + ", Rückmeldung, Offset vorn: ", "Loco " + lk.name()
-                    + ", feedback, front offset: ") + String.format(Locale.GERMANY, "%.1f cm", offVorn));
-        }
-        if (Math.abs(lk.offsetHinten() - offHinten) > 0.05) {
-            l.add(Tr.t("Lok " + lk.name() + ", Rückmeldung, Offset hinten: ", "Loco " + lk.name()
-                    + ", feedback, rear offset: ") + String.format(Locale.GERMANY, "%.1f cm", offHinten));
         }
         return l.isEmpty() ? Tr.t("nichts (Werte der Datei)", "nothing (values of the file)") : String.join("\n", l);
     }

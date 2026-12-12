@@ -1,0 +1,236 @@
+package com.example.itrain_analyse;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * PDF-Berichte der Visuellen Blockprüfung (Anwender 12.12.2026):
+ * <ul>
+ *   <li>„Ergebnisse per PDF“ in der Verkehrsleitung: die schriftliche Berechnung der Blockparameter für alle Blöcke,
+ *       aufgebaut wie der Entwurf für Ludwig (PM 10.12.2026).</li>
+ *   <li>„Änderungen anzeigen (PDF)“ im Fenster „Was wäre wenn“: was in iTrain einzutragen ist, zum Ausdrucken.</li>
+ * </ul>
+ */
+final class BlockBericht {
+
+    private BlockBericht() {
+    }
+
+    static Path ordner() throws IOException {
+        return Files.createDirectories(Einstellungen.arbeitsordner().resolve("Blockpruefung"));
+    }
+
+    private static String basis(String layout) {
+        return layout.replaceFirst("(?i)\\.tcdz?$", "").replaceAll("[\\\\/:*?\"<>|]", "_");
+    }
+
+    private static String datum() {
+        return DateTimeFormatter.ofPattern(Tr.deutsch() ? "dd.MM.yyyy" : "yyyy-MM-dd").format(LocalDate.now());
+    }
+
+    static String cm(double v) {
+        return String.format(Locale.GERMANY, "%.1f cm", v);
+    }
+
+    static String z1(double v) {
+        return String.format(Locale.GERMANY, "%.1f", v);
+    }
+
+    static String kmh(double v) {
+        return String.format(Locale.GERMANY, "%.0f km/h", v);
+    }
+
+    static String richtung(boolean nachNext) {
+        return nachNext ? Tr.t("Nächste", "Next") : Tr.t("Vorherige", "Previous");
+    }
+
+    static String bremsposition(Bremsweg.Eingabe e) {
+        if (e.bremse() == null) {
+            return Tr.t("nicht aktiviert (dynamisch, nicht empfohlen)", "not activated (dynamic, not recommended)");
+        }
+        if (e.bremse() == 0) {
+            return Tr.t("0 (empfohlen)", "0 (recommended)");
+        }
+        return cm(e.bremse()) + Tr.t(" (nicht empfohlen)", " (not recommended)");
+    }
+
+    /** Tipp wie in der Kurzprüfung (Vorpruefung.pruefungBremswege). */
+    static String tipp(String block, Bremsweg.Fall f) {
+        if (f.art() == null) {
+            return "";
+        }
+        if (f.verschoben() && f.bedarfStopp() <= f.platz0()
+                && (f.grund() == Bremsweg.Grund.STOPP || f.bedarf() * (1 - Bremsweg.TOLERANZ) <= f.platz0())) {
+            return Tr.t("Bremsposition auf 0 zurücksetzen (Platz dann " + cm(f.platz0()) + ")",
+                    "reset the brake position to 0 (space then " + cm(f.platz0()) + ")");
+        }
+        if (f.grund() == Bremsweg.Grund.STOPP) {
+            return f.vorschlagBremse() == null || f.vorschlagBremse() == 0
+                    ? Tr.t("Stopp-Position oder Block verlängern", "move the stop position or lengthen the block")
+                    : Tr.t("Bremsgeschwindigkeit von " + block + " auf höchstens " + f.vorschlagBremse() + " km/h",
+                    "brake speed of " + block + " at most " + f.vorschlagBremse() + " km/h");
+        }
+        return f.e().vorblock() == null || f.vorschlag() == null || f.vorschlag() == 0
+                ? Tr.t("Trägheit der Lok prüfen", "check the inertia of the locomotive")
+                : Tr.t("„Halt erwarten“ in " + f.e().vorblock() + " auf höchstens " + f.vorschlag() + " km/h",
+                "“Expect stop” in " + f.e().vorblock() + " at most " + f.vorschlag() + " km/h");
+    }
+
+    static String ergebnis(Bremsweg.Fall f) {
+        if (f.art() == null) {
+            return Tr.t("passt", "fits");
+        }
+        String art = Vorpruefung.art(f.art(), Tr.deutsch());
+        return art + ": " + (f.grund() == Bremsweg.Grund.STOPP ? Tr.t("Halt zu kurz", "stop too short")
+                : Tr.t("Trägheit reicht nicht", "inertia not sufficient"));
+    }
+
+    /** Erklärung der Rechnung (für beide Berichte). */
+    static String erklaerung(double massstab) {
+        return Tr.t("So rechnet die Blockprüfung (Maßstab 1:" + String.format(Locale.GERMANY, "%.0f", massstab) + "): "
+                        + "Bremsweg = Summe über alle Bremsschritte (Modellgeschwindigkeit der Fahrstufe × "
+                        + "Bremsverzögerung der Lok); Modellgeschwindigkeit = Vorbildgeschwindigkeit ÷ 3,6 × 100 ÷ Maßstab "
+                        + "in cm/s. Reaktion = Modellgeschwindigkeit × Reaktionsverzögerung. Dazu kommt der Offset der "
+                        + "Rückmeldung. Platz = Bremsbeginn bis Stopp-Position (Bremsposition 0 oder nicht aktiviert: ab "
+                        + "dem Melder bei der Einfahrt). Der Halt aus der Bremsgeschwindigkeit muss in den Platz passen "
+                        + "(Toleranz 20 %), sonst Hinweis. Reicht nur die Trägheit aus „Halt erwarten“ nicht, ist das eine "
+                        + "Anmerkung: iTrain bremst dann stärker. Gerechnet wird je Block und Richtung mit dem "
+                        + "ungünstigsten Zug.",
+                "How the block check calculates (scale 1:" + String.format(Locale.GERMANY, "%.0f", massstab) + "): "
+                        + "braking distance = sum over all braking steps (model speed of the speed step × deceleration "
+                        + "of the loco); model speed = prototype speed ÷ 3.6 × 100 ÷ scale in cm/s. Reaction = model "
+                        + "speed × reaction delay. The feedback offset is added. Space = brake start to stop position "
+                        + "(brake position 0 or not activated: from the feedback at the entry). The stop from the brake "
+                        + "speed must fit into the space (tolerance 20 %), otherwise a warning. If only the inertia from "
+                        + "“Expect stop” is not sufficient, it is a note: iTrain then brakes harder. Calculated per block "
+                        + "and direction with the least favourable train.");
+    }
+
+    /** „Ergebnisse per PDF“: schriftliche Berechnung aller Blöcke. */
+    static Path ergebnisse(Bremsweg.Ergebnis erg, Set<String> defekt, String layout) throws IOException {
+        Path ziel = ordner().resolve(Tr.t("Blockpruefung_", "Block_check_") + basis(layout) + ".pdf");
+        try (PdfSchreiber p = new PdfSchreiber(true)) {
+            p.titel(Tr.t("Visuelle Blockprüfung – Berechnung der Blockparameter",
+                    "Visual block check – calculation of the block parameters"));
+            p.klein(Tr.t("Layout-Datei: ", "Layout file: ") + layout + " · " + Tr.t("Maßstab 1:", "scale 1:")
+                    + String.format(Locale.GERMANY, "%.0f", erg.massstab()) + " · " + datum() + " · iTrain-Analyse "
+                    + AppVersion.text());
+            p.kasten(erklaerung(erg.massstab()));
+            int stopp = 0;
+            int traeg = 0;
+            int gerechnet = 0;
+            List<List<String>> zeilen = new ArrayList<>();
+            for (var en : erg.bloecke().entrySet()) {
+                for (Bremsweg.Richtung r : en.getValue()) {
+                    Bremsweg.Fall f = r.schlechtester();
+                    if (f == null) {
+                        continue;
+                    }
+                    gerechnet++;
+                    if (f.grund() == Bremsweg.Grund.STOPP && f.art() != null) {
+                        stopp++;
+                    } else if (f.art() != null) {
+                        traeg++;
+                    }
+                    Bremsweg.Eingabe e = f.e();
+                    double vb = Math.min(e.vb(), e.v());
+                    zeilen.add(List.of(
+                            r.block() + (defekt.contains(r.block()) ? Tr.t(" [rot]", " [red]") : "") + "\n" + richtung(r.nachNext())
+                                    + (e.vorblock() == null ? "" : "\n(" + e.vorblock() + ")"),
+                            bremsposition(e) + "\n" + Tr.t("Stopp ", "stop ") + cm(e.laenge() - f.stopp())
+                                    + Tr.t(" vor dem Ende", " before the end"),
+                            z1(f.platz()),
+                            e.zug().name() + "\n" + Tr.t("Lok ", "loco ") + e.zug().lok().name(),
+                            kmh(e.v()) + "\n" + e.vQuelle(),
+                            kmh(vb) + ": " + z1(f.wegVb()) + " + " + z1(f.reaktionVb()) + " + " + z1(e.offset())
+                                    + " = " + z1(f.bedarfStopp()),
+                            kmh(e.v()) + ": " + z1(f.weg()) + " + " + z1(f.reaktion()) + " + " + z1(e.offset())
+                                    + " = " + z1(f.bedarf()),
+                            ergebnis(f),
+                            tipp(r.block(), f)));
+                }
+            }
+            p.absatz(Tr.t(gerechnet + " Blockrichtungen gerechnet, davon " + stopp + " mit zu kurzem Halt und " + traeg
+                            + " nur mit zu wenig Trägheit. Rot umrandet in der Verkehrsleitung ([rot]): " + defekt.size()
+                            + " Blöcke.",
+                    gerechnet + " block directions calculated, " + stopp + " with a stop that is too short and " + traeg
+                            + " with insufficient inertia only. Red border in the traffic control ([red]): "
+                            + defekt.size() + " blocks."));
+            p.tabelle(List.of(Tr.t("Block / Richtung (Vorblock)", "Block / direction (previous block)"),
+                            Tr.t("Brems- und Stopp-Position", "brake and stop position"),
+                            Tr.t("Platz (cm)", "space (cm)"), Tr.t("Zug", "train"),
+                            Tr.t("Einfahrt", "entry"),
+                            Tr.t("Halt aus Bremsgeschw.: Bremsweg + Reaktion + Offset (cm)",
+                                    "stop from brake speed: braking + reaction + offset (cm)"),
+                            Tr.t("Einfahrt nur mit Trägheit: Bremsweg + Reaktion + Offset (cm)",
+                                    "entry with inertia only: braking + reaction + offset (cm)"),
+                            Tr.t("Ergebnis", "result"), Tr.t("Tipp", "tip")),
+                    zeilen, new float[]{9, 11, 5, 10, 11, 14, 14, 9, 14}, 7.5f);
+            List<String> ohne = new ArrayList<>();
+            for (Blockplan.Block b : erg.plan().bloecke().values()) {
+                if (erg.richtungen(b.name).isEmpty() && !"turnout".equals(b.typ) && !"turntable".equals(b.typ)) {
+                    ohne.add(b.name);
+                }
+            }
+            if (!ohne.isEmpty()) {
+                p.ueberschrift(Tr.t("Nicht gerechnet", "Not calculated"));
+                p.absatz(Tr.t("Keine Länge, kein Nachbarblock an der Einfahrt oder kein Zug mit Geschwindigkeitsprofil: ",
+                        "no length, no neighbouring block at the entry or no train with speed profile: ")
+                        + String.join(", ", ohne));
+            }
+            if (!erg.ohneProfil().isEmpty()) {
+                p.absatz(Tr.t("Loks ohne Geschwindigkeitsprofil oder ohne Bremsverzögerung (nicht gerechnet): ",
+                        "locos without speed profile or deceleration (not calculated): ")
+                        + String.join(", ", erg.ohneProfil()));
+            }
+            p.speichern(ziel, layout);
+        }
+        return ziel;
+    }
+
+    /** „Änderungen anzeigen (PDF)“: Einträge für iTrain und die Rechnung vorher/nachher. */
+    static Path aenderungen(String layout, String block, String aenderungen, Bremsweg.Fall vorher,
+                            Bremsweg.Fall nachher) throws IOException {
+        Path ziel = ordner().resolve(Tr.t("Aenderungen_", "Changes_") + basis(layout) + "_"
+                + block.replaceAll("[\\\\/:*?\"<>|]", "_") + ".pdf");
+        try (PdfSchreiber p = new PdfSchreiber(false)) {
+            p.titel(Tr.t("Änderungen für iTrain – Block ", "Changes for iTrain – block ") + block);
+            p.klein(Tr.t("Layout-Datei: ", "Layout file: ") + layout + " · " + Tr.t("Fahrt nach „", "travel to “")
+                    + richtung(nachher.e().nachNext()) + Tr.t("“", "”") + " · " + Tr.t("Zug ", "train ")
+                    + nachher.e().zug().name() + " · " + datum());
+            p.ueberschrift(Tr.t("In iTrain eintragen", "Enter in iTrain"));
+            p.kasten(aenderungen);
+            p.ueberschrift(Tr.t("Rechnung", "Calculation"));
+            List<List<String>> z = new ArrayList<>();
+            z.add(List.of(Tr.t("Bremsposition", "brake position"), bremsposition(vorher.e()), bremsposition(nachher.e())));
+            z.add(List.of(Tr.t("Stopp vor dem Ende", "stop before the end"), cm(vorher.e().laenge() - vorher.stopp()),
+                    cm(nachher.e().laenge() - nachher.stopp())));
+            z.add(List.of(Tr.t("Platz", "space"), cm(vorher.platz()), cm(nachher.platz())));
+            z.add(List.of(Tr.t("Einfahrt", "entry"), kmh(vorher.e().v()), kmh(nachher.e().v())));
+            z.add(List.of(Tr.t("Bremsgeschwindigkeit", "brake speed"), kmh(Math.min(vorher.e().vb(), vorher.e().v())),
+                    kmh(Math.min(nachher.e().vb(), nachher.e().v()))));
+            z.add(List.of(Tr.t("Bremsverzögerung", "deceleration"), String.format(Locale.GERMANY, "%.0f ms",
+                    vorher.e().verzMs()), String.format(Locale.GERMANY, "%.0f ms", nachher.e().verzMs())));
+            z.add(List.of(Tr.t("Reaktionsverzögerung", "reaction delay"), String.format(Locale.GERMANY, "%.0f ms",
+                    vorher.e().reaktionMs()), String.format(Locale.GERMANY, "%.0f ms", nachher.e().reaktionMs())));
+            z.add(List.of(Tr.t("Offset", "offset"), cm(vorher.e().offset()), cm(nachher.e().offset())));
+            z.add(List.of(Tr.t("Halt aus Bremsgeschwindigkeit", "stop from brake speed"), cm(vorher.bedarfStopp()),
+                    cm(nachher.bedarfStopp())));
+            z.add(List.of(Tr.t("Einfahrt nur mit Trägheit", "entry with inertia only"), cm(vorher.bedarf()),
+                    cm(nachher.bedarf())));
+            z.add(List.of(Tr.t("Ergebnis", "result"), ergebnis(vorher), ergebnis(nachher)));
+            p.tabelle(List.of("", Tr.t("Datei", "file"), Tr.t("Nach der Änderung", "after the change")), z,
+                    new float[]{10, 9, 9}, 9);
+            p.klein(erklaerung(nachher.e().massstab()));
+            p.speichern(ziel, layout + " · " + block);
+        }
+        return ziel;
+    }
+}

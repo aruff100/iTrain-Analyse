@@ -63,6 +63,15 @@ public final class BlockAnzeiger {
      * Bremsbeginn und Stopp kommen dann aus der Rechnung, damit die Regler die Grafik sofort ändern.
      */
     public static void zeichnen(GraphicsContext g, Block b, Bremsweg.Fall nachNext, Bremsweg.Fall nachPrev) {
+        zeichnen(g, b, nachNext, nachPrev, null);
+    }
+
+    /**
+     * Wie oben; {@code grenz} überschreibt das Grenzzeichen je Richtung (Index 0 = Element prev, 1 = next) für die
+     * Regler im Fenster „Was wäre wenn“. null oder ein null-Eintrag = Wert der Datei.
+     */
+    public static void zeichnen(GraphicsContext g, Block b, Bremsweg.Fall nachNext, Bremsweg.Fall nachPrev,
+                                Double[] grenz) {
         boolean dunkel = Einstellungen.dunkel();
         Color schrift = dunkel ? Color.web("#e0e0e0") : Color.web("#1a1a1a");
         Color linie = dunkel ? Color.web("#9aa5b1") : Color.web("#6b7280");
@@ -108,22 +117,24 @@ public final class BlockAnzeiger {
         g.setFont(Font.font(11));
         g.setFill(schrift);
         g.setTextAlign(TextAlignment.RIGHT);
-        g.fillText("prev", x0 - 6, yg + 4);
+        g.fillText(Tr.tr("Vorherige"), x0 - 6, yg + 4);
         g.setTextAlign(TextAlignment.LEFT);
-        g.fillText("next", x1 + 6, yg + 4);
+        g.fillText(Tr.tr("Nächste"), x1 + 6, yg + 4);
 
-        // Grenzzeichen je Ende (Wert = Abstand vom eigenen Blockende)
+        // Grenzzeichen je Fahrtrichtung: Platz, der am Anfang des Blocks frei bleiben muss (Handbuch S. 117). Das
+        // Grenzzeichen aus <next> (Fahrt nach „Nächste“) liegt also am Ende „Vorherige“ und umgekehrt.
         for (int s = 0; s < 2; s++) {
             Double[] p = b.positionen[s];
-            if (p == null || p[0] == null || p[0] <= 0) {
+            Double gz = grenz != null && grenz[s] != null ? grenz[s] : p == null ? null : p[0];
+            if (gz == null || gz <= 0) {
                 continue;
             }
-            double x = s == 0 ? x0 + p[0] * mass : x1 - p[0] * mass;
+            double x = s == 1 ? x0 + gz * mass : x1 - gz * mass;
             grenzzeichen(g, x, yg);
             g.setFill(schrift);
             g.setTextAlign(TextAlignment.CENTER);
             g.setFont(Font.font(10));
-            g.fillText(Tr.tr("Grenzzeichen") + " " + cm(p[0]), x, yg - 12);
+            g.fillText(Tr.tr("Grenzzeichen") + " " + cm(gz), x, yg - 12);
         }
 
         // Rückmelder mit Längen darunter
@@ -155,9 +166,20 @@ public final class BlockAnzeiger {
             g.fillText(Tr.tr("Keine Rückmelder im Block."), x0, yr + 14);
         }
 
-        // Bremsweg und Stopp je Fahrtrichtung
-        richtung(g, b, 1, Tr.tr("Fahrt nach „next“ →"), 250, x0, x1, mass, laenge, schrift, nachNext);
-        richtung(g, b, 0, Tr.tr("← Fahrt nach „prev“"), 450, x0, x1, mass, laenge, schrift, nachPrev);
+        // Bremsweg und Stopp je Fahrtrichtung, jeweils durch eine 3D-Linie von der Blockangabe getrennt
+        linie3d(g, 186, dunkel);
+        richtung(g, b, 1, Tr.tr("Fahrt nach „Nächste“ →"), 250, x0, x1, mass, laenge, schrift, nachNext);
+        linie3d(g, 400, dunkel);
+        richtung(g, b, 0, Tr.tr("← Fahrt nach „Vorherige“"), 464, x0, x1, mass, laenge, schrift, nachPrev);
+    }
+
+    /** Waagerechte 3D-Trennlinie wie {@link Oberflaeche#linie3d()}: oben dunkel, unten hell. */
+    private static void linie3d(GraphicsContext g, double y, boolean dunkel) {
+        g.setLineWidth(1);
+        g.setStroke(Color.web(dunkel ? "#1a1a1a" : "#9a9a9a"));
+        g.strokeLine(12, y + 0.5, BREITE - 12, y + 0.5);
+        g.setStroke(Color.web(dunkel ? "#5a5a5a" : "#ffffff"));
+        g.strokeLine(12, y + 1.5, BREITE - 12, y + 1.5);
     }
 
     /**
@@ -193,16 +215,18 @@ public final class BlockAnzeiger {
         String hinweis;
         double start;
         boolean gestrichelt = false;
+        // Handbuch S. 116: Bremsposition standardmäßig 0 (Anwender 12.12.2026: „empfohlen“/„nicht empfohlen“)
         if (bremse == null) {
-            hinweis = Tr.tr("Bremsposition nicht aktiviert: iTrain bremst später, aber stärker.");
+            hinweis = Tr.tr("Bremsposition nicht aktiviert, dynamisches Bremsen (nicht empfohlen): iTrain bremst "
+                    + "später, aber stärker.");
             gestrichelt = true;
             start = ein + (st - ein) / 2;
         } else if (bremse == 0) {
-            hinweis = Tr.tr("Bremsposition 0: Bremsen ab dem Melder bei der Einfahrt.");
+            hinweis = Tr.tr("Bremsposition ist 0 (empfohlen): Bremsen ab dem Melder bei der Einfahrt.");
             start = ein;
         } else {
             start = bremse > 0 ? bremse : laenge + bremse;
-            hinweis = Tr.tr("Bremsposition {0}", cm(start));
+            hinweis = Tr.tr("Bremsposition {0} (nicht empfohlen)", cm(start));
         }
         if (stopp == null || stopp == 0) {
             hinweis += "  " + Tr.tr("Stopp-Position nicht gesetzt (Zug hält am Blockende).");
@@ -212,7 +236,7 @@ public final class BlockAnzeiger {
         g.setFont(Font.font(null, FontWeight.BOLD, 12));
         g.fillText(titel, x0, y - 34);
         g.setFont(Font.font(11));
-        g.fillText(hinweis, x0 + 170, y - 34);
+        g.fillText(hinweis, x0 + 190, y - 34);
 
         double xe = xAuf.applyAsDouble(ein);
         double xb = xAuf.applyAsDouble(start);
@@ -262,21 +286,34 @@ public final class BlockAnzeiger {
 }
 
     /**
-     * Vergleich je Fahrtrichtung: zwei Balken, die an der Stopp-Position enden. Oben der Bedarf bis zum Halt aus der
-     * Bremsgeschwindigkeit (muss passen), darunter der Bedarf aus „Halt erwarten“ mit der Trägheit der Lok.
-     * Ragt ein Balken über den Bremsbeginn hinaus, wird der Überhang rot.
+     * Vergleich je Fahrtrichtung: zwei Balken, die an der Stopp-Position enden (Anwender 12.12.2026: genauer
+     * beschriftet).
+     * <ul>
+     *   <li>Grün: Anhalteweg aus der Bremsgeschwindigkeit bis zum Stopp (Bremsweg + Reaktion + Offset). Dieser
+     *       letzte Abschnitt muss in den Block passen.</li>
+     *   <li>Blau: Bremsweg aus „Halt erwarten“ nur mit der Trägheit der Lok, also ohne stärkeres Bremsen.</li>
+     * </ul>
+     * Was über den Bremsbeginn hinausragt, fehlt und ist rot. Der rote Teil endet mit Abstand zum Fensterrand; ist er
+     * länger, zeigt ein Bruchzeichen die Kürzung an.
      */
     private static void vergleich(GraphicsContext g, Bremsweg.Fall f, java.util.function.DoubleUnaryOperator xAuf,
                                   double mass, double y, Color schrift) {
+        double vb = Math.min(f.e().vb(), f.e().v());
         String[] texte = {
-                Tr.tr("Halt aus {0} km/h: {1}", zahl0(Math.min(f.e().vb(), f.e().v())), cm(f.bedarfStopp())),
-                Tr.tr("Einfahrt mit {0} km/h, Trägheit der Lok: {1}", zahl0(f.e().v()), cm(f.bedarf()))};
+                Tr.tr("Grün: Anhalteweg aus der Bremsgeschwindigkeit {0} km/h bis zum Stopp = {1} (Bremsweg {2} + "
+                        + "Reaktion {3} + Offset {4})", zahl0(vb), cm(f.bedarfStopp()), cm(f.wegVb()),
+                        cm(f.reaktionVb()), cm(f.e().offset())),
+                Tr.tr("Blau: Bremsweg aus „Halt erwarten“ {0} km/h nur mit der Trägheit der Lok = {1} (Bremsweg {2} + "
+                        + "Reaktion {3} + Offset {4})", zahl0(f.e().v()), cm(f.bedarf()), cm(f.weg()), cm(f.reaktion()),
+                        cm(f.e().offset()))};
         double[] bedarf = {f.bedarfStopp(), f.bedarf()};
         double xs = xAuf.applyAsDouble(f.stopp());
         double xb = xAuf.applyAsDouble(f.bremsbeginn());
         double richtung = Math.signum(xs - xb) == 0 ? 1 : Math.signum(xs - xb);
+        double links = 24;
+        double rechts = BREITE - 24;
         for (int i = 0; i < 2; i++) {
-            double yy = y + 12 + i * 30;
+            double yy = y + 14 + i * 40;
             double lang = bedarf[i] * mass;
             double xa = xs - richtung * lang;
             double platz = Math.abs(xs - xb);
@@ -285,27 +322,42 @@ public final class BlockAnzeiger {
             double xg = xs - richtung * gruenLang;
             g.setFill(Color.web(i == 0 ? "#b9dcb0" : "#cfe2f7"));
             g.fillRect(Math.min(xg, xs), yy, Math.abs(xs - xg), 10);
+            double xaK = Math.max(links, Math.min(rechts, xa));
+            boolean gekuerzt = Math.abs(xaK - xa) > 0.5;
             if (zuKurz) {
                 g.setFill(Color.web("#f2a7a7"));
-                double xr0 = xb;
-                double xr1 = xa;
-                g.fillRect(Math.min(xr0, xr1), yy, Math.abs(xr1 - xr0), 10);
-                // Toleranz 20 %: gestrichelter Rahmen um den unsicheren Teil
+                g.fillRect(Math.min(xb, xaK), yy, Math.abs(xaK - xb), 10);
                 g.setStroke(Color.web("#d64545"));
                 g.setLineDashes(3, 3);
-                g.strokeRect(Math.min(xr0, xr1), yy, Math.abs(xr1 - xr0), 10);
+                g.strokeRect(Math.min(xb, xaK), yy, Math.abs(xaK - xb), 10);
                 g.setLineDashes((double[]) null);
+                if (gekuerzt) {
+                    // Bruchzeichen: der fehlende Teil ist länger als der Platz bis zum Fensterrand
+                    g.setStroke(Color.web("#d64545"));
+                    g.setLineWidth(1.5);
+                    for (double d : new double[]{0, 5}) {
+                        double xx = xaK + (xa < xaK ? 1 : -1) * (d + 2);
+                        g.strokeLine(xx - 3, yy + 13, xx + 3, yy - 3);
+                    }
+                    g.setLineWidth(1);
+                }
+                // Beschriftung des roten Teils unter dem Balken
+                g.setFill(Color.web("#c62828"));
+                g.setFont(Font.font(null, FontWeight.BOLD, 10));
+                g.setTextAlign(xb > xaK ? TextAlignment.LEFT : TextAlignment.RIGHT);
+                g.fillText(Tr.tr("Rot: fehlen {0} vor dem Bremsbeginn{1}", cm(bedarf[i] - f.platz()),
+                        gekuerzt ? Tr.tr(" (gekürzt gezeichnet)") : ""), xb > xaK ? xaK : xaK, yy + 22);
             }
             g.setStroke(Color.web("#6b7280"));
-            g.strokeRect(Math.min(xa, xs), yy, Math.abs(xs - xa), 10);
-            g.setFill(schrift);
-            g.setFont(Font.font(10));
-            g.setTextAlign(TextAlignment.LEFT);
+            g.strokeRect(Math.min(xaK, xs), yy, Math.abs(xs - xaK), 10);
             boolean toleranz = zuKurz && bedarf[i] * (1 - Bremsweg.TOLERANZ) <= f.platz();
             String zusatz = !zuKurz ? "  –  " + Tr.tr("Reserve {0}", cm(f.platz() - bedarf[i]))
                     : toleranz ? "  –  " + Tr.tr("knapp, fehlen {0} (innerhalb der Toleranz)", cm(bedarf[i] - f.platz()))
                     : "  –  " + Tr.tr("fehlen {0}", cm(bedarf[i] - f.platz()));
-            g.fillText(texte[i] + zusatz, 70, yy - 3);
+            g.setFill(schrift);
+            g.setFont(Font.font(10));
+            g.setTextAlign(TextAlignment.LEFT);
+            g.fillText(texte[i] + zusatz, links, yy - 4, rechts - links);
         }
     }
 

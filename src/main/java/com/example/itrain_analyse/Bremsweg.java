@@ -45,7 +45,7 @@ public final class Bremsweg {
     /** Lok mit den Werten der Trägheitssimulation. */
     public record Lok(String name, TreeMap<Integer, Double> profil, Double verzoegerungMs, int schritt,
                       double reaktionMs, double offsetVorn, double offsetHinten, boolean offsetEingetragen,
-                      Double limit) {
+                      Double limit, Double beschleunigungMs, int beschleunigungSchritt) {
 
         public boolean rechenbar() {
             return profil.size() > 1 && verzoegerungMs != null && verzoegerungMs > 0;
@@ -142,7 +142,34 @@ public final class Bremsweg {
 
     /** Gesamtergebnis der Anlage. */
     public record Ergebnis(double massstab, boolean ab606, Map<String, List<Richtung>> bloecke, List<String> ohneProfil,
-                           Blockplan plan) {
+                           Blockplan plan, Map<String, Double> global, Map<String, XmlNode> blockKnoten,
+                           Map<String, String[]> weichenTempo) {
+
+        /** Geschwindigkeit einer Kategorie für ein Blockende (wie in der Rechnung). */
+        public double tempo(String block, Seite seite, String art) {
+            return speed(global, blockKnoten.get(block), seite == null ? null : seite.xml, art);
+        }
+
+        /**
+         * Woher eine Geschwindigkeit kommt: aus der Fahrtrichtung des Blocks, aus dem Block, aus den Einstellungen
+         * des Programms oder die Vorgabe des Programms.
+         */
+        public String quelle(String block, Seite seite, String art) {
+            XmlNode b = blockKnoten.get(block);
+            if (b != null) {
+                XmlNode r = seite == null ? null : b.findChild(seite.xml);
+                XmlNode rs = r == null ? null : r.findChild("speeds");
+                if (rs != null && rs.getAttribute(art) != null) {
+                    return Tr.tr("im Block, Richtung „{0}“", seite == Seite.NEXT ? Tr.tr("Nächste") : Tr.tr("Vorherige"));
+                }
+                for (XmlNode c : b.getChildren()) {
+                    if ("speeds".equals(c.getTagName()) && c.getAttribute("state") == null && c.getAttribute(art) != null) {
+                        return Tr.tr("im Block");
+                    }
+                }
+            }
+            return global.containsKey(art) ? Tr.tr("im Programm (Einstellungen)") : Tr.tr("Vorgabe des Programms");
+        }
         public List<Richtung> richtungen(String block) {
             return bloecke.getOrDefault(block, List.of());
         }
@@ -337,7 +364,9 @@ public final class Bremsweg {
                 ergebnis.put(b.name, rl);
             }
         }
-        return new Ergebnis(massstab, ab606, ergebnis, ohneProfil, plan);
+        Map<String, String[]> weichenTempo = new HashMap<>();
+        weichen(ci, weichenTempo);
+        return new Ergebnis(massstab, ab606, ergebnis, ohneProfil, plan, global, blockKnoten, weichenTempo);
     }
 
     /** Rechnet einen Fall; {@code ausRoute} = der Zug fährt den Block laut Route an (sonst nur Anmerkung). */
@@ -435,7 +464,37 @@ public final class Bremsweg {
         }
         XmlNode sl = l.findChild("speed-limit");
         Double limit = sl == null ? null : zahl(sl.getAttribute("value"), 0);
-        return new Lok(l.getAttribute("name"), profil, verz, schritt, reak, off, offHinten, o != null, limit == null || limit <= 0 ? null : limit);
+        // Beschleunigung nur zur Anzeige (geht nicht in die Bremsrechnung ein)
+        XmlNode acc = l.findChild("acceleration");
+        Double besch = acc == null ? null : zahl(acc.getAttribute("delay"), 0);
+        if (acc != null && "s".equals(acc.getAttribute("unit"))) {
+            besch = besch * 1000;
+        }
+        int beschSchritt = acc == null ? 1 : (int) Math.max(1, zahl(acc.getAttribute("step"), 1));
+        return new Lok(l.getAttribute("name"), profil, verz, schritt, reak, off, offHinten, o != null,
+                limit == null || limit <= 0 ? null : limit, besch, beschSchritt);
+    }
+
+    /** Eingetragene Geschwindigkeiten der Weichen: Name → {gerade, Abzweig} (Rohwerte aus &lt;speeds&gt;). */
+    private static void weichen(XmlNode n, Map<String, String[]> out) {
+        if (n == null) {
+            return;
+        }
+        for (XmlNode c : n.getChildren()) {
+            if ("turnout".equals(c.getTagName()) && c.getAttribute("name") != null && c.findChild("speeds") != null) {
+                String[] w = new String[2];
+                for (XmlNode sp : c.findChild("speeds").getChildren()) {
+                    if ("straight".equals(sp.getAttribute("state"))) {
+                        w[0] = sp.getAttribute("value");
+                    } else if ("branch".equals(sp.getAttribute("state"))) {
+                        w[1] = sp.getAttribute("value");
+                    }
+                }
+                out.put(c.getAttribute("name"), w);
+            } else if (!"blocks".equals(c.getTagName())) {
+                weichen(c, out);
+            }
+        }
     }
 
     private static void bloeckeIn(XmlNode n, Set<String> out) {
