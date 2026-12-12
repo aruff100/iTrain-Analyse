@@ -927,9 +927,28 @@ public final class BlockplanLeser {
                 linkPaare.add(haupt.get(haupt.size() - 1));
                 linkPaare.add(hinten[1]);
             }
+            // Weitere Teile des Blocks mit eigenem Blocksymbol (z. B. hinter einem Link, Walter BL39 oben links)
+            List<Lage> teile = new ArrayList<>();
+            for (List<int[]> st : striche) {
+                if (st == haupt || st.stream().noneMatch(symbol::contains)) {
+                    continue;
+                }
+                List<Blockplan.Symbol> ts = new ArrayList<>();
+                int g0 = -1;
+                for (int i = 0; i <= st.size(); i++) {
+                    boolean sym = i < st.size() && symbol.contains(st.get(i));
+                    if (sym && g0 < 0) {
+                        g0 = i;
+                    } else if (!sym && g0 >= 0) {
+                        ts.add(new Blockplan.Symbol(g0, i - 1, symbolRichtung.get(st.get(g0))));
+                        g0 = -1;
+                    }
+                }
+                teile.add(new Lage(st, ts.get(0).start(), ts.get(0).ende(), ts.get(0).richtung(), List.of(), ts));
+            }
             return new Lage(haupt, bs, be, symbole.isEmpty() ? richtung : symbole.get(0).richtung(),
                     List.copyOf(kacheln), List.copyOf(symbole), vorn == null ? null : vorn[0],
-                    hinten == null ? null : hinten[0], linkPaare);
+                    hinten == null ? null : hinten[0], linkPaare, teile);
         }
     }
 

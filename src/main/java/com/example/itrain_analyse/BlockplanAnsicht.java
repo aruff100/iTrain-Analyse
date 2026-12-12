@@ -15,7 +15,6 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
-import javafx.scene.shape.Line;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Polyline;
 import javafx.scene.shape.Rectangle;
@@ -258,17 +257,6 @@ public final class BlockplanAnsicht {
             if (l == null) {
                 continue;
             }
-            // Teile eines Blocks, die über Links verbunden sind: gestrichelte Linie zwischen den beiden Kreisen
-            for (int i = 0; i + 1 < l.links().size(); i += 2) {
-                int[] la = l.links().get(i);
-                int[] lb = l.links().get(i + 1);
-                Line ll = new Line(px(la[0]), px(la[1]), px(lb[0]), px(lb[1]));
-                ll.setStroke(verbindung);
-                ll.setStrokeWidth(1.2);
-                ll.getStrokeDashArray().setAll(3.0, 4.0);
-                ll.setMouseTransparent(true);
-                flaeche.getChildren().add(ll);
-            }
             for (double[] k : l.striche()) {
                 flaeche.getChildren().add(linie(k, gleis, 3));
                 for (int i = 0; i + 1 < k.length; i += 2) {
@@ -320,8 +308,21 @@ public final class BlockplanAnsicht {
                 }
                 continue;
             }
+            // Teile mit eigenem Blocksymbol (z. B. hinter einem Link) bekommen ebenfalls einen Kasten
+            List<Object[]> symbole = new ArrayList<>();
             for (Blockplan.Symbol sym : l.alleSymbole()) {
-                double[] m = l.mitte(sym);
+                symbole.add(new Object[]{l, sym, true});
+            }
+            for (Lage t : l.teile()) {
+                for (Blockplan.Symbol sym : t.alleSymbole()) {
+                    symbole.add(new Object[]{t, sym, false});
+                }
+            }
+            for (Object[] eintrag : symbole) {
+                Lage lt = (Lage) eintrag[0];
+                Blockplan.Symbol sym = (Blockplan.Symbol) eintrag[1];
+                boolean hauptTeil = (Boolean) eintrag[2];
+                double[] m = lt.mitte(sym);
                 // Block auf einer Drehscheibe: Kasten genau in die Mitte der Scheibe
                 for (Blockplan.Drehscheibe ds : plan.drehscheiben(gleisbild)) {
                     if (Math.abs(ds.x() - m[0]) <= 0.6 && Math.abs(ds.y() - m[1]) <= 0.6) {
@@ -330,7 +331,7 @@ public final class BlockplanAnsicht {
                 }
                 Text mass = new Text(b.name);
                 mass.setFont(Font.font(null, FontWeight.BOLD, 11));
-                double laenge = Math.max(l.symbolZellen(sym) * ZELLE, mass.getLayoutBounds().getWidth() + 14);
+                double laenge = Math.max(lt.symbolZellen(sym) * ZELLE, mass.getLayoutBounds().getWidth() + 14);
                 boolean waag = sym.waagerecht();
                 double w = waag ? laenge : KASTEN_HOEHE;
                 double h = waag ? KASTEN_HOEHE : laenge;
@@ -338,8 +339,10 @@ public final class BlockplanAnsicht {
                 String r = sym.richtung() == null ? "E" : sym.richtung();
                 boolean umgekehrt = waag ? r.contains("W") : "N".equals(r);
                 richtungsPfeil(b, px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, umgekehrt);
-                endenBeschriften(px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, umgekehrt);
-                if (!b.melderListe.isEmpty()) {
+                if (hauptTeil) {
+                    endenBeschriften(px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, umgekehrt);
+                }
+                if (hauptTeil && !b.melderListe.isEmpty()) {
                     // Melder in Fahrrichtung prev → next; die Kette läuft in Richtung des Blocksymbols
                     melderLeiste(b, px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, umgekehrt);
                 }

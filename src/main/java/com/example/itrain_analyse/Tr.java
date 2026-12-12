@@ -53,6 +53,7 @@ final class Tr {
                 "fehlen {0}", "missing {0}",
                 "knapp, fehlen {0} (innerhalb der Toleranz)", "tight, missing {0} (within tolerance)",
                 "Reserve {0}", "reserve {0}",
+                "Reserve im Block {0}", "reserve in the block {0}",
                 "Vorherige", "Previous",
                 "Nächste", "Next",
                 "Fahrt nach „Nächste“ →", "Travel to “Next” →",

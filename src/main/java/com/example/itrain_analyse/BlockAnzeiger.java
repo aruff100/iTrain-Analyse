@@ -410,6 +410,16 @@ public final class BlockAnzeiger {
             boolean hinweis = i == 0 && f.bedarfStopp() * (1 - Bremsweg.TOLERANZ) > f.platz();
             Color teil = Color.web(hinweis ? "#f2a7a7" : "#f8cf8f");
             Color rahmen = Color.web(hinweis ? "#d64545" : "#c47a2c");
+            // Rahmen = ganzer Block (Anwender 12.12.2026): so sieht man, wo der Balken im Block liegt und dass er am
+            // wirksamen Halt endet (Stopp-Position oder Grenzzeichen); links davon die Reserve im Block
+            double bx0 = RAND;
+            double bx1 = BREITE - RAND;
+            g.setFill(Color.web("#ffffff", 0.0));
+            g.setStroke(Color.web("#b8bec6"));
+            g.setLineWidth(1);
+            g.setLineDashes(2, 2);
+            g.strokeRect(bx0, yy - 2, bx1 - bx0, 14);
+            g.setLineDashes((double[]) null);
             double lang = bedarf[i] * mass;
             double xa = xs - richtung * lang;
             double platz = Math.abs(xs - xb);
@@ -462,7 +472,7 @@ public final class BlockAnzeiger {
             int vMax = i == 0 ? f.vMaxBremse() : f.vMaxEinfahrt();
             String bis = vMax > 0 ? "  –  " + Tr.tr(i == 0 ? "passt bis Bremse {0} km/h" : "passt bis Einfahrt {0} km/h",
                     vMax) : "";
-            String zusatz = !zuKurz ? "  –  " + Tr.tr("Reserve {0}", cm(f.platz() - bedarf[i])) + bis
+            String zusatz = !zuKurz ? "  –  " + Tr.tr("Reserve im Block {0}", cm(f.platz() - bedarf[i])) + bis
                     : toleranz ? "  –  " + Tr.tr("knapp, fehlen {0} (innerhalb der Toleranz)", cm(bedarf[i] - f.platz()))
                     : "  –  " + Tr.tr("fehlen {0}", cm(bedarf[i] - f.platz()));
             g.setFill(schrift);

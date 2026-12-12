@@ -79,11 +79,11 @@ public final class Blockplan {
     }
 
     public record Lage(List<int[]> zellen, int blockStart, int blockEnde, String richtung, List<double[]> striche,
-                       List<Symbol> symbole, int[] ersatzPrev, int[] ersatzNext, List<int[]> links) {
+                       List<Symbol> symbole, int[] ersatzPrev, int[] ersatzNext, List<int[]> links, List<Lage> teile) {
 
         public Lage(List<int[]> zellen, int blockStart, int blockEnde, String richtung, List<double[]> striche,
                     List<Symbol> symbole) {
-            this(zellen, blockStart, blockEnde, richtung, striche, symbole, null, null, List.of());
+            this(zellen, blockStart, blockEnde, richtung, striche, symbole, null, null, List.of(), List.of());
         }
         /**
          * Alle Blocksymbole dieses Blocks (iTrain erlaubt mehrere in einem Block, z. B. an beiden Enden
