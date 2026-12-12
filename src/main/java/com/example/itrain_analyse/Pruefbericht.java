@@ -64,6 +64,7 @@ public final class Pruefbericht {
                         + "the rule-based checks. Actions, relationships, extra 3 signals and explanations come "
                         + "from the extended analysis by the AI. Page references refer to the German PDF manual "
                         + "iTrain 6.0 (252 pages).");
+        kasten(String.join("\n", Vorpruefung.zuerst(e)));
         ueberschrift(de ? "Eingangscheck" : "Entry check");
         List<List<String>> ec = new ArrayList<>();
         for (String[] z : e.eingangscheck()) {
@@ -166,7 +167,7 @@ public final class Pruefbericht {
         }
         if (keiner) {
             absatz(stufe == 0 ? (de ? "Keine Anmerkungen." : "No notes.")
-                    : (de ? "Alles in Ordnung, ohne Befund." : "All in order, no findings."), normal, 10, 6);
+                    : (de ? "In dieser Stufe kein Befund." : "No findings in this stage."), normal, 10, 6);
         }
         return nr;
     }
@@ -381,6 +382,10 @@ public final class Pruefbericht {
                 case 0x2714, 0x2713 -> "OK";
                 case 0x26A0 -> "!";
                 case '\t' -> " ";
+                // Zeilenumbrüche erhalten: umbrechen() teilt danach in Absätze ("So ändern Sie es:" steht sonst als
+                // "??So ändern Sie es:?" mitten im Text, Prüfbericht Ralph, Forum t=30703)
+                case '\n' -> "\n";
+                case '\r' -> "";
                 default -> null;
             };
             if (ersatz != null) {

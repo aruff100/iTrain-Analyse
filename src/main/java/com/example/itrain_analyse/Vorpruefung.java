@@ -110,8 +110,11 @@ public final class Vorpruefung {
         if (bahnsteige) {
             bt = v.bahnsteige(bh);
         }
+        v.verknuepfeBlockverbindungen();
         List<Befund> sortiert = new ArrayList<>(v.befunde);
-        sortiert.sort(Comparator.comparingInt((Befund b) -> b.stufe() == 0 ? 9 : b.stufe()));
+        // je Stufe zuerst die Fehler, dann Hinweise (Forum t=30703: Ralph übersah Fehler Nr. 6 zwischen Hinweisen)
+        sortiert.sort(Comparator.comparingInt((Befund b) -> b.stufe() == 0 ? 9 : b.stufe())
+                .thenComparingInt(b -> b.art().ordinal()));
         return new Ergebnis(deutsch, a.datei, a.version, v.eingangscheck(), sortiert, v.ohne, zt, zh, bt, bh,
                 routen);
     }
@@ -607,12 +610,17 @@ public final class Vorpruefung {
                     t("Bei " + summen.size() + " Blöcken sind die Rückmelder zusammen länger als der Block, oder "
                             + "bei drei und mehr Rückmeldern fehlen Positionen und die Summe der Melderlängen passt "
                             + "nicht zur Blocklänge; dann trägt „Ausfüllen“ die Positionen nicht ein. Kürzere "
-                            + "Belegtabschnitte oder Kontaktgleise in einem längeren Block sind kein Befund.",
+                            + "Belegtabschnitte oder Kontaktgleise in einem längeren Block sind kein Befund. Bei "
+                            + "Kontaktgleisen mit nicht gemeldeten Abschnitten dazwischen (oft 3-Leiter) die Positionen "
+                            + "von Hand eintragen; „Ausfüllen“ geht dort nicht. „Automatisches Ausfüllen“ der "
+                            + "Blockeinstellungen ist davon nicht betroffen.",
                             "For " + summen.size() + " blocks the feedbacks together are longer than the block, or "
                                     + "with three or more feedbacks positions are missing and the sum of the feedback "
                                     + "lengths does not match the block length; then “Fill” does not enter the "
                                     + "positions. Shorter occupancy sections or contact tracks in a longer block are "
-                                    + "not a finding."), "S. 115–116", false,
+                                    + "not a finding. With contact tracks and unreported sections between them (often "
+                                    + "3-rail) enter the positions by hand; “Fill” does not work there. “Automatic "
+                                    + "fill” of the block settings is not affected."), "S. 115–116", false,
                     new Tabelle(List.of(t("Block", "Block"), t("Block (cm)", "Block (cm)"),
                             t("Summe Melder (cm)", "Sum feedbacks (cm)"), t("Rückmelder", "Feedbacks")), summen));
         }
@@ -632,10 +640,14 @@ public final class Vorpruefung {
             befund(2, Art.HINWEIS, t("Blockverbindung nur in einer Richtung", "Block connection in one direction only"),
                     t("Ein Block nennt in einer Richtung einen Nachbarblock, der Nachbarblock nennt ihn aber nicht "
                             + "zurück. Meist fehlt die Verbindung auf einer Seite oder führt zum falschen Block. Bei "
-                            + "Drehscheiben vermutlich ohne Bedeutung.",
+                            + "Drehscheiben vermutlich ohne Bedeutung. Routen über diese Verbindung sind dann nicht "
+                            + "möglich. Handlung: im Gleisbildeditor „Verknüpfen“ (Magnet) und danach in beiden "
+                            + "Blöcken „Automatisches Ausfüllen“.",
                             "A block names a neighbouring block in one direction, but the neighbour does not name it "
                                     + "back. Usually the connection is missing on one side or leads to the wrong "
-                                    + "block. Probably irrelevant for turntables."), "S. 120", true,
+                                    + "block. Probably irrelevant for turntables. Routes over this connection are then "
+                                    + "not possible. Action: “Connect” (magnet) in the track plan editor, then "
+                                    + "“Automatic fill” in both blocks."), "S. 120", true,
                     new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction"),
                             t("nennt als Nachbarn", "names as neighbour"), t("Gegenseite", "Other side")),
                             einseitig));
@@ -2149,6 +2161,7 @@ public final class Vorpruefung {
             sb.append(z[0]).append(": ").append(z[1]).append('\n');
         }
         sb.append('\n').append(de ? "BEFUNDE\n" : "FINDINGS\n");
+        zuerst(e).forEach(z -> sb.append(z).append('\n'));
         if (e.befunde().isEmpty()) {
             sb.append(de ? "Keine.\n" : "None.\n");
         }
@@ -2196,6 +2209,9 @@ public final class Vorpruefung {
         StringBuilder sb = new StringBuilder();
         if (e.befunde().isEmpty()) {
             sb.append(de ? "Keine Befunde.\n" : "No findings.\n");
+        } else {
+            zuerst(e).forEach(z -> sb.append(z).append('\n'));
+            sb.append('\n');
         }
         int nr = 0;
         for (Befund b : e.befunde()) {
@@ -2479,14 +2495,23 @@ public final class Vorpruefung {
             befund(2, Art.FEHLER, t("Weiche innerhalb eines Blocks", "Turnout inside a block"),
                     t("Im Gleisbild liegen diese Weichen zwischen Gleisen derselben Blockgruppe. Das Handbuch "
                             + "verlangt, dass Weichen nicht zu einem Block gehören und immer die Grenze zwischen "
-                            + "zwei Blöcken bilden; sonst stimmen Belegung, Reservierung und Freigabe nicht. "
-                            + "Handlung: Blockgruppe im Gleisbildeditor so aufteilen, dass jede Weiche zwischen zwei "
-                            + "Blöcken liegt, und die Blockverbindungen neu ausfüllen.",
+                            + "zwei Blöcken bilden; sonst stimmen Belegung, Reservierung und Freigabe nicht. Oft "
+                            + "gehört nur ein einzelnes Element hinter der Weiche zur Blockgruppe, z. B. ein Signal "
+                            + "oder Gleisstück: iTrain lässt den Block dann erst dort enden und erkennt den Abzweig der "
+                            + "Weiche nicht mehr als Verbindung, die Blockverbindung fehlt (Forum, Martin Hornis). "
+                            + "Handlung: im Gleisbildeditor das Element hinter der Weiche aus der Blockgruppe nehmen "
+                            + "bzw. die Gruppe so aufteilen, dass jede Weiche zwischen zwei Blöcken liegt; dann "
+                            + "„Verknüpfen“ (Magnet) und in den Blöcken „Automatisches Ausfüllen“.",
                             "In the track plan these turnouts lie between tracks of the same block group. The manual "
                                     + "requires that turnouts do not belong to a block and always form the border "
-                                    + "between two blocks; otherwise occupancy, reservation and release are wrong. "
-                                    + "Action: split the block group in the track plan editor so that every turnout "
-                                    + "lies between two blocks, and fill in the block connections again."),
+                                    + "between two blocks; otherwise occupancy, reservation and release are wrong. Often "
+                                    + "only a single element behind the turnout belongs to the block group, e.g. a "
+                                    + "signal or track: iTrain then lets the block end there and no longer recognises "
+                                    + "the branch of the turnout as a connection; the block connection is missing "
+                                    + "(forum, Martin Hornis). Action: in the track plan editor remove the element "
+                                    + "behind the turnout from the block group or split the group so that every turnout "
+                                    + "lies between two blocks; then “Connect” (magnet) and “Automatic fill” in the "
+                                    + "blocks."),
                     "S. 107", false, tab);
         }
         Map<String, Set<String>> ohneBlock = new TreeMap<>();
@@ -2502,12 +2527,13 @@ public final class Vorpruefung {
                             + "liegen dahinter Gleise zwischen Weichen, die zu keinem Block gehören, oder die Weichen "
                             + "führen im Kreis zurück; für iTrain kann das wie ein Kurzschluss wirken. Ein Stumpfgleis "
                             + "ist damit nicht gemeint. Handlung: zwischen den Weichen einen Block mit mindestens "
-                            + "einem Rückmelder anlegen und die Blockverbindungen neu ausfüllen.",
+                            + "einem Rückmelder anlegen, dann „Verknüpfen“ (Magnet) und in den Blöcken „Automatisches "
+                            + "Ausfüllen“.",
                             "In the block connections a path ends at this turnout without a following block. Usually "
                                     + "there are tracks between turnouts that belong to no block, or the turnouts lead "
                                     + "back in a loop; for iTrain this can act like a short circuit. A dead-end track is "
-                                    + "not meant. Action: create a block with at least one feedback between the turnouts "
-                                    + "and fill in the block connections again."),
+                                    + "not meant. Action: create a block with at least one feedback between the turnouts, "
+                                    + "then “Connect” (magnet) and “Automatic fill” in the blocks."),
                     "S. 107; Forum (Xander Berkhout)", true,
                     tab);
         }
@@ -2527,6 +2553,88 @@ public final class Vorpruefung {
                             + liste(doppelt) + ".", "Forum (Xander Berkhout)", false,
                     null);
         }
+    }
+
+    /**
+     * Weiche im Block und einseitige Blockverbindung am selben Block hängen meist zusammen (Forum t=30703, Ralph:
+     * Signal hinter der Weiche in der Blockgruppe). Beide Befunde nennen sich dann gegenseitig und rücken in
+     * Stufe 1, weil Routen über diese Verbindung nicht möglich sind.
+     */
+    void verknuepfeBlockverbindungen() {
+        String tWeiche = t("Weiche innerhalb eines Blocks", "Turnout inside a block");
+        String tEinseitig = t("Blockverbindung nur in einer Richtung", "Block connection in one direction only");
+        Befund w = befunde.stream().filter(b -> b.titel().equals(tWeiche)).findFirst().orElse(null);
+        Befund e = befunde.stream().filter(b -> b.titel().equals(tEinseitig)).findFirst().orElse(null);
+        if (w == null || e == null || w.tabelle() == null || e.tabelle() == null) {
+            return;
+        }
+        Set<String> bloecke = new TreeSet<>();
+        w.tabelle().zeilen().forEach(z -> bloecke.add(z.get(0)));
+        List<String> paare = new ArrayList<>();
+        for (List<String> z : e.tabelle().zeilen()) {
+            String nachbar = z.get(2).replaceAll(" \\(.*\\)$", "");
+            if (bloecke.contains(z.get(0)) || bloecke.contains(nachbar)) {
+                paare.add(z.get(0) + " – " + nachbar);
+            }
+        }
+        if (paare.isEmpty()) {
+            return;
+        }
+        String folge = t("\n\nZusammenhang: Die fehlende Verbindung " + String.join(", ", paare) + " ist vermutlich "
+                + "eine Folge der Weiche im Block (siehe „" + tWeiche + "“). Zuerst die Blockgruppe korrigieren.",
+                "\n\nRelation: the missing connection " + String.join(", ", paare) + " is probably a consequence of "
+                        + "the turnout inside the block (see “" + tWeiche + "”). Correct the block group first.");
+        String ursache = t("\n\nFolge: Dadurch fehlt die Blockverbindung " + String.join(", ", paare) + " (siehe „"
+                + tEinseitig + "“); Routen darüber sind nicht möglich.", "\n\nConsequence: this is why the block "
+                + "connection " + String.join(", ", paare) + " is missing (see “" + tEinseitig + "”); routes over it "
+                + "are not possible.");
+        // Ursache vor der Folge, und der Zusammenhang vor „So ändern Sie es“
+        int iw = befunde.indexOf(w);
+        int ie = befunde.indexOf(e);
+        Befund nw = new Befund(1, w.art(), w.titel(), vorAenderung(w.text(), ursache), w.quelle(), w.vermutlich(),
+                w.tabelle());
+        Befund ne = new Befund(1, Art.FEHLER, e.titel(), vorAenderung(e.text(), folge), e.quelle(), e.vermutlich(),
+                e.tabelle());
+        befunde.set(Math.min(iw, ie), nw);
+        befunde.set(Math.max(iw, ie), ne);
+    }
+
+    private String vorAenderung(String text, String zusatz) {
+        String marke = "\n\n" + (de ? "So ändern Sie es:" : "How to change it:");
+        int i = text.indexOf(marke);
+        return i < 0 ? text + zusatz : text.substring(0, i) + zusatz + text.substring(i);
+    }
+
+    /**
+     * Kurzfassung oben im Bericht: Anzahl je Art und die Fehler mit Nummer (Forum t=30703: Ralph hat die Fehler
+     * Nr. 3 und 6 zwischen den Hinweisen nicht gesehen).
+     */
+    public static List<String> zuerst(Ergebnis e) {
+        boolean de = e.deutsch();
+        List<String> l = new ArrayList<>();
+        long f = e.anzahl(Art.FEHLER);
+        long h = e.anzahl(Art.HINWEIS);
+        long a = e.anzahl(Art.ANMERKUNG);
+        l.add(de ? "Ergebnis: " + f + " Fehler, " + h + " Hinweise, " + a + " Anmerkungen."
+                : "Result: " + f + " errors, " + h + " warnings, " + a + " notes.");
+        if (f == 0) {
+            l.add(de ? "Keine Fehler. Die Hinweise der Reihe nach abarbeiten." : "No errors. Work through the warnings "
+                    + "in order.");
+            return l;
+        }
+        l.add(de ? "Zuerst beheben:" : "Fix first:");
+        int nr = 0;
+        for (Befund b : e.befunde()) {
+            nr++;
+            if (b.art() == Art.FEHLER) {
+                String bsp = b.tabelle() == null || b.tabelle().zeilen().isEmpty() ? ""
+                        : " (" + String.join(", ", b.tabelle().zeilen().get(0).subList(0,
+                        Math.min(2, b.tabelle().zeilen().get(0).size()))) + (b.tabelle().zeilen().size() > 1
+                        ? (de ? " u. a." : " etc.") : "") + ")";
+                l.add("  Nr. " + nr + ": " + b.titel() + bsp);
+            }
+        }
+        return l;
     }
 
     private void befund(int stufe, Art art, String titel, String text, String quelle, boolean vermutlich,
