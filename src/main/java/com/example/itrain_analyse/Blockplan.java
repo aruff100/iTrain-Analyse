@@ -79,7 +79,12 @@ public final class Blockplan {
     }
 
     public record Lage(List<int[]> zellen, int blockStart, int blockEnde, String richtung, List<double[]> striche,
-                       List<Symbol> symbole) {
+                       List<Symbol> symbole, int[] ersatzPrev, int[] ersatzNext, List<int[]> links) {
+
+        public Lage(List<int[]> zellen, int blockStart, int blockEnde, String richtung, List<double[]> striche,
+                    List<Symbol> symbole) {
+            this(zellen, blockStart, blockEnde, richtung, striche, symbole, null, null, List.of());
+        }
         /**
          * Alle Blocksymbole dieses Blocks (iTrain erlaubt mehrere in einem Block, z. B. an beiden Enden
          * einer langen Strecke); mindestens eines.
@@ -122,6 +127,14 @@ public final class Blockplan {
 
         /** Erste Zelle der Strecke = Ende "prev", letzte = Ende "next" (Fahrrichtung des Blocks). */
         public int[] ende(Seite s) {
+            // Liegt ein Ende an einem Link (Gleisverknüpfung), geht der Block am anderen Teil weiter
+            // (Anwender 12.12.2026, Walter BL39: zwei Teile, verbunden über zwei Link-Kreise)
+            if (s == Seite.PREV && ersatzPrev != null) {
+                return ersatzPrev;
+            }
+            if (s == Seite.NEXT && ersatzNext != null) {
+                return ersatzNext;
+            }
             return s == Seite.PREV ? zellen.get(0) : zellen.get(zellen.size() - 1);
         }
     }
@@ -220,6 +233,24 @@ public final class Blockplan {
     }
 
     /** Brückenkacheln (Attribut "layer"): werden über allen anderen Gleisen gezeichnet. */
+    /** Schiebebühnen und Zugmagazine (shift-table) je Gleisbild: {x, y, Breite, Höhe} in Rasterzellen. */
+    final Map<String, List<double[]>> schiebebuehnen = new LinkedHashMap<>();
+    /** Namen von Relais und Schiebebühnen: stehen in Blockverbindungen, sind aber keine Weichen. */
+    final java.util.Set<String> keineWeichen = new java.util.HashSet<>();
+    final java.util.Set<String> schiebebuehnenNamen = new java.util.HashSet<>();
+
+    public List<double[]> schiebebuehnen(String gleisbild) {
+        return schiebebuehnen.getOrDefault(gleisbild, List.of());
+    }
+
+    public boolean keineWeiche(String name) {
+        return keineWeichen.contains(name);
+    }
+
+    public boolean schiebebuehne(String name) {
+        return schiebebuehnenNamen.contains(name);
+    }
+
     public List<double[]> bruecken(String gleisbild) {
         return bruecken.getOrDefault(gleisbild, List.of());
     }

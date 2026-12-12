@@ -15,6 +15,7 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.Line;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Polyline;
 import javafx.scene.shape.Rectangle;
@@ -135,7 +136,8 @@ public final class BlockplanAnsicht {
             }
             boolean anScheibe = plan.drehscheiben(gleisbild).stream()
                     .anyMatch(ds -> ds.name().equals(v.a().block()) || ds.name().equals(v.b().block()));
-            if (anScheibe) {
+            // Über eine Schiebebühne (Zugmagazin) verbunden: die Bühne ist als Rahmen gezeichnet, keine Linien
+            if (anScheibe || v.weichen().stream().anyMatch(plan::schiebebuehne)) {
                 continue;
             }
 
@@ -150,7 +152,8 @@ public final class BlockplanAnsicht {
             }
             // Das Gleis selbst ist gezeichnet; gestrichelt nur, wenn eine Weiche im Gleisbild fehlt
             // oder zwei Blockenden ohne Weiche nicht aneinanderstoßen.
-            boolean vollstaendig = v.weichen().stream().allMatch(weichen::containsKey);
+            // Relais im Weg sind keine Weichen und fehlen deshalb nicht im Gleisbild
+            boolean vollstaendig = v.weichen().stream().allMatch(w -> weichen.containsKey(w) || plan.keineWeiche(w));
             boolean nah = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) <= 2;
             if (vollstaendig && (!v.weichen().isEmpty() || nah)) {
                 continue;
@@ -168,6 +171,20 @@ public final class BlockplanAnsicht {
             p.setStrokeWidth(1.5);
             p.getStrokeDashArray().setAll(5.0, 4.0);
             flaeche.getChildren().add(p);
+        }
+
+        // Schiebebühnen / Zugmagazine als Rahmen (die Gleise darin sind die Blöcke)
+        for (double[] sb : plan.schiebebuehnen(gleisbild)) {
+            Rectangle rahmen = new Rectangle(px(sb[0] - 0.5), px(sb[1] - 0.5), sb[2] * ZELLE, sb[3] * ZELLE);
+            rahmen.setFill(dunkel ? Color.web("#2f2f2f") : Color.web("#f1f3f5"));
+            rahmen.setStroke(gleis);
+            rahmen.setStrokeWidth(3);
+            rahmen.setArcWidth(6);
+            rahmen.setArcHeight(6);
+            rahmen.setMouseTransparent(true);
+            flaeche.getChildren().add(rahmen);
+            maxX = Math.max(maxX, px(sb[0] + sb[2]));
+            maxY = Math.max(maxY, px(sb[1] + sb[3]));
         }
 
         // 2. Freie Gleisstücke (Weichen, Bögen, Verbindungen) und die Strecken der Blöcke wie im Gleisbild
@@ -240,6 +257,17 @@ public final class BlockplanAnsicht {
             Lage l = b.lagen.get(gleisbild);
             if (l == null) {
                 continue;
+            }
+            // Teile eines Blocks, die über Links verbunden sind: gestrichelte Linie zwischen den beiden Kreisen
+            for (int i = 0; i + 1 < l.links().size(); i += 2) {
+                int[] la = l.links().get(i);
+                int[] lb = l.links().get(i + 1);
+                Line ll = new Line(px(la[0]), px(la[1]), px(lb[0]), px(lb[1]));
+                ll.setStroke(verbindung);
+                ll.setStrokeWidth(1.2);
+                ll.getStrokeDashArray().setAll(3.0, 4.0);
+                ll.setMouseTransparent(true);
+                flaeche.getChildren().add(ll);
             }
             for (double[] k : l.striche()) {
                 flaeche.getChildren().add(linie(k, gleis, 3));

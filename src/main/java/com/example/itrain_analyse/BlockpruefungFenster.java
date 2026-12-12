@@ -770,6 +770,15 @@ final class BlockpruefungFenster {
             List<Bremsweg.WeichenAngabe> weg = vorEnde == null ? List.of()
                     : erg.weichenAufWeg(block.name, einfahrt, vorEnde);
             double ermaessigt = vorEnde == null ? 0 : erg.ermaessigt(vorEnde);
+            // Signal am Ende des Vorblocks: die Weichengeschwindigkeit wirkt auf seinen Zustand (Handbuch S. 101)
+            String vorSignal = null;
+            if (vorEnde != null) {
+                XmlNode vk = erg.blockKnoten().get(vorblock);
+                XmlNode vs = vk == null ? null : vk.findChild(vorEnde.seite().xml);
+                XmlNode sg = vs == null ? null : vs.findChild("signal");
+                vorSignal = sg == null || sg.getAttribute("name") == null ? "" : sg.getAttribute("name");
+            }
+            String vorSignalF = vorSignal;
             List<WeichenWahl> weichenWahl = new ArrayList<>();
             VBox weichenBox = new VBox(3);
             Label lWeichenKopf = info(vorblock == null ? "" : weg.isEmpty()
@@ -994,7 +1003,7 @@ final class BlockpruefungFenster {
                 letzteBasis = basis;
                 letzte = f;
                 letzteAenderungen = aenderungen(basis, f, n, vorblock, vorHe, v.getValue(), grenzDatei,
-                        grenz.getValue(), weichenWahl);
+                        grenz.getValue(), weichenWahl, vorSignalF, vorEnde);
                 letzteWeichen = weichenWahl;
                 letzteVorblock = vorblock;
                 letzteVorAlt = vorHe;
@@ -1287,7 +1296,7 @@ final class BlockpruefungFenster {
      */
     private String aenderungen(Bremsweg.Fall alt, Bremsweg.Fall neu, Bremsweg.Eingabe n, String vorblock,
                                double vorHeAlt, double vorHeNeu, double grenzAlt, double grenzNeu,
-                               List<WeichenWahl> weichen) {
+                               List<WeichenWahl> weichen, String vorSignal, Blockplan.Endpunkt vorEnde) {
         Bremsweg.Eingabe a = alt.e();
         String seite = n.nachNext() ? Tr.t("Richtung „Nächste“", "direction “Next”")
                 : Tr.t("Richtung „Vorherige“", "direction “Previous”");
@@ -1321,6 +1330,22 @@ final class BlockpruefungFenster {
                         + "Geschwindigkeit, ", ": length + speed, ") + w.angabe.lageText() + ": "
                         + Bremsweg.WeichenAngabe.codeText(w.code(), w.ermaessigt));
             }
+        }
+        // Weichengeschwindigkeit geändert: das Signal vor der Weiche (Ende des Vorblocks) muss sie anzeigen
+        // (Handbuch S. 101: „wirkt sich auf den Signalzustand vor der Weiche aus“; Anwender 12.12.2026)
+        if (!weichenText.isEmpty() && vorblock != null && vorEnde != null) {
+            String ende = vorEnde.seite() == Blockplan.Seite.NEXT ? Tr.t("„Nächste“", "“Next”")
+                    : Tr.t("„Vorherige“", "“Previous”");
+            vor.add(vorSignal == null || vorSignal.isEmpty()
+                    ? Tr.t("Am Ende " + ende + " ist kein Signal eingetragen: ein Signal mit ermäßigtem Zustand "
+                    + "einrichten (z. B. Hp2 / gelb), damit der Zug die Weichengeschwindigkeit schon vor der Weiche "
+                    + "einhält (Handbuch S. 101)", "No signal is entered at the end " + ende + ": set up a signal with "
+                    + "a restricted state (e.g. Hp2 / yellow) so that the train keeps the turnout speed before the "
+                    + "turnout (manual p. 101)")
+                    : Tr.t("Signal " + vorSignal + " (Ende " + ende + ") muss den ermäßigten Zustand zeigen können "
+                    + "(z. B. Hp2 / gelb); die Weichengeschwindigkeit wirkt auf dieses Signal (Handbuch S. 101)",
+                    "Signal " + vorSignal + " (end " + ende + ") must be able to show the restricted state (e.g. "
+                    + "Hp2 / yellow); the turnout speed acts on this signal (manual p. 101)"));
         }
         List<String> lok = new ArrayList<>();
         if (Math.abs(a.verzMs() - n.verzMs()) > 0.5) {

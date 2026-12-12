@@ -111,6 +111,7 @@ public final class BlockplanLeser {
             }
         }
         leseDrehscheiben(ci);
+        keineWeichen(plan, ci);
         leseGleisbilder(plan, root.findChild("switchboards"));
         leseZuege(plan, ci);
         for (String kat : List.of("stations", "train-routes", "actions")) {
@@ -159,6 +160,23 @@ public final class BlockplanLeser {
      * aufgeführten Zweigs; bei Fahrt gegen die Spitze steht nur ein Zweig mit offset da). Beispiel Thalhausen:
      * &lt;turnout name="SB1/L19" offset="1"&gt; mit einem Kind = Abzweig. -1 = keine Weiche (z. B. Relais).
      */
+    /** Relais und Schiebebühnen sammeln: sie stehen in Blockverbindungen wie Weichen, sind aber keine. */
+    private static void keineWeichen(Blockplan plan, XmlNode n) {
+        if (n == null) {
+            return;
+        }
+        for (XmlNode c : n.getChildren()) {
+            String name = c.getAttribute("name");
+            if (name != null && ("relay".equals(c.getTagName()) || "shift-table".equals(c.getTagName()))) {
+                plan.keineWeichen.add(name);
+                if ("shift-table".equals(c.getTagName())) {
+                    plan.schiebebuehnenNamen.add(name);
+                }
+            }
+            keineWeichen(plan, c);
+        }
+    }
+
     private static void sammle(Blockplan plan, Endpunkt von, XmlNode knoten, List<String> pfad, List<Integer> lagen) {
         boolean weiche = "turnout".equals(knoten.getTagName()) && !pfad.isEmpty();
         int basis = 0;
@@ -303,6 +321,23 @@ public final class BlockplanLeser {
             plan.freieGleise.put(titel, frei);
             List<Blockplan.Drehscheibe> scheiben = new ArrayList<>();
             plan.drehscheiben.put(titel, scheiben);
+            List<double[]> buehnen = new ArrayList<>();
+            plan.schiebebuehnen.put(titel, buehnen);
+            // Schiebebühnen stehen meist in der Ebene <other> (Walter: „Zugmagazin“), mit eigenem <grid>
+            XmlNode andere = sb.findChild("other");
+            if (andere != null) {
+                double gx = 0;
+                double gy = 0;
+                for (XmlNode e : andere.getChildren()) {
+                    if ("grid".equals(e.getTagName())) {
+                        gx = zahl(e.getAttribute("gridX"));
+                        gy = zahl(e.getAttribute("gridY"));
+                    } else if ("shift-table-item".equals(e.getTagName())) {
+                        buehnen.add(new double[]{gx, gy, Math.max(1, zahl(e.getAttribute("gridWidth"))),
+                                Math.max(1, zahl(e.getAttribute("gridHeight")))});
+                    }
+                }
+            }
             XmlNode track = sb.findChild("track");
             if (track == null) {
                 continue;
@@ -317,6 +352,13 @@ public final class BlockplanLeser {
                 String tag = e.getTagName();
                 if ("grid".equals(tag)) {
                     lauf.setze(e, freiStrang, false);
+                    continue;
+                }
+                if ("shift-table-item".equals(tag)) {
+                    // Schiebebühne / Zugmagazin: Fläche merken, als Rahmen gezeichnet (Walter: „Zugmagazin“)
+                    buehnen.add(new double[]{lauf.x, lauf.y, Math.max(1, zahl(e.getAttribute("gridWidth"))),
+                            Math.max(1, zahl(e.getAttribute("gridHeight")))});
+                    freiStrang.bruch();
                     continue;
                 }
                 if (tag.endsWith("-item")) {
@@ -350,6 +392,9 @@ public final class BlockplanLeser {
                         }
                     } else if (item.getTagName().endsWith("-item")) {
                         lauf.kachel(item, s, "turnout".equals(tag) ? e.getAttribute("name") : null, weichen);
+                        if ("link-item".equals(item.getTagName())) {
+                            s.linkMarkieren();
+                        }
                     }
                 }
                 if (!istBlock) {
@@ -784,6 +829,36 @@ public final class BlockplanLeser {
             aktuell = null;
         }
 
+        /** Link-Zellen (Gleisverknüpfung) des Blocks: dort springt das Gleis an eine andere Stelle. */
+        private final java.util.Set<int[]> links = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+        void linkMarkieren() {
+            if (aktuell != null && !aktuell.isEmpty()) {
+                links.add(aktuell.get(aktuell.size() - 1));
+            }
+        }
+
+        /** Freies Ende eines anderen Teils, das über einen Link mit {@code ende} verbunden ist; sonst null. */
+        private int[][] ueberLink(List<int[]> haupt, int[] ende) {
+            if (!links.contains(ende)) {
+                return null;
+            }
+            for (List<int[]> st : striche) {
+                if (st == haupt || st.isEmpty()) {
+                    continue;
+                }
+                int[] a = st.get(0);
+                int[] b = st.get(st.size() - 1);
+                if (links.contains(a) && !links.contains(b)) {
+                    return new int[][]{b, a};
+                }
+                if (links.contains(b) && !links.contains(a)) {
+                    return new int[][]{a, b};
+                }
+            }
+            return null;
+        }
+
         boolean leer() {
             return striche.isEmpty();
         }
@@ -833,8 +908,20 @@ public final class BlockplanLeser {
                 bs = symbole.get(0).start();
                 be = symbole.get(0).ende();
             }
+            int[][] vorn = ueberLink(haupt, haupt.get(0));
+            int[][] hinten = ueberLink(haupt, haupt.get(haupt.size() - 1));
+            List<int[]> linkPaare = new ArrayList<>();
+            if (vorn != null) {
+                linkPaare.add(haupt.get(0));
+                linkPaare.add(vorn[1]);
+            }
+            if (hinten != null) {
+                linkPaare.add(haupt.get(haupt.size() - 1));
+                linkPaare.add(hinten[1]);
+            }
             return new Lage(haupt, bs, be, symbole.isEmpty() ? richtung : symbole.get(0).richtung(),
-                    List.copyOf(kacheln), List.copyOf(symbole));
+                    List.copyOf(kacheln), List.copyOf(symbole), vorn == null ? null : vorn[0],
+                    hinten == null ? null : hinten[0], linkPaare);
         }
     }
 
