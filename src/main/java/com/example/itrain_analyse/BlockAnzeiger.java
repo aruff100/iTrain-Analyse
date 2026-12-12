@@ -317,8 +317,7 @@ public final class BlockAnzeiger {
         boolean gestrichelt = false;
         // Handbuch S. 116: Bremsposition standardmäßig 0 (Anwender 12.12.2026: „empfohlen“/„nicht empfohlen“)
         if (bremse == null) {
-            hinweis = Tr.tr("Bremsposition nicht aktiviert, dynamisches Bremsen (nicht empfohlen): iTrain bremst "
-                    + "später, aber stärker.");
+            hinweis = Tr.tr("Bremsposition nicht aktiviert, dynamisches Bremsen: iTrain bremst später, aber stärker.");
             gestrichelt = true;
             start = ein + (st - ein) / 2;
         } else if (bremse == 0) {
