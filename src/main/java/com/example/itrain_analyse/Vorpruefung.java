@@ -2567,8 +2567,8 @@ public final class Vorpruefung {
             List<List<String>> z = new ArrayList<>();
             for (String[] r : a.blockFeldFremd) {
                 String wirkung = "1".equals(r[6])
-                        ? t("unterbricht Block " + r[5] + "; " + r[5] + " und " + r[0] + " hängen zusammen",
-                        "interrupts block " + r[5] + "; " + r[5] + " and " + r[0] + " are linked")
+                        ? t("Lücke in Block " + r[5] + ", Feld zeigt den Zustand von " + r[0],
+                        "gap in block " + r[5] + ", cell shows the state of " + r[0])
                         : t("verbindet " + r[5] + " mit " + r[0], "connects " + r[5] + " with " + r[0]);
                 z.add(List.of(r[0], r[1], r[2] + " / " + r[3], elementArt(r[4]), r[5], wirkung));
             }
@@ -2577,18 +2577,22 @@ public final class Vorpruefung {
                             + "anderen Blocks und haben keine Verbindung zu ihrer eigenen Gruppe. iTrain verbindet die "
                             + "Blöcke nach der Gruppierung, nicht nach der Zeichnung. Ein falsch gruppiertes Feld "
                             + "erzeugt deshalb Blockverbindungen, die es im Gleisbild nicht gibt, oder es fehlen "
-                            + "welche. Liegt das Feld mitten in einem anderen Block, ist dieser Block in zwei Teile "
-                            + "getrennt und mit dem fremden Block verbunden. Das wirkt sich aus, sobald hinter dem "
-                            + "Block weitere Gleise folgen. Handlung: Im Gleisbildeditor das Feld auswählen, mit „Umschalt“ + „G“ aus der "
+                            + "welche. Liegt das Feld mitten in einem anderen Block, hat die Zeichnung dieses Blocks "
+                            + "eine Lücke (in den Blockeigenschaften unter „Gleisbildelement“ zu sehen), und das Feld "
+                            + "zeigt im Betrieb den Zustand des fremden Blocks. Eine Blockverbindung zwischen beiden "
+                            + "legt iTrain dabei nicht an. Eine Verbindung „Seite: Unbekannt“ in den "
+                            + "Blockeigenschaften weist ebenfalls auf eine falsche Gruppierung hin. Handlung: Im Gleisbildeditor das Feld auswählen, mit „Umschalt“ + „G“ aus der "
                             + "Gruppe nehmen und dem Block zuordnen, an dessen Strecke es liegt (oder der Weiche "
                             + "davor). Danach die Blockverbindungen in den Blockeigenschaften prüfen.",
                             "These track cells are assigned to a block but lie on another block's line in the track "
                                     + "plan and have no connection to their own group. iTrain connects blocks by "
                                     + "grouping, not by the drawing. A wrongly grouped cell therefore creates block "
                                     + "connections that do not exist in the track plan, or removes existing ones. "
-                                    + "If the cell lies in the middle of another block, that block is split in two "
-                                    + "and linked to the foreign block. This matters as soon as more track follows "
-                                    + "the block. "
+                                    + "If the cell lies in the middle of another block, that block's drawing has a gap "
+                                    + "(visible in the block properties under “Track plan element”) and the cell shows "
+                                    + "the foreign block's state during operation. iTrain does not create a block "
+                                    + "connection between the two. A connection with “Side: Unknown” in the block "
+                                    + "properties also points to wrong grouping. "
                                     + "Action: in the track plan editor select the cell, remove it from the group with "
                                     + "“Shift” + “G” and assign it to the block whose line it lies on (or to the "
                                     + "turnout before it). Then check the block connections in the block properties."),
