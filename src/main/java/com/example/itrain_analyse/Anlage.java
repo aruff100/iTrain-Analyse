@@ -212,6 +212,12 @@ public final class Anlage {
     public final Set<String> bloeckeBuehne = new LinkedHashSet<>();
     /** Block -> Weichen, die im Gleisbild zwischen zwei Feldern dieser Blockgruppe liegen (S. 107). */
     public final Map<String, Set<String>> weichenImBlock = new LinkedHashMap<>();
+    /**
+     * Je Weiche im Block das Element hinter der Weiche, das zur Blockgruppe gehört (Forum t=30703, Ludwig: die
+     * falsche Gruppierung muss benannt werden): {Block, Weiche, Elementart, Elementname oder "", Gleisbild, x, y,
+     * Lage zur Weiche (N/S/E/W/NE/…)}.
+     */
+    public final List<String[]> weichenImBlockDetail = new ArrayList<>();
     /** Rückmelder, die beim Zubehör eingetragen sind (Endposition, Lage- oder Weichenbelegtmelder). */
     public final Set<String> zubehoerMelder = new LinkedHashSet<>();
     /** Blockseiten, deren Weichenweg an einer Weiche ohne folgenden Block endet: [Block, Seite, Weiche]. */
@@ -606,6 +612,7 @@ public final class Anlage {
             gleisbildVorhanden = true;
             int frei = 0;
             Raster r = new Raster();
+            r.titel = leer(sb.getAttribute("title"));
             for (Element k : kinder(track, null)) {
                 String tag = k.getTagName();
                 if (tag.equals("grid")) {
@@ -662,7 +669,7 @@ public final class Anlage {
                 }
             }
             r.bahnhofRahmen(bahnhofRahmenBloecke, bahnhofRahmenGleisbildBloecke);
-            r.weichenImBlock(weichenImBlock);
+            r.weichenImBlock(weichenImBlock, weichenImBlockDetail);
         }
         weicheMitGleis.forEach((n, g) -> {
             if (!g) {
@@ -689,6 +696,9 @@ public final class Anlage {
         private final Map<String, List<int[]>> blockFelder = new LinkedHashMap<>();
         private final List<Object[]> rahmen = new ArrayList<>();    // bahnhof, x, y, breite, höhe
         private final List<Object[]> weichen = new ArrayList<>();   // name, felder
+        /** Element je Feld einer Blockgruppe: {Elementart (Tag), Name oder ""}. */
+        private final Map<String, String[]> feldElement = new HashMap<>();
+        String titel;
 
         private static int[] vektor(String r) {
             if (r == null) {
@@ -754,6 +764,16 @@ public final class Anlage {
             }
             if (block != null) {
                 blockFelder.computeIfAbsent(block, k -> new ArrayList<>()).addAll(felder);
+                String name = "";
+                for (Element c : kinder(e, null)) {
+                    if (c.hasAttribute("name")) {
+                        name = c.getAttribute("name");
+                        break;
+                    }
+                }
+                for (int[] c : felder) {
+                    feldElement.put(c[0] + "," + c[1], new String[]{tag, name});
+                }
             }
             if (tag.equals("turnout-item")) {
                 Element w = kind(e, "turnout");
@@ -797,24 +817,80 @@ public final class Anlage {
 
         /** Weichen, deren Feld auf einer Linie zwischen zwei Feldern derselben Blockgruppe liegt. */
         @SuppressWarnings("unchecked")
-        void weichenImBlock(Map<String, Set<String>> ziel) {
+        void weichenImBlock(Map<String, Set<String>> ziel, List<String[]> detail) {
             Map<String, String> feldBlock = new HashMap<>();
             blockFelder.forEach((b, fs) -> fs.forEach(c -> feldBlock.put(c[0] + "," + c[1], b)));
+            Set<String> weichenFelder = new HashSet<>();
+            for (Object[] w : weichen) {
+                for (int[] c : (List<int[]>) w[1]) {
+                    weichenFelder.add(c[0] + "," + c[1]);
+                }
+            }
             int[][] linien = {{1, 0}, {0, 1}, {1, 1}, {1, -1}};
+            Set<String> gemeldet = new HashSet<>();
             for (Object[] w : weichen) {
                 for (int[] c : (List<int[]>) w[1]) {
                     if (feldBlock.containsKey(c[0] + "," + c[1])) {
                         continue;
                     }
                     for (int[] d : linien) {
-                        String vor = feldBlock.get((c[0] - d[0]) + "," + (c[1] - d[1]));
-                        String nach = feldBlock.get((c[0] + d[0]) + "," + (c[1] + d[1]));
+                        int[] fv = {c[0] - d[0], c[1] - d[1]};
+                        int[] fn = {c[0] + d[0], c[1] + d[1]};
+                        String vor = feldBlock.get(fv[0] + "," + fv[1]);
+                        String nach = feldBlock.get(fn[0] + "," + fn[1]);
                         if (vor != null && vor.equals(nach)) {
                             ziel.computeIfAbsent(vor, k -> new TreeSet<>()).add((String) w[0]);
+                            // Welche Seite ist der kleinere Teil der Gruppe (ohne Weichenfelder)? Das ist das
+                            // Element hinter der Weiche.
+                            Set<String> teilV = teil(vor, fv, feldBlock, weichenFelder);
+                            Set<String> teilN = teil(vor, fn, feldBlock, weichenFelder);
+                            if (teilV.equals(teilN)) {
+                                continue;
+                            }
+                            Set<String> klein = teilV.size() <= teilN.size() ? teilV : teilN;
+                            int[] seite = klein == teilV ? new int[]{-d[0], -d[1]} : d;
+                            for (String f : new java.util.TreeSet<>(klein)) {
+                                if (!gemeldet.add(vor + "|" + w[0] + "|" + f)) {
+                                    continue;
+                                }
+                                String[] el = feldElement.getOrDefault(f, new String[]{"?", ""});
+                                String[] xy = f.split(",");
+                                detail.add(new String[]{vor, (String) w[0], el[0], el[1], titel == null ? "" : titel,
+                                        xy[0], xy[1], lage(seite)});
+                            }
                         }
                     }
                 }
             }
+        }
+
+        /** Zusammenhängende Felder einer Blockgruppe ab einem Feld, ohne über Weichenfelder zu gehen. */
+        private static Set<String> teil(String block, int[] start, Map<String, String> feldBlock,
+                                        Set<String> weichenFelder) {
+            Set<String> gesehen = new HashSet<>();
+            java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>();
+            q.add(start);
+            while (!q.isEmpty()) {
+                int[] c = q.poll();
+                String k = c[0] + "," + c[1];
+                if (!block.equals(feldBlock.get(k)) || weichenFelder.contains(k) || !gesehen.add(k)) {
+                    continue;
+                }
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dy = -1; dy <= 1; dy++) {
+                        if (dx != 0 || dy != 0) {
+                            q.add(new int[]{c[0] + dx, c[1] + dy});
+                        }
+                    }
+                }
+            }
+            return gesehen;
+        }
+
+        private static String lage(int[] d) {
+            String ns = d[1] < 0 ? "N" : d[1] > 0 ? "S" : "";
+            String ow = d[0] > 0 ? "E" : d[0] < 0 ? "W" : "";
+            return ns + ow;
         }
 
         /** Welche Blöcke (beliebiges Feld der Blockgruppe) liegen im Rahmen eines Bahnhofselements. */

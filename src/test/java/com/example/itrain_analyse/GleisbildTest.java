@@ -93,7 +93,10 @@ class GleisbildTest {
         assertEquals(java.util.Set.of("sfsdfsdf"), a.weichenImBlock.get("B1"));
         Vorpruefung.Ergebnis e = Vorpruefung.pruefe(a, true, false, false);
         assertTrue(e.befunde().stream().anyMatch(b -> b.titel().equals("Weiche innerhalb eines Blocks")
-                && b.tabelle().zeilen().get(0).equals(java.util.List.of("B1", "sfsdfsdf"))));
+                && b.tabelle().zeilen().get(0).subList(0, 2).equals(java.util.List.of("B1", "sfsdfsdf"))
+                && b.tabelle().kopf().size() == 3));
+        // Das Element hinter der Weiche wird mit Gleisbild, Spalte und Zeile genannt (Forum t=30703, Ludwig)
+        assertTrue(!a.weichenImBlockDetail.isEmpty());
         assertTrue(e.befunde().stream().anyMatch(b -> b.titel().equals("Weichenweg endet ohne Block")
                 && b.tabelle().zeilen().get(0).get(0).equals("W9")));
         assertTrue(e.befunde().stream().anyMatch(b -> b.titel().equals("Mehrere Schnittstellen am selben Anschluss")

@@ -2604,7 +2604,21 @@ public final class Vorpruefung {
             }
         });
         if (!imBlock.isEmpty()) {
-            Tabelle tab = new Tabelle(List.of(t("Block", "Block"), t("Weichen", "Turnouts")), imBlock);
+            // Das falsch gruppierte Element mit Gleisbild und Rasterfeld nennen (Forum t=30703, Ludwig)
+            Map<String, List<String>> element = new LinkedHashMap<>();
+            for (String[] d : a.weichenImBlockDetail) {
+                element.computeIfAbsent(d[0] + "|" + d[1], k -> new ArrayList<>()).add(elementText(d));
+            }
+            List<List<String>> zeilen = new ArrayList<>();
+            for (List<String> z : imBlock) {
+                List<String> el = new ArrayList<>();
+                for (String w : z.get(1).split(", ")) {
+                    el.addAll(element.getOrDefault(z.get(0) + "|" + w, List.of()));
+                }
+                zeilen.add(List.of(z.get(0), z.get(1), el.isEmpty() ? "–" : String.join("; ", el)));
+            }
+            Tabelle tab = new Tabelle(List.of(t("Block", "Block"), t("Weichen", "Turnouts"),
+                    t("Falsch gruppiert (hinter der Weiche)", "Wrongly grouped (behind the turnout)")), zeilen);
             befund(2, Art.FEHLER, t("Weiche innerhalb eines Blocks", "Turnout inside a block"),
                     t("Im Gleisbild liegen diese Weichen zwischen Gleisen derselben Blockgruppe. Das Handbuch "
                             + "verlangt, dass Weichen nicht zu einem Block gehören und immer die Grenze zwischen "
@@ -2666,6 +2680,30 @@ public final class Vorpruefung {
                             + liste(doppelt) + ".", "Forum (Xander Berkhout)", false,
                     null);
         }
+    }
+
+    /** "Signal ohne Namen in „Ebene 01“, Spalte 23, Zeile 14, unterhalb der Weiche". */
+    private String elementText(String[] d) {
+        String art = switch (d[2]) {
+            case "signal-item" -> t("Signal", "Signal");
+            case "straight-item", "curve-item" -> t("Gleisstück", "Track");
+            case "feedback-item" -> t("Rückmelder", "Feedback");
+            case "direction-item" -> t("Richtungspfeil", "Direction arrow");
+            case "block-item" -> t("Blocksymbol", "Block symbol");
+            case "text-item" -> t("Text", "Text");
+            case "buffer-item" -> t("Prellbock", "Buffer stop");
+            default -> d[2].replace("-item", "");
+        };
+        String name = d[3].isEmpty() ? t(" ohne Namen", " without name") : " „" + d[3] + "“";
+        String lage = switch (d[7]) {
+            case "N" -> t("oberhalb", "above");
+            case "S" -> t("unterhalb", "below");
+            case "E" -> t("rechts", "right of");
+            case "W" -> t("links", "left of");
+            default -> t("schräg neben", "diagonally next to");
+        };
+        return art + name + t(" in „", " in “") + d[4] + t("“, Spalte ", "”, column ") + d[5]
+                + t(", Zeile ", ", row ") + d[6] + ", " + lage + t(" der Weiche", " the turnout");
     }
 
     /**
