@@ -310,6 +310,7 @@ public final class BlockplanAnsicht {
                 String r = sym.richtung() == null ? "E" : sym.richtung();
                 boolean umgekehrt = waag ? r.contains("W") : "N".equals(r);
                 richtungsPfeil(b, px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, umgekehrt);
+                endenBeschriften(px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, umgekehrt);
                 if (!b.melderListe.isEmpty()) {
                     // Melder in Fahrrichtung prev → next; die Kette läuft in Richtung des Blocksymbols
                     melderLeiste(b, px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, umgekehrt);
@@ -367,6 +368,32 @@ public final class BlockplanAnsicht {
         p.setMouseTransparent(true);
         Tooltip.install(p, new Tooltip(Tr.tr(einrichtung ? "Einrichtungsverkehr" : "bevorzugte Richtung")));
         flaeche.getChildren().add(p);
+    }
+
+    /**
+     * Enden des Blocks beschriften (Anwender 12.12.2026): „V“ am Ende „Vorherige“, „N“ am Ende „Nächste“, klein
+     * außerhalb des Kastens; der Tooltip nennt das Ende ausgeschrieben.
+     */
+    private void endenBeschriften(double x, double y, double w, double h, boolean waag, boolean umgekehrt) {
+        String[] k = Tr.deutsch() ? new String[]{"V", "N"} : new String[]{"P", "N"};
+        String[] tip = {Tr.tr("Ende „Vorherige“"), Tr.tr("Ende „Nächste“")};
+        for (int i = 0; i < 2; i++) {
+            // i = 0: Ende prev, i = 1: Ende next; ohne Umkehr liegt next rechts bzw. unten
+            boolean hinten = (i == 1) != umgekehrt;
+            Text t = new Text(k[i]);
+            t.setFont(Font.font(null, FontWeight.BOLD, 9));
+            t.setFill(Color.web("#6b4fa8"));
+            Bounds tb = t.getLayoutBounds();
+            if (waag) {
+                t.setX(hinten ? x + w + 2 : x - tb.getWidth() - 2);
+                t.setY(y + 9);
+            } else {
+                t.setX(x + w / 2 - tb.getWidth() / 2 + 7);
+                t.setY(hinten ? y + h + 9 : y - 2);
+            }
+            Tooltip.install(t, new Tooltip(tip[i]));
+            flaeche.getChildren().add(t);
+        }
     }
 
     /** Anzeigename des iTrain-Bahnhofstyps. */

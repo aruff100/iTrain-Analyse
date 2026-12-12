@@ -16,6 +16,8 @@ import javafx.stage.Stage;
 final class Fensterlage {
 
     private static final String PREFIX = "fenster.";
+    /** Solange dieser Schlüssel in {@code Stage.getProperties()} steht, wird nicht gespeichert (vorübergehende Größe). */
+    static final String AUS = "fensterlage.aus";
 
     private Fensterlage() {
     }
@@ -81,7 +83,7 @@ final class Fensterlage {
     }
 
     private static void speichern(Stage st, String schluessel) {
-        if (!st.isShowing() || st.isMaximized() || st.isIconified() || Double.isNaN(st.getX())
+        if (st.getProperties().containsKey(AUS) || !st.isShowing() || st.isMaximized() || st.isIconified() || Double.isNaN(st.getX())
                 || Double.isNaN(st.getWidth())) {
             return;
         }

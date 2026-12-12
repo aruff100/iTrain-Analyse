@@ -30,6 +30,8 @@ public final class BlockAnzeiger {
 
     public static final double BREITE = 960;
     public static final double HOEHE = 640;
+    /** Höhe, wenn nur eine Fahrtrichtung gezeichnet wird (Fenster „Was wäre wenn“ offen). */
+    public static final double HOEHE_EINE = 420;
     private static final double RAND = 70;
 
     private BlockAnzeiger() {
@@ -72,6 +74,15 @@ public final class BlockAnzeiger {
      */
     public static void zeichnen(GraphicsContext g, Block b, Bremsweg.Fall nachNext, Bremsweg.Fall nachPrev,
                                 Double[] grenz) {
+        zeichnen(g, b, nachNext, nachPrev, grenz, -1);
+    }
+
+    /**
+     * Wie oben; {@code nur} = 1 zeichnet nur die Fahrt nach „Nächste“, 0 nur die Fahrt nach „Vorherige“, -1 beide
+     * (Anwender 12.12.2026: bei geöffnetem „Was wäre wenn“ nur die gewählte Fahrtrichtung).
+     */
+    public static void zeichnen(GraphicsContext g, Block b, Bremsweg.Fall nachNext, Bremsweg.Fall nachPrev,
+                                Double[] grenz, int nur) {
         boolean dunkel = Einstellungen.dunkel();
         Color schrift = dunkel ? Color.web("#e0e0e0") : Color.web("#1a1a1a");
         Color linie = dunkel ? Color.web("#9aa5b1") : Color.web("#6b7280");
@@ -168,9 +179,16 @@ public final class BlockAnzeiger {
 
         // Bremsweg und Stopp je Fahrtrichtung, jeweils durch eine 3D-Linie von der Blockangabe getrennt
         linie3d(g, 186, dunkel);
-        richtung(g, b, 1, Tr.tr("Fahrt nach „Nächste“ →"), 250, x0, x1, mass, laenge, schrift, nachNext);
-        linie3d(g, 400, dunkel);
-        richtung(g, b, 0, Tr.tr("← Fahrt nach „Vorherige“"), 464, x0, x1, mass, laenge, schrift, nachPrev);
+        if (nur != 0) {
+            richtung(g, b, 1, Tr.tr("Fahrt nach „Nächste“ →"), 250, x0, x1, mass, laenge, schrift, nachNext);
+        }
+        if (nur == -1) {
+            linie3d(g, 400, dunkel);
+        }
+        if (nur != 1) {
+            richtung(g, b, 0, Tr.tr("← Fahrt nach „Vorherige“"), nur == 0 ? 250 : 464, x0, x1, mass, laenge, schrift,
+                    nachPrev);
+        }
     }
 
     /** Waagerechte 3D-Trennlinie wie {@link Oberflaeche#linie3d()}: oben dunkel, unten hell. */
@@ -314,6 +332,11 @@ public final class BlockAnzeiger {
         double rechts = BREITE - 24;
         for (int i = 0; i < 2; i++) {
             double yy = y + 14 + i * 40;
+            // Farbe des fehlenden Teils nach der Schwere: rot = Hinweis (Halt passt nicht), orange = Anmerkung
+            // (knapp innerhalb der Toleranz oder nur die Trägheit reicht nicht; iTrain bremst dann stärker).
+            boolean hinweis = i == 0 && f.bedarfStopp() * (1 - Bremsweg.TOLERANZ) > f.platz();
+            Color teil = Color.web(hinweis ? "#f2a7a7" : "#f8cf8f");
+            Color rahmen = Color.web(hinweis ? "#d64545" : "#c47a2c");
             double lang = bedarf[i] * mass;
             double xa = xs - richtung * lang;
             double platz = Math.abs(xs - xb);
@@ -325,15 +348,15 @@ public final class BlockAnzeiger {
             double xaK = Math.max(links, Math.min(rechts, xa));
             boolean gekuerzt = Math.abs(xaK - xa) > 0.5;
             if (zuKurz) {
-                g.setFill(Color.web("#f2a7a7"));
+                g.setFill(teil);
                 g.fillRect(Math.min(xb, xaK), yy, Math.abs(xaK - xb), 10);
-                g.setStroke(Color.web("#d64545"));
+                g.setStroke(rahmen);
                 g.setLineDashes(3, 3);
                 g.strokeRect(Math.min(xb, xaK), yy, Math.abs(xaK - xb), 10);
                 g.setLineDashes((double[]) null);
                 if (gekuerzt) {
                     // Bruchzeichen: der fehlende Teil ist länger als der Platz bis zum Fensterrand
-                    g.setStroke(Color.web("#d64545"));
+                    g.setStroke(rahmen);
                     g.setLineWidth(1.5);
                     for (double d : new double[]{0, 5}) {
                         double xx = xaK + (xa < xaK ? 1 : -1) * (d + 2);
@@ -341,12 +364,23 @@ public final class BlockAnzeiger {
                     }
                     g.setLineWidth(1);
                 }
-                // Beschriftung des roten Teils unter dem Balken
-                g.setFill(Color.web("#c62828"));
+                // Beschriftung des fehlenden Teils unter dem Balken
+                String fehlt = cm(bedarf[i] - f.platz());
+                String erkl = hinweis
+                        ? Tr.tr("Rot: Es fehlen {0}. Der Zug hält aus der Bremsgeschwindigkeit nicht rechtzeitig (Hinweis).", fehlt)
+                        : i == 0
+                        ? Tr.tr("Orange: Es fehlen {0}, das liegt innerhalb der Toleranz von 20 % (nur Anmerkung).", fehlt)
+                        : bedarf[i] * (1 - Bremsweg.TOLERANZ) <= f.platz()
+                        ? Tr.tr("Orange: Mit der Trägheit der Lok allein fehlen {0}, das liegt innerhalb der Toleranz "
+                        + "von 20 % (kein Befund).", fehlt)
+                        : Tr.tr("Orange: Mit der Trägheit der Lok allein fehlen {0}. iTrain bremst deshalb stärker als "
+                        + "eingestellt, der Zug hält trotzdem (nur Anmerkung).", fehlt);
+                g.setFill(Color.web(hinweis ? "#c62828" : "#a35a00"));
                 g.setFont(Font.font(null, FontWeight.BOLD, 10));
-                g.setTextAlign(xb > xaK ? TextAlignment.LEFT : TextAlignment.RIGHT);
-                g.fillText(Tr.tr("Rot: fehlen {0} vor dem Bremsbeginn{1}", cm(bedarf[i] - f.platz()),
-                        gekuerzt ? Tr.tr(" (gekürzt gezeichnet)") : ""), xb > xaK ? xaK : xaK, yy + 22);
+                boolean nachLinks = xb > xaK;
+                g.setTextAlign(nachLinks ? TextAlignment.LEFT : TextAlignment.RIGHT);
+                g.fillText(erkl + (gekuerzt ? Tr.tr(" (gekürzt gezeichnet)") : ""), xaK, yy + 22,
+                        nachLinks ? rechts - xaK : xaK - links);
             }
             g.setStroke(Color.web("#6b7280"));
             g.strokeRect(Math.min(xaK, xs), yy, Math.abs(xs - xaK), 10);
