@@ -96,16 +96,25 @@ public final class Bremsweg {
     /** Alle Eingaben einer Rechnung; die Regler der Visuellen Blockprüfung ändern eine Kopie. */
     public record Eingabe(String block, boolean nachNext, double laenge, double ein, Double bremse, Double stopp,
                           double v, String vQuelle, String vorblock, double vb, double letzterMelder, Zug zug,
-                          double verzMs, int schritt, double reaktionMs, double offset, double massstab) {
+                          double verzMs, int schritt, double reaktionMs, double offset, double massstab,
+                          double grenz) {
+
+        /** Ohne Grenzzeichen (0). */
+        public Eingabe(String block, boolean nachNext, double laenge, double ein, Double bremse, Double stopp,
+                       double v, String vQuelle, String vorblock, double vb, double letzterMelder, Zug zug,
+                       double verzMs, int schritt, double reaktionMs, double offset, double massstab) {
+            this(block, nachNext, laenge, ein, bremse, stopp, v, vQuelle, vorblock, vb, letzterMelder, zug, verzMs,
+                    schritt, reaktionMs, offset, massstab, 0);
+        }
 
         public Eingabe mit(Double bremse, Double stopp, double v, double verzMs, double reaktionMs) {
             return new Eingabe(block, nachNext, laenge, ein, bremse, stopp, v, vQuelle, vorblock, vb, letzterMelder,
-                    zug, verzMs, schritt, reaktionMs, offset, massstab);
+                    zug, verzMs, schritt, reaktionMs, offset, massstab, grenz);
         }
 
         public Eingabe mitZug(Zug z, double neuV, double neuVerz, int neuSchritt, double neuReak, double neuOff) {
             return new Eingabe(block, nachNext, laenge, ein, bremse, stopp, neuV, vQuelle, vorblock, vb,
-                    letzterMelder, z, neuVerz, neuSchritt, neuReak, neuOff, massstab);
+                    letzterMelder, z, neuVerz, neuSchritt, neuReak, neuOff, massstab, grenz);
         }
     }
 
@@ -125,7 +134,7 @@ public final class Bremsweg {
                        double reaktion, double bedarf, double wegVb, double reaktionVb, double bedarfStopp,
                        Double platzLetzter, Vorpruefung.Art art, Grund grund, Integer vorschlag,
                        Integer vorschlagBremse, boolean letzterZuKurz, double korrektur, double durchrutsch,
-                       double ueberEnde, boolean durchrutschGefahr, Integer vorschlagStopp) {
+                       double ueberEnde, boolean durchrutschGefahr, Integer vorschlagStopp, boolean hinterGrenze) {
 
         /** Fehlender Platz in cm (positiv = zu kurz), für die Auswahl des ungünstigsten Zuges. */
         public double fehlt() {
@@ -198,7 +207,8 @@ public final class Bremsweg {
             Vorpruefung.Art art = null;
             for (Richtung r : richtungen(block)) {
                 Fall f = r.schlechtester();
-                if (f != null && f.durchrutschGefahr() && (art == null || Vorpruefung.Art.HINWEIS.ordinal() < art.ordinal())) {
+                if (f != null && (f.durchrutschGefahr() || f.hinterGrenze())
+                        && (art == null || Vorpruefung.Art.HINWEIS.ordinal() < art.ordinal())) {
                     art = Vorpruefung.Art.HINWEIS;
                 }
                 if (f != null && f.ueberDasEnde() && art == null) {
@@ -389,7 +399,7 @@ public final class Bremsweg {
                     Eingabe e = new Eingabe(b.name, nachNext, b.laenge, ein, bremse, stopp, ve,
                             ve < v - 1e-6 ? Tr.tr("Höchstgeschwindigkeit des Zuges") : quelle, vorblock, vb, letzter,
                             z, z.lok().verzoegerungMs(), z.lok().schritt(), z.lok().reaktionMs(), z.lok().offsetVorn(),
-                            massstab);
+                            massstab, p == null || p[0] == null ? 0 : Math.max(0, p[0]));
                     faelle.add(rechne(e, ausRouten));
                 }
                 if (!faelle.isEmpty()) {
@@ -415,8 +425,13 @@ public final class Bremsweg {
             start = e.bremse() > 0 ? e.bremse() : l + e.bremse();
         }
         start = Math.max(0, Math.min(l, start));
-        double platz = Math.max(0, st - start);
-        double platz0 = Math.max(0, st - e.ein());
+        // Grenzzeichen dieser Fahrtrichtung am Ende in Fahrtrichtung (Anwender 12.12.2026): spätestens dort
+        // Fahrstufe 0. Liegt die Stopp-Position (oder schon der Bremsbeginn) dahinter, ist die Einstellung falsch und
+        // gebremst wird nur bis zum Grenzzeichen.
+        double grenzPos = e.grenz() > 0 ? l - e.grenz() : l;
+        boolean hinterGrenze = e.grenz() > 0 && (st > grenzPos + 0.05 || start > grenzPos + 0.05);
+        double platz = Math.max(0, Math.min(st, grenzPos) - start);
+        double platz0 = Math.max(0, Math.min(st, grenzPos) - e.ein());
         Lok lok = e.zug().lok();
         double ms = e.massstab();
         double weg = lok.bremsweg(e.v(), ms, e.verzMs(), e.schritt());
@@ -472,7 +487,8 @@ public final class Bremsweg {
             vorschlagStopp = (int) Math.max(1, Math.ceil(l - stMax - 1e-9));
         }
         return new Fall(e, st, start, platz, platz0, weg, reak, bedarf, wegVb, reakVb, bedarfStopp, platzLetzter,
-                art, grund, vorschlag, vorschlagBremse, letzterZuKurz, korrektur, durch, ueber, gefahr, vorschlagStopp);
+                art, grund, vorschlag, vorschlagBremse, letzterZuKurz, korrektur, durch, ueber, gefahr, vorschlagStopp,
+                hinterGrenze);
     }
 
     // --- Lesen ---------------------------------------------------------------------------------------------------

@@ -239,6 +239,18 @@ public final class Blockplan {
     final java.util.Set<String> keineWeichen = new java.util.HashSet<>();
     final java.util.Set<String> schiebebuehnenNamen = new java.util.HashSet<>();
 
+    /** Link-Elemente (Gleisverknüpfung) je Block über alle Gleisbilder, und je Gleisbild die ohne Block. */
+    final Map<String, Integer> linksJeBlock = new LinkedHashMap<>();
+    final Map<String, Integer> linksOhneBlock = new LinkedHashMap<>();
+
+    public Map<String, Integer> linksJeBlock() {
+        return linksJeBlock;
+    }
+
+    public Map<String, Integer> linksOhneBlock() {
+        return linksOhneBlock;
+    }
+
     public List<double[]> schiebebuehnen(String gleisbild) {
         return schiebebuehnen.getOrDefault(gleisbild, List.of());
     }

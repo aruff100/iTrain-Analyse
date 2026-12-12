@@ -90,6 +90,8 @@ final class Tr {
                 "Ermäßigt", "restricted",
                 "Gelb: Halt ±{0} (10 % von {1} seit dem Rückmelder)", "Yellow: stop ±{0} (10 % of {1} since the feedback)",
                 "(Anmerkung)", "(note)",
+                "Grenzzeichen – Stopp liegt dahinter!", "Clearance – stop lies behind it!",
+                "Grenzzeichen (Fahrstufe 0)", "Clearance (speed step 0)",
                 "rutscht {0} über das Blockende", "slides {0} beyond the block end",
                 "Stopp 0 ist immer zu knapp", "stop 0 is always too tight",
                 "Ende „Vorherige“", "end “Previous”",

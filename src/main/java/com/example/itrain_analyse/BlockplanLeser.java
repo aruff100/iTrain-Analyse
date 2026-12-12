@@ -365,6 +365,9 @@ public final class BlockplanLeser {
                     // einzelne benannte Gleisstücke ohne Block = Anzeigen (z. B. Gleisnummern), kein Gleis
                     boolean anzeige = "track-item".equals(tag) && e.findChild("track") != null;
                     lauf.kachel(e, anzeige ? new Strang() : freiStrang, null, weichen);
+                    if ("link-item".equals(tag)) {
+                        plan.linksOhneBlock.merge(titel, 1, Integer::sum);
+                    }
                     continue;
                 }
                 // Ein Block kann in mehreren Elementen gleichen Namens stehen (iTrain teilt ihn z. B. hinter
@@ -394,6 +397,11 @@ public final class BlockplanLeser {
                         lauf.kachel(item, s, "turnout".equals(tag) ? e.getAttribute("name") : null, weichen);
                         if ("link-item".equals(item.getTagName())) {
                             s.linkMarkieren();
+                            if (istBlock) {
+                                plan.linksJeBlock.merge(name, 1, Integer::sum);
+                            } else {
+                                plan.linksOhneBlock.merge(titel, 1, Integer::sum);
+                            }
                         }
                     }
                 }

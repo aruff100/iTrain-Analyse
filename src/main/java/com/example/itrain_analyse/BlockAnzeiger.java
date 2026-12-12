@@ -132,15 +132,15 @@ public final class BlockAnzeiger {
         g.setTextAlign(TextAlignment.LEFT);
         g.fillText(Tr.tr("Nächste"), x1 + 6, yg + 4);
 
-        // Grenzzeichen je Fahrtrichtung: Platz, der am Anfang des Blocks frei bleiben muss (Handbuch S. 117). Das
-        // Grenzzeichen aus <next> (Fahrt nach „Nächste“) liegt also am Ende „Vorherige“ und umgekehrt.
+        // Grenzzeichen je Fahrtrichtung am Ende in Fahrtrichtung (Anwender 12.12.2026): das aus <next> (Fahrt nach
+        // „Nächste“) am Ende „Nächste“, das aus <prev> am Ende „Vorherige“; spätestens dort Fahrstufe 0.
         for (int s = 0; s < 2; s++) {
             Double[] p = b.positionen[s];
             Double gz = grenz != null && grenz[s] != null ? grenz[s] : p == null ? null : p[0];
             if (gz == null || gz <= 0) {
                 continue;
             }
-            double x = s == 1 ? x0 + gz * mass : x1 - gz * mass;
+            double x = s == 1 ? x1 - gz * mass : x0 + gz * mass;
             grenzzeichen(g, x, yg);
             g.setFill(schrift);
             g.setTextAlign(TextAlignment.CENTER);
@@ -308,6 +308,23 @@ public final class BlockAnzeiger {
                     + (ueber ? "  –  " + Tr.tr("rutscht {0} über das Blockende", cm(fall.ueberEnde()))
                     + (fall.durchrutschGefahr() ? "" : " " + Tr.tr("(Anmerkung)")) : "")
                     + (fall.e().stopp() == null || fall.e().stopp() == 0 ? "  –  " + Tr.tr("Stopp 0 ist immer zu knapp") : "");
+        }
+
+        // Grenzzeichen dieser Fahrtrichtung: spätestens dort Fahrstufe 0 (Anwender 12.12.2026)
+        if (fall != null && fall.e().grenz() > 0) {
+            double xg = xAuf.applyAsDouble(laenge - fall.e().grenz());
+            g.setStroke(Color.web(fall.hinterGrenze() ? "#d32f2f" : "#6b4fa8"));
+            g.setLineWidth(2);
+            g.setLineDashes(4, 3);
+            g.strokeLine(xg, oben - 12, xg, unten + 4);
+            g.setLineDashes((double[]) null);
+            g.setLineWidth(1);
+            g.setFill(Color.web(fall.hinterGrenze() ? "#d32f2f" : "#6b4fa8"));
+            g.setFont(Font.font(null, FontWeight.BOLD, 9));
+            boolean nachRechts = s == 1;
+            g.setTextAlign(nachRechts ? TextAlignment.RIGHT : TextAlignment.LEFT);
+            g.fillText(fall.hinterGrenze() ? Tr.tr("Grenzzeichen – Stopp liegt dahinter!") : Tr.tr("Grenzzeichen (Fahrstufe 0)"),
+                    nachRechts ? xg - 4 : xg + 4, oben - 6);
         }
 
         // Stopp-Marke unter dem Balken, Beschriftung darunter

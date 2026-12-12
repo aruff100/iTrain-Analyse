@@ -117,7 +117,7 @@ final class BlockpruefungFenster {
             for (Bremsweg.Richtung r : rl) {
                 Bremsweg.Fall f = r.schlechtester();
                 if (f != null && (f.art() == Vorpruefung.Art.HINWEIS && f.grund() == Bremsweg.Grund.STOPP
-                        || f.durchrutschGefahr())) {
+                        || f.durchrutschGefahr() || f.hinterGrenze())) {
                     defekt.add(r.block());
                 }
             }
@@ -474,7 +474,7 @@ final class BlockpruefungFenster {
 
     /** Schwere eines Falls: 0 passt, 1 Anmerkung Trägheit, 2 Anmerkung Halt knapp, 3 Hinweis Halt zu kurz. */
     static int schwere(Bremsweg.Fall f) {
-        if (f.durchrutschGefahr()) {
+        if (f.durchrutschGefahr() || f.hinterGrenze()) {
             return 3;
         }
         if (f.art() == null) {
@@ -487,7 +487,9 @@ final class BlockpruefungFenster {
     }
 
     private static String kurzUrteil(Bremsweg.Fall f) {
-        String rutsch = f.durchrutschGefahr() ? Tr.t("Hinweis: Stopp 0, Durchrutschgefahr am Blockende", "warning: "
+        String rutsch = f.hinterGrenze() ? Tr.t("Hinweis: Stopp hinter dem Grenzzeichen", "warning: stop behind the "
+                + "clearance")
+                : f.durchrutschGefahr() ? Tr.t("Hinweis: Stopp 0, Durchrutschgefahr am Blockende", "warning: "
                 + "stop 0, risk of overrunning at the block end")
                 : f.ueberDasEnde() ? Tr.t("Anmerkung: Durchrutschweg reicht " + cm(f.ueberEnde()) + " über das Ende",
                 "note: overrun reaches " + cm(f.ueberEnde()) + " beyond the end") : null;
@@ -743,13 +745,13 @@ final class BlockpruefungFenster {
             double grenzDatei = pos == null || pos[0] == null ? 0 : pos[0];
             Slider grenz = feinSlider(0, Math.max(1, l / 2), block.grenz[s] != null ? block.grenz[s] : grenzDatei);
             // Lageregler wie in der Grafik (Anwender 12.12.2026): links liegt das Ende „Vorherige“, rechts „Nächste“.
-            // Bremsbeginn und Grenzzeichen zählen ab der Einfahrt, der Stopp ab dem Ende in Fahrtrichtung.
+            // Der Bremsbeginn zählt ab der Einfahrt, Stopp und Grenzzeichen ab dem Ende in Fahrtrichtung.
             javafx.geometry.NodeOrientation abEinfahrt = nachNext ? javafx.geometry.NodeOrientation.LEFT_TO_RIGHT
                     : javafx.geometry.NodeOrientation.RIGHT_TO_LEFT;
             javafx.geometry.NodeOrientation abEnde = nachNext ? javafx.geometry.NodeOrientation.RIGHT_TO_LEFT
                     : javafx.geometry.NodeOrientation.LEFT_TO_RIGHT;
             bremse.setNodeOrientation(abEinfahrt);
-            grenz.setNodeOrientation(abEinfahrt);
+            grenz.setNodeOrientation(abEnde);
             stopp.setNodeOrientation(abEnde);
             Label lBremse = new Label();
             Label lStopp = new Label();
@@ -932,7 +934,7 @@ final class BlockpruefungFenster {
                         : b.vorblock() == null ? b.vQuelle() : Tr.tr("„Halt erwarten“ in {0}", b.vorblock());
                 Bremsweg.Eingabe n = new Bremsweg.Eingabe(b.block(), b.nachNext(), b.laenge(), b.ein(), neuBremse,
                         neuStopp, ein, quelle, b.vorblock(), vbW, b.letzterMelder(), b.zug(),
-                        verzW, b.schritt(), reakW, off, b.massstab());
+                        verzW, b.schritt(), reakW, off, b.massstab(), grenz.getValue());
                 return Bremsweg.rechne(n, b.zug().routenBloecke().contains(b.block()));
             };
             Runnable rechnen = () -> {
@@ -962,11 +964,17 @@ final class BlockpruefungFenster {
                         " (not recommended)")) + mBremse.bisher(BlockpruefungFenster::cm));
                 lStopp.setText(Tr.t("Stopp-Position: Stopp vor dem Ende ", "Stop position: stop before the end ") + cm(sv)
                         + mStopp.bisher(BlockpruefungFenster::cm));
-                lGrenz.setText(Tr.t("Grenzzeichen (Abstand vom Blockanfang) ", "Clearance (distance from block start) ")
-                        + cm(grenz.getValue()));
-                lNutzbar.setText(Tr.t("Nutzbare Länge vom Grenzzeichen bis zum Stopp: ", "Usable length from the "
-                        + "clearance to the stop: ") + cm(Math.max(0, f.stopp() - grenz.getValue()))
-                        + Tr.t(" (Handbuch S. 117)", " (manual p. 117)"));
+                lGrenz.setText(Tr.t("Grenzzeichen (Abstand vom Ende in Fahrtrichtung) ", "Clearance (distance from the "
+                        + "end in travel direction) ") + cm(grenz.getValue()));
+                double bisGrenze = (b.laenge() - grenz.getValue()) - f.stopp();
+                lNutzbar.setText(grenz.getValue() < 0.05 ? Tr.t("Kein Grenzzeichen: spätestens am Blockende Fahrstufe 0.",
+                        "No clearance: speed step 0 at the block end at the latest.")
+                        : f.hinterGrenze() ? Tr.t("Stopp-Position oder Bremsbeginn liegt hinter dem Grenzzeichen: falsch "
+                        + "eingestellt, am Grenzzeichen ist Fahrstufe 0.", "Stop position or brake start lies behind "
+                        + "the clearance: set wrongly, speed step 0 at the clearance.")
+                        : Tr.t("Stopp liegt " + cm(bisGrenze) + " vor dem Grenzzeichen (dort spätestens Fahrstufe 0).",
+                        "Stop lies " + cm(bisGrenze) + " before the clearance (speed step 0 there at the latest)."));
+                lNutzbar.setTextFill(f.hinterGrenze() ? Color.web("#c62828") : Color.web("#6b7280"));
                 lV.setText(Tr.t("„Halt erwarten“ im Vorblock ", "“Expect stop” in the previous block ")
                         + String.format(Locale.GERMANY, "%.0f km/h", v.getValue()) + mV.bisher(BlockpruefungFenster::kmh));
                 lVBegrenzt.setManaged(ein < v.getValue() - 1e-6);

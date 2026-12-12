@@ -100,6 +100,7 @@ public final class Vorpruefung {
         v.pruefungFreigabeDurchMelder();
         v.pruefungBlockgrenzen();
         v.pruefungBremswege();
+        v.pruefungLinks();
         int routen = v.routen();
         Tabelle zt = null;
         List<String> zh = new ArrayList<>();
@@ -1996,6 +1997,48 @@ public final class Vorpruefung {
 
     // --- Bremsweg im Block (Forum t=30642, Ludwig 10.12.2026, Anwender 11.12.2026) ----------------------------------
 
+    /**
+     * Links (Gleisverknüpfungen) im Gleisbild (Anwender 12.12.2026): Zwei zusammengehörende Links liegen in Teilen
+     * desselben Blocks. Hat ein Block nur einen Link (oder eine ungerade Zahl), passt das Gegenstück nicht; ebenso
+     * Links ohne Block, wenn ihre Zahl im Gleisbild ungerade ist.
+     */
+    void pruefungLinks() {
+        Blockplan plan;
+        try {
+            plan = BlockplanLeser.lies(XmlNode.aus(a.wurzel));
+        } catch (RuntimeException ex) {
+            return;
+        }
+        List<List<String>> z = new ArrayList<>();
+        plan.linksJeBlock().forEach((block, n) -> {
+            if (n % 2 != 0) {
+                z.add(List.of(block, String.valueOf(n), t("Gegenstück fehlt oder liegt in einem anderen Block",
+                        "counterpart missing or in another block")));
+            }
+        });
+        plan.linksOhneBlock().forEach((bild, n) -> {
+            if (n % 2 != 0) {
+                z.add(List.of(t("ohne Block (Gleisbild „" + bild + "“)", "without block (switchboard “" + bild + "”)"),
+                        String.valueOf(n), t("ungerade Zahl, ein Link hat kein Gegenstück",
+                        "odd number, one link has no counterpart")));
+            }
+        });
+        if (!z.isEmpty()) {
+            befund(4, Art.FEHLER, t("Link im Gleisbild ohne passendes Gegenstück", "Link in the switchboard without a "
+                            + "matching counterpart"),
+                    t("Ein Link verbindet zwei Stellen im Gleisbild. Beide Enden müssen im selben Block liegen; sonst "
+                            + "passt die Verknüpfung nicht und iTrain kann den Weg nicht verfolgen. Im Gleisbildeditor "
+                            + "den Link und sein Gegenstück demselben Block zuordnen oder den überzähligen Link "
+                            + "entfernen.",
+                            "A link connects two places in the switchboard. Both ends must lie in the same block; "
+                                    + "otherwise the connection does not fit and iTrain cannot follow the path. In the "
+                                    + "switchboard editor assign the link and its counterpart to the same block or "
+                                    + "remove the surplus link."),
+                    "–", false, new Tabelle(List.of(t("Block", "Block"), t("Links", "Links"), t("Befund", "Finding")),
+                            z));
+        }
+    }
+
     void pruefungBremswege() {
         Bremsweg.Ergebnis e;
         try {
@@ -2008,11 +2051,19 @@ public final class Vorpruefung {
         List<List<String>> letzter = new ArrayList<>();
         List<List<String>> rutsch = new ArrayList<>();
         List<List<String>> ueber = new ArrayList<>();
+        List<List<String>> grenze = new ArrayList<>();
         boolean stoppHinweis = false;
         for (List<Bremsweg.Richtung> rl : e.bloecke().values()) {
             for (Bremsweg.Richtung r : rl) {
                 Bremsweg.Fall f = r.schlechtester();
                 String richtung = seite(r.nachNext() ? "next" : "prev");
+                if (f.hinterGrenze()) {
+                    double gz = f.e().grenz();
+                    grenze.add(List.of(r.block(), richtung, zahl(gz), zahl(f.e().laenge() - f.stopp()),
+                            f.bremsbeginn() > f.e().laenge() - gz + 0.05 ? zahl(f.bremsbeginn()) : "–",
+                            t("Stopp-Position auf -" + (int) Math.ceil(gz + 1) + " cm oder Grenzzeichen verkleinern",
+                                    "stop position at -" + (int) Math.ceil(gz + 1) + " cm or reduce the clearance")));
+                }
                 if (f.ueberDasEnde()) {
                     ueber.add(List.of(r.block(), richtung, zahl(f.e().laenge() - f.stopp()), zahl(f.durchrutsch()),
                             zahl(f.ueberEnde()), t("Stopp-Position auf -" + f.vorschlagStopp() + " cm",
@@ -2115,6 +2166,23 @@ public final class Vorpruefung {
                             t("Stopp vor dem Ende (cm)", "Stop before the end (cm)"),
                             t("Durchrutschweg ± (cm)", "Overrun ± (cm)"), t("über das Ende (cm)", "beyond the end (cm)"),
                             t("Tipp", "Tip")), rutsch));
+        }
+        if (!grenze.isEmpty()) {
+            befund(2, Art.HINWEIS, t("Stopp-Position hinter dem Grenzzeichen", "Stop position behind the clearance"),
+                    t("Das Grenzzeichen dieser Fahrtrichtung liegt näher am Blockanfang als die Stopp-Position (oder "
+                            + "sogar als der Bremsbeginn). Spätestens am Grenzzeichen ist Fahrstufe 0; die Einstellung "
+                            + "passt so nicht zusammen. Stopp-Position vor das Grenzzeichen legen oder das Grenzzeichen "
+                            + "verkleinern.",
+                            "The clearance of this direction lies closer to the block start than the stop position "
+                                    + "(or even the brake start). At the clearance at the latest the speed step is 0; "
+                                    + "the settings do not fit together. Put the stop position before the clearance or "
+                                    + "reduce the clearance."),
+                    "S. 116–117", false,
+                    new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction"),
+                            t("Grenzzeichen (cm vor dem Ende)", "Clearance (cm before the end)"),
+                            t("Stopp vor dem Ende (cm)", "Stop before the end (cm)"),
+                            t("Bremsbeginn hinter dem Grenzzeichen (cm)", "Brake start behind the clearance (cm)"),
+                            t("Tipp", "Tip")), grenze));
         }
         if (!ueber.isEmpty()) {
             befund(2, Art.ANMERKUNG, t("Durchrutschweg reicht über das Blockende",

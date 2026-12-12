@@ -91,7 +91,9 @@ final class BlockBericht {
     }
 
     static String ergebnis(Bremsweg.Fall f) {
-        String rutsch = f.durchrutschGefahr() ? Tr.t("Hinweis: Stopp 0, Durchrutschgefahr (±" + cm(f.durchrutsch())
+        String rutsch = f.hinterGrenze() ? Tr.t("Hinweis: Stopp hinter dem Grenzzeichen", "warning: stop behind the "
+                + "clearance")
+                : f.durchrutschGefahr() ? Tr.t("Hinweis: Stopp 0, Durchrutschgefahr (±" + cm(f.durchrutsch())
                 + ")", "warning: stop 0, risk of overrunning (±" + cm(f.durchrutsch()) + ")")
                 : f.ueberDasEnde() ? Tr.t("Anmerkung: Durchrutschweg " + cm(f.ueberEnde()) + " über das Ende",
                 "note: overrun " + cm(f.ueberEnde()) + " beyond the end") : "";
@@ -145,6 +147,9 @@ final class BlockBericht {
                         + "(brake position 0 or not activated: from the feedback at the entry). Calculated per block "
                         + "and direction with the least favourable train.");
     }
+
+    /** Blassrosa für Zeilen, die außerhalb dieses Blocks einzustellen sind. */
+    static final float[] ROSA = {0.99f, 0.88f, 0.90f};
 
     /** Farben des Felds Ergebnis (Anwender 12.12.2026): passt grün, Anmerkung gelb, dazwischen orange, Hinweis rot. */
     static float[] farbe(Bremsweg.Fall f) {
@@ -258,7 +263,40 @@ final class BlockBericht {
                     + richtung(nachher.e().nachNext()) + Tr.t("“", "”") + " · " + Tr.t("Zug ", "train ")
                     + nachher.e().zug().name() + " · " + datum());
             p.ueberschrift(Tr.t("In iTrain eintragen", "Enter in iTrain"));
-            p.kasten(aenderungen);
+            // Als Tabelle Ort | Einstellung; was nicht in diesem Block einzustellen ist (Vorblock, Weiche,
+            // Einstellungen), ist über die ganze Zeile blassrosa hinterlegt (Anwender 12.12.2026)
+            List<List<String>> ae = new ArrayList<>();
+            List<Boolean> fremd = new ArrayList<>();
+            String ort = "";
+            for (String zeile : aenderungen.split("\n")) {
+                if (zeile.isBlank()) {
+                    continue;
+                }
+                if (zeile.startsWith("   ")) {
+                    ae.add(List.of(ort, zeile.strip()));
+                } else if (zeile.endsWith(":")) {
+                    ort = zeile.substring(0, zeile.length() - 1);
+                    continue;
+                } else {
+                    int k = zeile.indexOf(": ");
+                    ae.add(k < 0 ? List.of("", zeile) : List.of(zeile.substring(0, k), zeile.substring(k + 2)));
+                }
+                String o = ae.get(ae.size() - 1).get(0);
+                fremd.add(o.startsWith("Im Vorblock") || o.startsWith("In the previous block")
+                        || o.startsWith("Bei der Weiche") || o.startsWith("For the turnout")
+                        || o.startsWith("In den Einstellungen") || o.startsWith("In the program settings"));
+            }
+            if (ae.isEmpty()) {
+                p.kasten(aenderungen);
+            } else {
+                p.tabelle(List.of(Tr.t("Wo in iTrain", "Where in iTrain"), Tr.t("Einstellung", "Setting")), ae,
+                        new float[]{9, 16}, 9.5f, (zz, sp) -> fremd.get(zz) ? ROSA : null);
+                if (fremd.contains(true)) {
+                    p.klein(Tr.t("Rosa hinterlegt: nicht in diesem Block einstellen, sondern im Vorblock, an der Weiche "
+                            + "oder in den Einstellungen.", "Pink background: do not set this in this block but in "
+                            + "the previous block, at the turnout or in the settings."));
+                }
+            }
             p.ueberschrift(Tr.t("Rechnung", "Calculation"));
             List<List<String>> z = new ArrayList<>();
             z.add(List.of(Tr.t("Bremsposition", "brake position"), bremsposition(vorher.e()), bremsposition(nachher.e())));
@@ -267,7 +305,11 @@ final class BlockBericht {
             z.add(List.of(Tr.t("Platz", "space"), cm(vorher.platz()), cm(nachher.platz())));
             z.add(List.of(Tr.t("„Halt erwarten“ im Vorblock ", "“Expect stop” in previous block ")
                     + (vorblock == null ? "" : vorblock), kmh(vorHeAlt), kmh(vorHeNeu)));
+            int vorZeile = z.size() - 1;
+            boolean vorGeaendert = Math.abs(vorHeAlt - vorHeNeu) > 0.5;
+            int weichenVon = z.size();
             z.addAll(weichen);
+            int weichenBis = z.size();
             z.add(List.of(Tr.t("Einfahrt (begrenzt durch den Zug)", "entry (limited by the train)"), kmh(vorher.e().v()),
                     kmh(nachher.e().v())));
             z.add(List.of(Tr.t("Bremsgeschwindigkeit", "brake speed"), kmh(Math.min(vorher.e().vb(), vorher.e().v())),
@@ -285,7 +327,7 @@ final class BlockBericht {
             int letzte = z.size() - 1;
             p.tabelle(List.of("", Tr.t("Datei", "file"), Tr.t("Nach der Änderung", "after the change")), z,
                     new float[]{10, 9, 9}, 9, (zz, sp) -> zz == letzte && sp > 0 ? farbe(sp == 1 ? vorher : nachher)
-                            : null);
+                            : zz == vorZeile && vorGeaendert || zz >= weichenVon && zz < weichenBis ? ROSA : null);
             p.klein(erklaerung(nachher.e().massstab()));
             p.speichern(ziel, layout + " · " + block);
         }
