@@ -57,6 +57,12 @@ final class BlockpruefungFenster {
     private final Bremsweg.Ergebnis erg;
     private final Vorpruefung.Ergebnis kurz;
     private final String layout;
+    /**
+     * Züge, die laut ihren Routen in einem Block halten (Eintrag mit Wartezeit oder letzter Eintrag), je Block:
+     * {Zug, Länge in cm oder null, Route, "≥" wenn Längen fehlen}. Anwender 15.12.2026: längster Zug der Routen
+     * gegen die maximale Zuglänge.
+     */
+    private final Map<String, List<String[]>> haltendeZuege = new java.util.HashMap<>();
     private final Stage stage = new Stage();
     private final List<BlockplanAnsicht> ansichten = new ArrayList<>();
     private final Map<String, BlockFenster> offen = new LinkedHashMap<>();
@@ -76,7 +82,9 @@ final class BlockpruefungFenster {
     static void zeige(Window owner, java.nio.file.Path tcd, Vorpruefung.Ergebnis kurz, String layout)
             throws java.io.IOException {
         Anlage a = Anlage.lies(tcd);
-        new BlockpruefungFenster(Bremsweg.analysiere(XmlNode.aus(a.wurzel)), kurz, layout).aufbauen(owner);
+        BlockpruefungFenster f = new BlockpruefungFenster(Bremsweg.analysiere(XmlNode.aus(a.wurzel)), kurz, layout);
+        f.haltendeZuegeLesen(a);
+        f.aufbauen(owner);
     }
 
     /**
@@ -579,6 +587,115 @@ final class BlockpruefungFenster {
     }
 
     /** Befunde der Kurzprüfung, die diesen Block nennen, und die Rechnung je Richtung. */
+    /** Halte laut Routen sammeln: aktive Routen und Züge; ein Zug durchfährt kürzere Blöcke, hält dort aber nicht. */
+    void haltendeZuegeLesen(Anlage a) {
+        for (Anlage.Zug z : a.zuege) {
+            if (!z.aktiv() || z.teile().isEmpty()) {
+                continue;
+            }
+            double l = 0;
+            boolean fehlt = false;
+            for (Anlage.Teil t : z.teile()) {
+                if (t.laenge() == null || t.laenge() <= 0) {
+                    fehlt = true;
+                } else {
+                    l += t.laenge();
+                }
+            }
+            for (String rn : z.routen()) {
+                Anlage.Route r = a.routen.get(rn);
+                if (r == null || !r.aktiv() || r.eintraege().isEmpty()) {
+                    continue;
+                }
+                List<Anlage.Eintrag> es = r.eintraege();
+                for (int i = 0; i < es.size(); i++) {
+                    Anlage.Eintrag e = es.get(i);
+                    if (!e.warten() && i != es.size() - 1) {
+                        continue;
+                    }
+                    for (Anlage.BlockSeite bs : e.bloecke()) {
+                        List<String[]> liste = haltendeZuege.computeIfAbsent(bs.block(), k -> new ArrayList<>());
+                        String ln = zahlText(l);
+                        if (liste.stream().noneMatch(x -> x[0].equals(z.name()))) {
+                            liste.add(new String[]{z.name(), ln, r.name(), fehlt ? "≥" : ""});
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static String zahlText(double d) {
+        return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(Math.round(d * 10) / 10.0);
+    }
+
+    /** Abschnitt „Züge, die hier halten“ mit Vergleich gegen die maximale Zuglänge je Fahrtrichtung. */
+    private String haltText(BlockFenster f) {
+        List<String[]> liste = haltendeZuege.get(f.name);
+        if (liste == null || liste.isEmpty()) {
+            return "";
+        }
+        double[] max = {-1, -1};
+        for (int i = 0; i < 2; i++) {
+            if (f.aktuell[i] != null) {
+                max[i] = Math.max(0, f.aktuell[i].stoppWirksam());
+            }
+        }
+        double groesster = Math.max(max[0], max[1]);
+        double kleinster = max[0] < 0 ? max[1] : max[1] < 0 ? max[0] : Math.min(max[0], max[1]);
+        List<String[]> sortiert = new ArrayList<>(liste);
+        sortiert.sort((x, y) -> Double.compare(Double.parseDouble(y[1]), Double.parseDouble(x[1])));
+        StringBuilder sb = new StringBuilder("\n");
+        List<String> probleme = new ArrayList<>();
+        for (String[] z : sortiert) {
+            String u = urteil(Double.parseDouble(z[1]), max, groesster, kleinster);
+            if (!u.isEmpty() && !u.equals(Tr.t("passt", "fits"))) {
+                probleme.add("• " + zugZeile(z) + " – " + u);
+            }
+        }
+        String[] l0 = sortiert.get(0);
+        String u0 = urteil(Double.parseDouble(l0[1]), max, groesster, kleinster);
+        sb.append(Tr.t("Längster Zug, der laut seinen Routen hier hält (Wartezeit oder Ziel): ", "Longest train that "
+                + "stops here according to its routes (wait time or destination): ")).append(zugZeile(l0))
+                .append(u0.isEmpty() ? "" : " – " + u0).append("\n");
+        if (probleme.isEmpty()) {
+            if (groesster >= 0 && sortiert.size() > 1) {
+                sb.append(Tr.t("Alle " + sortiert.size() + " Züge, die hier halten, passen.", "All " + sortiert.size()
+                        + " trains that stop here fit.")).append("\n");
+            }
+        } else {
+            sb.append(Tr.t("Passen nicht in jeder Richtung:", "Do not fit in every direction:")).append("\n")
+                    .append(String.join("\n", probleme.subList(0, Math.min(8, probleme.size())))).append("\n");
+            if (probleme.size() > 8) {
+                sb.append(Tr.t("… und ", "… and ")).append(probleme.size() - 8).append(Tr.t(" weitere", " more"))
+                        .append("\n");
+            }
+        }
+        sb.append(Tr.t("Durchfahren darf ein Zug auch einen kürzeren Block; entscheidend ist der Halt.",
+                "A train may also pass through a shorter block; what matters is where it stops.")).append("\n");
+        return sb.toString();
+    }
+
+    private static String zugZeile(String[] z) {
+        return z[0] + " (" + z[3] + cm(Double.parseDouble(z[1])) + Tr.t(", Route „", ", route “") + z[2]
+                + Tr.t("“)", "”)");
+    }
+
+    private static String urteil(double l, double[] max, double groesster, double kleinster) {
+        if (groesster < 0) {
+            return "";
+        }
+        if (l > groesster + 0.05) {
+            return Tr.t("länger als die maximale Zuglänge (", "longer than the maximum train length (") + cm(groesster)
+                    + ")";
+        }
+        if (l > kleinster + 0.05) {
+            return Tr.t("passt nur bei Fahrt nach ", "fits only when travelling to ")
+                    + (max[0] >= l ? Tr.t("„Nächste“", "“Next”") : Tr.t("„Vorherige“", "“Previous”"));
+        }
+        return Tr.t("passt", "fits");
+    }
+
     private String befundeText(BlockFenster f, boolean vergleich) {
         StringBuilder sb = new StringBuilder();
         if (vergleich) {
@@ -605,6 +722,7 @@ final class BlockpruefungFenster {
                     + "Einfahrt oder kein Zug mit Geschwindigkeitsprofil).", "No braking distance was calculated for "
                     + "this block (no length, no neighbour at the entry or no train with speed profile).")).append("\n");
         }
+        sb.append(haltText(f));
         if (kurz != null) {
             List<String> treffer = new ArrayList<>();
             int nr = 0;
@@ -1207,8 +1325,8 @@ final class BlockpruefungFenster {
                 bremse.setDisable(dyn);
                 lDynBisher.setVisible(dynVorher[0]);
                 lDynBisher.setManaged(dynVorher[0]);
-                lBremse.setText((dyn ? Tr.t("Bremsposition: nicht aktiviert (nicht empfohlen)",
-                        "Brake position: not activated (not recommended)")
+                lBremse.setText((dyn ? Tr.t("Bremsposition: nicht aktiviert (dynamisches Bremsen)",
+                        "Brake position: not activated (dynamic braking)")
                         : bremse.getValue() < 0.05 ? Tr.t("Bremsposition ist 0 (empfohlen)", "Brake position is 0 (recommended)")
                         : Tr.t("Bremsbeginn ", "Brake start ") + cm(bremse.getValue()) + Tr.t(" (nicht empfohlen)",
                         " (not recommended)")) + mBremse.bisher(BlockpruefungFenster::cm));
