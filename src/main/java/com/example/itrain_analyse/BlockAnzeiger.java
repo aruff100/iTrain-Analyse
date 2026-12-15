@@ -391,13 +391,15 @@ public final class BlockAnzeiger {
         // Anwender 15.12.2026: orange beschriftet wie das Dreieck, „eingestellter Bremsweg“
         g.setFill(Color.web(Einstellungen.dunkel() ? "#f6b26b" : "#b35f00"));
         g.setFont(Font.font(null, FontWeight.BOLD, 10));
-        g.fillText(Tr.tr("Orange: eingestellter Bremsweg {0}", cm(Math.abs(st - start))), (xb + xs) / 2, unten + 14);
+        g.fillText(Tr.tr("Dreieck zeigt den eingestellten Bremsweg {0}", cm(Math.abs(st - start))), (xb + xs) / 2,
+                unten + 14);
         g.setFill(schrift);
         g.setFont(Font.font(10));
 
         // Durchrutschweg (Anwender 12.12.2026): mit 20 % Toleranz der Strecke seit dem letzten Rückmelder hält der Zug
         // irgendwo zwischen Stopp − d und Stopp + d (gelb); was über das Blockende hinausgeht, ist rot.
         String rutschText = null;
+        String rutschZusatz = "";
         boolean ueber = false;
         if (fall != null && fall.durchrutsch() > 0.01) {
             double d = fall.durchrutsch();
@@ -418,9 +420,9 @@ public final class BlockAnzeiger {
                 g.strokeRect(Math.min(xEnde, xU), oben - 6, Math.abs(xU - xEnde), unten - oben + 10);
                 ueber = true;
             }
-            rutschText = Tr.tr("Gelb: berechneter Weg mit Varianz ±{0} (10 % von {1} seit dem Rückmelder)", cm(d),
-                    cm(st - fall.korrektur()))
-                    + (ueber ? "  –  " + Tr.tr("könnte {0} über das Blockende hinausrutschen", cm(fall.ueberEnde()))
+            rutschText = Tr.tr("Gelb = berechneter Weg mit Varianz ±{0} (10 % von {1} seit dem Rückmelder)", cm(d),
+                    cm(st - fall.korrektur()));
+            rutschZusatz = (ueber ? "  –  " + Tr.tr("könnte {0} über das Blockende hinausrutschen", cm(fall.ueberEnde()))
                     + (fall.durchrutschGefahr() ? "" : " " + Tr.tr("(Anmerkung)")) : "")
                     + (fall.durchrutschGefahr() ? "  –  " + Tr.tr("Stopp 0 ist immer zu knapp") : "");
         }
@@ -476,11 +478,12 @@ public final class BlockAnzeiger {
         g.setFont(Font.font(11));
         g.fillText(verkuerzt ? Tr.tr("Halt am Grenzzeichen {0} vor dem Ende (eingetragener Stopp {1} wird nicht erreicht)",
                 cm(laenge - st), cm(laenge - stEingetragen)) : (stopp == null || stopp == 0 || laenge - st < 0.05 ? Tr.tr("Stopp am Blockende")
-                : Tr.tr("Stopp {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 30, BREITE - 24);
+                : Tr.tr("Stopp-Position {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 30, BREITE - 24);
         if (rutschText != null) {
-            g.setFill(Color.web(fall.durchrutschGefahr() ? "#c62828" : ueber ? "#a35a00" : "#8a6d00"));
-            g.setFont(Font.font(null, FontWeight.BOLD, 10));
-            g.fillText(rutschText, xt, unten + 44, BREITE - 24);
+            // Anwender 15.12.2026: „Gelb = …“ im Gelb des Kastens, der Zusatz orange bzw. rot
+            zeile(g, new String[]{rutschText, rutschZusatz}, new Color[]{GELB_TEXT.apply(Einstellungen.dunkel()),
+                    Color.web(fall.durchrutschGefahr() ? "#d32f2f" : "#c66a00")},
+                    Font.font(null, FontWeight.BOLD, 10), xt, unten + 44, rechtsBuendig);
         }
         g.setTextAlign(TextAlignment.CENTER);
             if (fall != null) {
@@ -584,25 +587,57 @@ public final class BlockAnzeiger {
             int vMax = i == 0 ? f.vMaxBremse() : f.vMaxEinfahrt();
             String bis = vMax > 0 ? "  –  " + Tr.tr(i == 0 ? "passt bis Bremse {0} km/h" : "passt bis Einfahrt {0} km/h",
                     vMax) : "";
-            String zusatz = !zuKurz ? "  –  " + Tr.tr("Reserve im Block {0}", cm(f.platz() - bedarf[i])) + bis
+            String reserve = !zuKurz ? "  –  " + Tr.tr("Reserve im Block {0}", cm(f.platz() - bedarf[i])) : "";
+            // Anwender 15.12.2026: „passt bis …“ grün (1) bzw. blau (2); reicht es nicht: gelb (Toleranz) oder rot
+            String zusatz = !zuKurz ? bis
                     : toleranz ? "  –  " + Tr.tr("knapp, fehlen {0} (innerhalb der Toleranz)", cm(bedarf[i] - f.platz()))
                     : "  –  " + Tr.tr("fehlen {0}", cm(bedarf[i] - f.platz()));
+            boolean dk = Einstellungen.dunkel();
+            Color zusatzFarbe = !zuKurz ? Color.web(i == 0 ? (dk ? "#7bd17b" : "#2e7d32") : (dk ? "#7fb8ff" : "#1f5fbf"))
+                    : toleranz ? GELB_TEXT.apply(dk) : Color.web(dk ? "#ff6b6b" : "#c62828");
             // Anwender 15.12.2026: größer und ohne Stauchen; passt die Zeile nicht, zweizeilig ab „(Bremsweg“
             g.setFill(schrift);
             Font fz = Font.font(null, FontWeight.SEMI_BOLD, 12);
             g.setFont(fz);
             g.setTextAlign(TextAlignment.LEFT);
-            String ganz = texte[i] + zusatz;
+            String ganz = texte[i] + reserve + zusatz;
             if (breite(ganz, fz) <= rechts - links) {
-                g.fillText(ganz, links, yy - 6);
+                zeile(g, new String[]{texte[i] + reserve, zusatz}, new Color[]{schrift, zusatzFarbe}, fz, links, yy - 6,
+                        false);
             } else {
                 int k = texte[i].indexOf(" (");
                 String z1 = k > 0 ? texte[i].substring(0, k) : texte[i];
-                String z2 = (k > 0 ? texte[i].substring(k + 1) : "") + zusatz;
+                String z2 = (k > 0 ? texte[i].substring(k + 1) : "") + reserve;
                 g.fillText(z1, links, yy - 21, rechts - links);
-                g.fillText(z2, links, yy - 6, rechts - links);
+                zeile(g, new String[]{z2, zusatz}, new Color[]{schrift, zusatzFarbe}, fz, links, yy - 6, false);
             }
         }
+    }
+
+    /** Gelb des Durchrutsch-Kastens als Schrift: im hellen Schema dunkler, damit lesbar. */
+    private static final java.util.function.Function<Boolean, Color> GELB_TEXT =
+            dunkel -> Color.web(dunkel ? "#f2cc2e" : "#a68400");
+
+    /** Zeile aus mehreren farbigen Teilen; rechtsbündig endet sie bei x. */
+    private static void zeile(GraphicsContext g, String[] teile, Color[] farben, Font f, double x, double y,
+                              boolean rechtsBuendig) {
+        double gesamt = 0;
+        for (String t : teile) {
+            gesamt += breite(t, f);
+        }
+        double xx = rechtsBuendig ? x - gesamt : x;
+        TextAlignment alt = g.getTextAlign();
+        g.setTextAlign(TextAlignment.LEFT);
+        g.setFont(f);
+        for (int i = 0; i < teile.length; i++) {
+            if (teile[i] == null || teile[i].isEmpty()) {
+                continue;
+            }
+            g.setFill(farben[i]);
+            g.fillText(teile[i], xx, y);
+            xx += breite(teile[i], f);
+        }
+        g.setTextAlign(alt);
     }
 
     private static double breite(String t, Font f) {
