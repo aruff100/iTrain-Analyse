@@ -1,0 +1,995 @@
+# Zug Güter1, Start 2026-12-15T14:49:16.219447
+1797342556221	<application name="iTrain" version="6.0.5-b311"/>
+1797342556221	<clock day="saturday" hours="5" minutes="11"/>
+1797342556221	<train name="G&#252;ter1" length="32.0"><limit speed="143.6"/><speed direction="backward" desired="0.0" actual="0.0"/><type/><route/><info/><control>semi</control><wait/><block name="Abstell HBf" length="51.0" type="siding" direction="prev" brake="0.0" stop="47.0"><speed restricted="30.0" max="30.0"/></block><position/></train>
+1797342556221	<signal current="stop"/>
+1797342556221	<train name="G&#252;ter1"><functions count="0"/></train>
+1797342599630	<route state="active"/>
+1797342599630	<info>Einrichten Route</info>
+1797342599633	<info>Route gestartet</info>
+1797342599633	<info>Route gestartet</info>
+1797342599668	<info type="destination">Gleis 1 | Gleis 2 | Gleis 3</info>
+1797342604388	<signal current="restricted" expected="stop"/>
+1797342604529	<signal current="restricted" expected="restricted"/>
+1797342604731	<control>automatic</control>
+1797342605896	<speed desired="30.0" actual="0.0"/>
+1797342606015	<speed actual="1.3"/>
+1797342606122	<speed actual="2.4"/>
+1797342606231	<speed actual="3.5"/>
+1797342606341	<speed actual="4.6"/>
+1797342606450	<speed actual="5.6"/>
+1797342606559	<speed actual="6.6"/>
+1797342606669	<speed actual="7.6"/>
+1797342606778	<speed actual="8.5"/>
+1797342606887	<speed actual="9.5"/>
+1797342606997	<speed actual="10.5"/>
+1797342607105	<speed actual="11.5"/>
+1797342607214	<speed actual="12.5"/>
+1797342607324	<speed actual="13.5"/>
+1797342607433	<speed actual="14.5"/>
+1797342607541	<speed actual="15.5"/>
+1797342607650	<speed actual="16.5"/>
+1797342607759	<speed actual="17.5"/>
+1797342607867	<speed actual="18.5"/>
+1797342607975	<speed actual="19.5"/>
+1797342608085	<speed actual="21.3"/>
+1797342608195	<speed actual="23.0"/>
+1797342608303	<speed actual="24.7"/>
+1797342608414	<speed actual="26.4"/>
+1797342608523	<speed actual="28.1"/>
+1797342608631	<speed actual="29.8"/>
+1797342609542	<clock day="saturday" hours="5" minutes="12"/>
+1797342614105	<position>52.6</position>
+1797342614308	<position>53.7</position>
+1797342614510	<position>54.7</position>
+1797342614714	<position>55.8</position>
+1797342614916	<position>56.8</position>
+1797342615121	<position>57.9</position>
+1797342615326	<position>58.9</position>
+1797342615528	<position>60.0</position>
+1797342615731	<position>61.0</position>
+1797342615932	<position>62.1</position>
+1797342616135	<position>63.1</position>
+1797342616338	<position>64.2</position>
+1797342616541	<position>65.2</position>
+1797342616744	<position>66.3</position>
+1797342616946	<position>67.3</position>
+1797342617148	<position>68.4</position>
+1797342617352	<position>69.4</position>
+1797342617554	<position>70.5</position>
+1797342617758	<position>71.5</position>
+1797342617960	<position>72.6</position>
+1797342618163	<position>73.6</position>
+1797342618367	<position>74.7</position>
+1797342618571	<position>75.7</position>
+1797342618760	<position>1.6</position>
+1797342618760	<block name="Strecke l au&#223;en" length="18.0" type="free" direction="prev" brake="0.0" stop="18.0"><speed restricted="50.0" max="70.0"/></block>
+1797342618760	<signal current="restricted" expected="stop"/>
+1797342618775	<position>2.7</position>
+1797342618976	<position>3.7</position>
+1797342619178	<position>4.8</position>
+1797342619381	<position>5.8</position>
+1797342619585	<position>6.9</position>
+1797342619789	<position>7.9</position>
+1797342619991	<position>9.0</position>
+1797342620194	<position>10.0</position>
+1797342620397	<position>11.1</position>
+1797342620600	<position>12.1</position>
+1797342620801	<position>13.2</position>
+1797342621006	<position>14.2</position>
+1797342621210	<position>15.3</position>
+1797342621413	<position>16.3</position>
+1797342621616	<position>17.4</position>
+1797342621816	<position>18.4</position>
+1797342622018	<position>19.5</position>
+1797342622223	<position>20.5</position>
+1797342622426	<position>21.6</position>
+1797342622519	<position>19.6</position>
+1797342622630	<position>20.7</position>
+1797342624726	<signal current="restricted" expected="restricted"/>
+1797342625863	<position>21.7</position>
+1797342628296	<position>22.7</position>
+1797342628500	<position>23.8</position>
+1797342628705	<position>24.9</position>
+1797342628905	<position>25.9</position>
+1797342629106	<position>26.9</position>
+1797342629311	<position>28.0</position>
+1797342629513	<position>29.1</position>
+1797342629717	<position>30.1</position>
+1797342629920	<position>31.2</position>
+1797342630124	<position>32.2</position>
+1797342630325	<position>33.3</position>
+1797342630528	<position>34.3</position>
+1797342630731	<position>35.4</position>
+1797342630934	<position>36.4</position>
+1797342631138	<position>37.5</position>
+1797342631341	<position>38.5</position>
+1797342631544	<position>39.6</position>
+1797342631745	<position>40.6</position>
+1797342631947	<position>41.7</position>
+1797342632151	<position>42.7</position>
+1797342632355	<position>43.8</position>
+1797342632557	<position>44.8</position>
+1797342632759	<position>45.9</position>
+1797342632961	<position>46.9</position>
+1797342633163	<position>48.0</position>
+1797342633365	<position>49.0</position>
+1797342633568	<position>50.1</position>
+1797342633771	<position>51.1</position>
+1797342633973	<position>52.1</position>
+1797342634176	<position>53.2</position>
+1797342634377	<position>54.2</position>
+1797342634581	<position>55.3</position>
+1797342634785	<position>56.4</position>
+1797342634987	<position>57.4</position>
+1797342635189	<position>58.4</position>
+1797342635391	<position>59.5</position>
+1797342635595	<position>60.5</position>
+1797342635797	<position>61.6</position>
+1797342636000	<position>62.6</position>
+1797342636201	<position>63.7</position>
+1797342636403	<position>64.7</position>
+1797342636605	<position>65.8</position>
+1797342636808	<position>66.8</position>
+1797342637011	<position>67.9</position>
+1797342637213	<position>68.9</position>
+1797342637419	<position>70.0</position>
+1797342637620	<position>71.0</position>
+1797342637821	<position>72.1</position>
+1797342638025	<position>73.1</position>
+1797342638227	<position>74.2</position>
+1797342638430	<position>75.2</position>
+1797342638634	<position>76.3</position>
+1797342638837	<position>77.3</position>
+1797342639040	<position>78.4</position>
+1797342639241	<position>79.4</position>
+1797342639444	<position>80.5</position>
+1797342639646	<position>81.5</position>
+1797342639850	<position>82.6</position>
+1797342640053	<position>83.6</position>
+1797342640255	<position>84.7</position>
+1797342640458	<position>85.7</position>
+1797342640660	<position>86.8</position>
+1797342640861	<position>87.8</position>
+1797342641018	<position>1.6</position>
+1797342641018	<block name="Streck o innen" length="98.0" type="free" direction="next" brake="0.0" stop="90.0"><speed restricted="50.0" max="100.0"/></block>
+1797342641018	<signal current="restricted" expected="stop"/>
+1797342641064	<position>2.7</position>
+1797342641158	<info type="destination">Gleis 1</info>
+1797342641268	<position>3.7</position>
+1797342641470	<position>4.8</position>
+1797342641674	<position>5.8</position>
+1797342641875	<position>6.9</position>
+1797342642076	<position>7.9</position>
+1797342642278	<position>8.9</position>
+1797342642481	<position>10.0</position>
+1797342642682	<position>11.0</position>
+1797342642884	<position>12.1</position>
+1797342643086	<position>13.1</position>
+1797342643291	<position>14.2</position>
+1797342643494	<position>15.2</position>
+1797342643697	<position>16.3</position>
+1797342643895	<position>17.3</position>
+1797342644098	<position>18.4</position>
+1797342644300	<position>19.4</position>
+1797342644503	<position>20.5</position>
+1797342644611	<signal current="restricted" expected="restricted"/>
+1797342644705	<position>21.5</position>
+1797342644907	<position>22.6</position>
+1797342645108	<position>23.6</position>
+1797342645311	<position>24.7</position>
+1797342645512	<position>25.7</position>
+1797342645714	<position>26.7</position>
+1797342645918	<position>27.8</position>
+1797342646119	<position>28.8</position>
+1797342646321	<position>29.9</position>
+1797342646525	<position>30.9</position>
+1797342646727	<position>32.0</position>
+1797342646929	<position>33.0</position>
+1797342646929	<speed desired="50.0" actual="29.8"/>
+1797342646938	<speed actual="31.5"/>
+1797342646938	<position>33.1</position>
+1797342647042	<position>33.7</position>
+1797342647042	<speed actual="33.3"/>
+1797342647157	<speed actual="35.0"/>
+1797342647157	<position>34.3</position>
+1797342647265	<speed actual="36.7"/>
+1797342647265	<position>35.0</position>
+1797342647373	<speed actual="36.8"/>
+1797342647373	<position>35.7</position>
+1797342647484	<speed actual="36.9"/>
+1797342647484	<position>36.4</position>
+1797342647592	<speed actual="37.1"/>
+1797342647592	<position>37.1</position>
+1797342647701	<speed actual="37.2"/>
+1797342647701	<position>37.8</position>
+1797342647810	<speed actual="37.3"/>
+1797342647810	<position>38.5</position>
+1797342647919	<speed actual="37.4"/>
+1797342647919	<position>39.2</position>
+1797342648028	<speed actual="37.6"/>
+1797342648028	<position>39.9</position>
+1797342648137	<speed actual="37.7"/>
+1797342648137	<position>40.6</position>
+1797342648246	<position>41.3</position>
+1797342648246	<speed actual="37.8"/>
+1797342648356	<speed actual="37.9"/>
+1797342648356	<position>42.0</position>
+1797342648465	<speed actual="39.1"/>
+1797342648465	<position>42.7</position>
+1797342648574	<speed actual="40.3"/>
+1797342648574	<position>43.5</position>
+1797342648683	<speed actual="41.5"/>
+1797342648683	<position>44.2</position>
+1797342648794	<speed actual="42.7"/>
+1797342648794	<position>45.0</position>
+1797342648904	<speed actual="43.9"/>
+1797342648904	<position>45.9</position>
+1797342649012	<speed actual="45.1"/>
+1797342649012	<position>46.7</position>
+1797342649120	<speed actual="46.3"/>
+1797342649120	<position>47.5</position>
+1797342649228	<speed actual="47.5"/>
+1797342649228	<position>48.4</position>
+1797342649337	<position>49.3</position>
+1797342649337	<speed actual="48.7"/>
+1797342649446	<position>50.2</position>
+1797342649446	<speed actual="49.9"/>
+1797342649577	<position>51.4</position>
+1797342649702	<position>52.4</position>
+1797342649828	<position>53.5</position>
+1797342649950	<position>54.6</position>
+1797342650076	<position>55.7</position>
+1797342650201	<position>56.8</position>
+1797342650328	<position>57.9</position>
+1797342650452	<position>58.9</position>
+1797342650577	<position>60.0</position>
+1797342650701	<position>61.1</position>
+1797342650823	<position>62.2</position>
+1797342650949	<position>63.3</position>
+1797342651075	<position>64.3</position>
+1797342651201	<position>65.4</position>
+1797342651328	<position>66.5</position>
+1797342651452	<position>67.6</position>
+1797342651577	<position>68.7</position>
+1797342651700	<position>69.8</position>
+1797342651828	<position>70.9</position>
+1797342651953	<position>72.0</position>
+1797342652078	<position>73.0</position>
+1797342652204	<position>74.1</position>
+1797342652328	<position>75.2</position>
+1797342652452	<position>76.3</position>
+1797342652577	<position>77.4</position>
+1797342652702	<position>78.4</position>
+1797342652826	<position>79.5</position>
+1797342652951	<position>80.6</position>
+1797342653077	<position>81.7</position>
+1797342653203	<position>82.8</position>
+1797342653327	<position>83.9</position>
+1797342653452	<position>84.9</position>
+1797342653577	<position>86.0</position>
+1797342653700	<position>87.1</position>
+1797342653825	<position>88.2</position>
+1797342653949	<position>89.3</position>
+1797342654074	<position>90.3</position>
+1797342654199	<position>91.4</position>
+1797342654323	<position>92.5</position>
+1797342654448	<position>93.6</position>
+1797342654572	<position>94.7</position>
+1797342654697	<position>95.7</position>
+1797342654823	<position>96.8</position>
+1797342654947	<position>97.9</position>
+1797342655040	<position>99.6</position>
+1797342655040	<signal current="stop"/>
+1797342655072	<position>100.7</position>
+1797342655196	<position>101.8</position>
+1797342655320	<position>102.9</position>
+1797342655444	<position>103.9</position>
+1797342655570	<position>105.0</position>
+1797342655692	<position>106.1</position>
+1797342655820	<position>107.2</position>
+1797342655947	<position>108.3</position>
+1797342656073	<position>109.4</position>
+1797342656200	<position>110.5</position>
+1797342656326	<position>111.6</position>
+1797342656451	<position>112.7</position>
+1797342656577	<position>113.8</position>
+1797342656703	<position>114.8</position>
+1797342656829	<position>115.9</position>
+1797342656955	<position>117.0</position>
+1797342657079	<position>118.1</position>
+1797342657206	<position>119.2</position>
+1797342657330	<position>120.3</position>
+1797342657455	<position>121.4</position>
+1797342657470	<position>1.6</position>
+1797342657470	<block name="Strecke r au&#223;en" length="86.0" type="free" direction="prev" brake="0.0" stop="71.0"><speed restricted="50.0" max="100.0"/></block>
+1797342657470	<signal current="restricted" expected="stop"/>
+1797342657579	<position>2.7</position>
+1797342657703	<position>3.8</position>
+1797342657703	<speed desired="30.0" actual="49.9"/>
+1797342657712	<speed actual="48.7"/>
+1797342657712	<position>3.9</position>
+1797342657845	<position>5.0</position>
+1797342657970	<position>6.0</position>
+1797342658090	<position>7.1</position>
+1797342658090	<speed actual="47.5"/>
+1797342658223	<position>8.1</position>
+1797342658348	<position>9.2</position>
+1797342658467	<speed actual="46.3"/>
+1797342658467	<position>10.2</position>
+1797342658600	<position>11.2</position>
+1797342658726	<position>12.2</position>
+1797342658844	<speed actual="45.1"/>
+1797342658844	<position>13.2</position>
+1797342658976	<position>14.2</position>
+1797342659117	<position>15.3</position>
+1797342659217	<position>16.1</position>
+1797342659217	<speed actual="43.9"/>
+1797342659350	<position>17.1</position>
+1797342659490	<position>18.2</position>
+1797342659595	<position>19.0</position>
+1797342659595	<speed actual="42.7"/>
+1797342659744	<position>20.1</position>
+1797342659887	<position>21.2</position>
+1797342659972	<position>21.8</position>
+1797342659972	<speed actual="41.5"/>
+1797342660119	<position>22.9</position>
+1797342660259	<position>23.9</position>
+1797342660345	<position>24.5</position>
+1797342660346	<speed actual="40.3"/>
+1797342660492	<position>25.5</position>
+1797342660651	<position>26.6</position>
+1797342660722	<position>27.1</position>
+1797342660722	<speed actual="39.1"/>
+1797342660884	<position>28.2</position>
+1797342661042	<position>29.3</position>
+1797342661097	<position>29.7</position>
+1797342661097	<speed actual="37.9"/>
+1797342661259	<position>30.7</position>
+1797342661414	<position>31.8</position>
+1797342661469	<position>32.1</position>
+1797342661469	<speed actual="37.8"/>
+1797342661631	<position>33.2</position>
+1797342661786	<position>34.2</position>
+1797342661840	<position>34.6</position>
+1797342661840	<speed actual="37.7"/>
+1797342662003	<position>35.6</position>
+1797342662160	<position>36.7</position>
+1797342662217	<speed actual="37.6"/>
+1797342662217	<position>37.0</position>
+1797342662377	<position>38.1</position>
+1797342662532	<position>39.1</position>
+1797342662589	<speed actual="37.4"/>
+1797342662589	<position>39.5</position>
+1797342662753	<position>40.5</position>
+1797342662910	<position>41.5</position>
+1797342662967	<speed actual="37.3"/>
+1797342662967	<position>41.9</position>
+1797342663131	<position>43.0</position>
+1797342663290	<position>44.0</position>
+1797342663347	<speed actual="37.2"/>
+1797342663347	<position>44.4</position>
+1797342663511	<position>45.4</position>
+1797342663667	<position>46.4</position>
+1797342663723	<speed actual="37.1"/>
+1797342663723	<position>46.8</position>
+1797342663886	<position>47.8</position>
+1797342664042	<position>48.9</position>
+1797342664096	<speed actual="36.9"/>
+1797342664096	<position>49.2</position>
+1797342664259	<position>50.2</position>
+1797342664416	<position>51.3</position>
+1797342664472	<position>51.6</position>
+1797342664472	<speed actual="36.8"/>
+1797342664637	<position>52.7</position>
+1797342664795	<position>53.7</position>
+1797342664849	<speed actual="36.7"/>
+1797342664849	<position>54.0</position>
+1797342665013	<position>55.1</position>
+1797342665171	<position>56.1</position>
+1797342665226	<position>56.4</position>
+1797342665226	<speed actual="35.0"/>
+1797342665405	<position>57.5</position>
+1797342665577	<position>58.6</position>
+1797342665602	<speed actual="33.3"/>
+1797342665602	<position>58.7</position>
+1797342665780	<position>59.7</position>
+1797342665965	<position>60.8</position>
+1797342665974	<position>60.9</position>
+1797342665974	<speed actual="31.5"/>
+1797342666169	<position>61.9</position>
+1797342666351	<position>62.9</position>
+1797342666351	<speed actual="29.8"/>
+1797342666559	<position>64.0</position>
+1797342666762	<position>65.0</position>
+1797342666964	<position>66.1</position>
+1797342667166	<position>67.1</position>
+1797342667369	<position>68.2</position>
+1797342667570	<position>69.2</position>
+1797342667772	<position>70.3</position>
+1797342667976	<position>71.3</position>
+1797342668179	<position>72.4</position>
+1797342668384	<position>73.4</position>
+1797342668587	<position>74.5</position>
+1797342668791	<position>75.6</position>
+1797342668993	<position>76.6</position>
+1797342669194	<position>77.6</position>
+1797342669399	<position>78.7</position>
+1797342669477	<position>87.6</position>
+1797342669477	<signal current="stop"/>
+1797342669538	<clock day="saturday" hours="5" minutes="13"/>
+1797342669600	<position>88.7</position>
+1797342669803	<position>89.7</position>
+1797342670006	<position>90.8</position>
+1797342670210	<position>91.8</position>
+1797342670414	<position>92.9</position>
+1797342670615	<position>93.9</position>
+1797342670820	<position>95.0</position>
+1797342671024	<position>96.0</position>
+1797342671228	<position>97.1</position>
+1797342671434	<position>98.2</position>
+1797342671637	<position>99.2</position>
+1797342671842	<position>100.3</position>
+1797342672045	<position>101.3</position>
+1797342672248	<position>102.4</position>
+1797342672450	<position>103.4</position>
+1797342672652	<position>104.5</position>
+1797342672855	<position>105.5</position>
+1797342673059	<position>106.6</position>
+1797342673263	<position>107.6</position>
+1797342673464	<position>108.7</position>
+1797342673667	<position>109.7</position>
+1797342673871	<position>110.8</position>
+1797342674073	<position>111.8</position>
+1797342674166	<position>1.6</position>
+1797342674166	<wait period="30000" passed="0"/>
+1797342674166	<block name="Gleis 1" length="39.0" type="station" direction="prev" brake="0.0" stop="35.0"><speed restricted="40.0" max="40.0"/></block>
+1797342674166	<signal current="stop"/>
+1797342674196	<info type="wait">Geplanter Halt 30 s</info>
+1797342674274	<position>2.6</position>
+1797342674476	<position>3.7</position>
+1797342674476	<speed desired="20.0" actual="29.8"/>
+1797342674485	<speed actual="28.1"/>
+1797342674485	<position>3.7</position>
+1797342674696	<position>4.8</position>
+1797342674916	<position>5.8</position>
+1797342675121	<position>6.8</position>
+1797342675489	<speed actual="26.4"/>
+1797342676386	<position>7.9</position>
+1797342676503	<position>8.4</position>
+1797342676503	<speed actual="24.7"/>
+1797342676742	<position>9.4</position>
+1797342676978	<position>10.4</position>
+1797342677214	<position>11.4</position>
+1797342677450	<position>12.5</position>
+1797342677506	<speed actual="23.0"/>
+1797342677506	<position>12.7</position>
+1797342677764	<position>13.7</position>
+1797342678015	<position>14.7</position>
+1797342678280	<position>15.8</position>
+1797342678523	<position>16.8</position>
+1797342678523	<speed actual="21.3"/>
+1797342678794	<position>17.8</position>
+1797342679075	<position>18.8</position>
+1797342679361	<position>19.8</position>
+1797342679527	<position>20.5</position>
+1797342679527	<speed actual="19.5"/>
+1797342679828	<position>21.5</position>
+1797342680125	<position>22.5</position>
+1797342680422	<position>23.5</position>
+1797342680731	<position>24.5</position>
+1797342681028	<position>25.6</position>
+1797342681326	<position>26.6</position>
+1797342681621	<position>27.6</position>
+1797342681916	<position>28.6</position>
+1797342682226	<position>29.6</position>
+1797342682525	<position>30.6</position>
+1797342682835	<position>31.7</position>
+1797342682836	<speed desired="0.0" actual="19.5"/>
+1797342682844	<speed actual="17.5"/>
+1797342682844	<position>31.7</position>
+1797342683048	<speed actual="15.5"/>
+1797342683048	<position>32.3</position>
+1797342683254	<position>32.9</position>
+1797342683254	<speed actual="13.5"/>
+1797342683455	<position>33.4</position>
+1797342683455	<speed actual="11.5"/>
+1797342683659	<position>33.8</position>
+1797342683659	<speed actual="9.5"/>
+1797342683860	<speed actual="7.6"/>
+1797342683860	<position>34.1</position>
+1797342684061	<speed actual="5.6"/>
+1797342684061	<position>34.4</position>
+1797342684263	<position>34.6</position>
+1797342684263	<speed actual="3.5"/>
+1797342684466	<speed actual="1.3"/>
+1797342684466	<position>34.7</position>
+1797342684670	<speed actual="0.0"/>
+1797342684670	<position>34.7</position>
+1797342684692	<control>semi</control>
+1797342685679	<wait period="30000" passed="1008"/>
+1797342686680	<wait period="30000" passed="2009"/>
+1797342687684	<wait period="30000" passed="3013"/>
+1797342688683	<wait period="30000" passed="4012"/>
+1797342689684	<wait period="30000" passed="5013"/>
+1797342690685	<wait period="30000" passed="6014"/>
+1797342691674	<wait period="30000" passed="7003"/>
+1797342692681	<wait period="30000" passed="8010"/>
+1797342693686	<wait period="30000" passed="9015"/>
+1797342694685	<wait period="30000" passed="10014"/>
+1797342695675	<wait period="30000" passed="11004"/>
+1797342696674	<wait period="30000" passed="12003"/>
+1797342697674	<wait period="30000" passed="13003"/>
+1797342698685	<wait period="30000" passed="14014"/>
+1797342699685	<wait period="30000" passed="15013"/>
+1797342700682	<wait period="30000" passed="16011"/>
+1797342701671	<wait period="30000" passed="17000"/>
+1797342702686	<wait period="30000" passed="18015"/>
+1797342703671	<wait period="30000" passed="19000"/>
+1797342704684	<wait period="30000" passed="20013"/>
+1797342705681	<wait period="30000" passed="21009"/>
+1797342706681	<wait period="30000" passed="22010"/>
+1797342707682	<wait period="30000" passed="23011"/>
+1797342708684	<wait period="30000" passed="24013"/>
+1797342709680	<wait period="30000" passed="25009"/>
+1797342710681	<wait period="30000" passed="26010"/>
+1797342711677	<wait period="30000" passed="27005"/>
+1797342712674	<wait period="30000" passed="28003"/>
+1797342713686	<wait period="30000" passed="29014"/>
+1797342714671	<wait period="30000" passed="30000"/>
+1797342715685	<wait/>
+1797342715701	<info/>
+1797342715701	<info type="destination">Abstell HBf | Gleis 1 | Gleis 2 | Gleis 3 | Gleis 1 NBf</info>
+1797342715809	<info type="destination">Gleis 1 NBf</info>
+1797342719255	<position>36.3</position>
+1797342719255	<speed direction="forward"/>
+1797342719255	<block name="Gleis 1" length="39.0" type="station" direction="next" brake="0.0" stop="35.0"><speed restricted="40.0" max="40.0"/></block>
+1797342719255	<signal current="restricted" expected="stop"/>
+1797342720265	<control>automatic</control>
+1797342720767	<speed desired="30.0" actual="0.0"/>
+1797342720883	<speed actual="1.3"/>
+1797342720994	<position>36.3</position>
+1797342720994	<speed actual="2.4"/>
+1797342721102	<speed actual="3.5"/>
+1797342721102	<position>36.3</position>
+1797342721212	<position>36.4</position>
+1797342721212	<speed actual="4.6"/>
+1797342721317	<position>36.5</position>
+1797342721317	<speed actual="5.6"/>
+1797342721427	<position>36.6</position>
+1797342721427	<speed actual="6.6"/>
+1797342721538	<position>36.7</position>
+1797342721538	<speed actual="7.6"/>
+1797342721637	<speed desired="40.0" actual="7.6"/>
+1797342721637	<signal current="restricted" expected="restricted"/>
+1797342721645	<position>36.9</position>
+1797342721645	<speed actual="8.5"/>
+1797342721756	<position>37.0</position>
+1797342721756	<speed actual="9.5"/>
+1797342721864	<position>37.2</position>
+1797342721864	<speed actual="10.5"/>
+1797342721969	<speed actual="11.5"/>
+1797342721969	<position>37.4</position>
+1797342722079	<position>37.6</position>
+1797342722079	<speed actual="12.5"/>
+1797342722189	<position>37.9</position>
+1797342722189	<speed actual="13.5"/>
+1797342722299	<position>38.1</position>
+1797342722299	<speed actual="14.5"/>
+1797342722406	<position>38.4</position>
+1797342722406	<speed actual="15.5"/>
+1797342722516	<speed actual="16.5"/>
+1797342722516	<position>38.7</position>
+1797342722626	<position>39.0</position>
+1797342722626	<speed actual="17.5"/>
+1797342722736	<position>39.3</position>
+1797342722736	<speed actual="18.5"/>
+1797342722845	<speed actual="19.5"/>
+1797342722845	<position>39.7</position>
+1797342722954	<position>40.1</position>
+1797342722954	<speed actual="21.3"/>
+1797342723064	<position>40.5</position>
+1797342723064	<speed actual="23.0"/>
+1797342723172	<position>40.9</position>
+1797342723172	<speed actual="24.7"/>
+1797342723281	<speed actual="26.4"/>
+1797342723281	<position>41.4</position>
+1797342723390	<speed actual="28.1"/>
+1797342723390	<position>41.9</position>
+1797342723498	<speed actual="29.8"/>
+1797342723498	<position>42.4</position>
+1797342723608	<speed actual="31.5"/>
+1797342723608	<position>43.0</position>
+1797342723719	<position>43.6</position>
+1797342723719	<speed actual="33.3"/>
+1797342723827	<position>44.2</position>
+1797342723827	<speed actual="35.0"/>
+1797342723936	<speed actual="36.7"/>
+1797342723936	<position>44.8</position>
+1797342724041	<position>45.5</position>
+1797342724041	<speed actual="36.8"/>
+1797342724153	<position>46.2</position>
+1797342724154	<speed actual="36.9"/>
+1797342724264	<position>46.9</position>
+1797342724264	<speed actual="37.1"/>
+1797342724371	<position>47.6</position>
+1797342724371	<speed actual="37.2"/>
+1797342724488	<speed actual="37.3"/>
+1797342724488	<position>48.4</position>
+1797342724589	<position>49.0</position>
+1797342724589	<speed actual="37.4"/>
+1797342724699	<position>49.8</position>
+1797342724699	<speed actual="37.6"/>
+1797342724807	<position>50.5</position>
+1797342724807	<speed actual="37.7"/>
+1797342724918	<speed actual="37.8"/>
+1797342724918	<position>51.2</position>
+1797342725022	<speed actual="37.9"/>
+1797342725022	<position>51.9</position>
+1797342725135	<position>52.6</position>
+1797342725135	<speed actual="39.1"/>
+1797342725243	<speed actual="40.3"/>
+1797342725243	<position>53.3</position>
+1797342725390	<position>54.4</position>
+1797342725544	<position>55.5</position>
+1797342725698	<position>56.5</position>
+1797342725853	<position>57.6</position>
+1797342726008	<position>58.7</position>
+1797342726164	<position>59.8</position>
+1797342726319	<position>60.9</position>
+1797342726335	<position>47.0</position>
+1797342726476	<position>48.1</position>
+1797342726631	<position>49.2</position>
+1797342726786	<position>50.3</position>
+1797342726942	<position>51.4</position>
+1797342727098	<position>52.5</position>
+1797342727255	<position>53.6</position>
+1797342727412	<position>54.7</position>
+1797342727568	<position>55.8</position>
+1797342727568	<position>8.0</position>
+1797342727568	<block name="Strecke r innen" length="84.0" type="free" direction="next" stop="70.0"><speed restricted="50.0" max="100.0"/></block>
+1797342727568	<signal current="restricted" expected="stop"/>
+1797342727725	<position>9.1</position>
+1797342727880	<position>10.2</position>
+1797342728036	<position>11.3</position>
+1797342728190	<position>12.4</position>
+1797342728346	<position>13.5</position>
+1797342728502	<position>14.5</position>
+1797342728659	<position>15.6</position>
+1797342728815	<position>16.7</position>
+1797342728972	<position>17.8</position>
+1797342729127	<position>18.9</position>
+1797342729282	<position>20.0</position>
+1797342729438	<position>21.1</position>
+1797342729548	<clock day="saturday" hours="5" minutes="14"/>
+1797342729594	<position>22.2</position>
+1797342729749	<position>23.3</position>
+1797342729905	<position>24.4</position>
+1797342730063	<position>25.5</position>
+1797342730218	<position>26.6</position>
+1797342730373	<position>27.7</position>
+1797342730530	<position>28.7</position>
+1797342730686	<position>29.8</position>
+1797342730841	<position>30.9</position>
+1797342730998	<position>32.0</position>
+1797342731154	<position>33.1</position>
+1797342731310	<position>34.2</position>
+1797342731464	<position>35.3</position>
+1797342731619	<position>36.4</position>
+1797342731775	<position>37.5</position>
+1797342731929	<position>38.5</position>
+1797342732084	<position>39.6</position>
+1797342732240	<position>40.7</position>
+1797342732396	<position>41.8</position>
+1797342732552	<position>42.9</position>
+1797342732710	<position>44.0</position>
+1797342732867	<position>45.1</position>
+1797342733023	<position>46.2</position>
+1797342733178	<position>47.3</position>
+1797342733334	<position>48.4</position>
+1797342733491	<position>49.5</position>
+1797342733648	<position>50.6</position>
+1797342733805	<position>51.7</position>
+1797342733963	<position>52.8</position>
+1797342734118	<position>53.9</position>
+1797342734275	<position>55.0</position>
+1797342734431	<position>56.1</position>
+1797342734586	<position>57.2</position>
+1797342734586	<speed desired="30.0" actual="40.3"/>
+1797342734595	<speed actual="39.1"/>
+1797342734595	<position>57.2</position>
+1797342734717	<position>58.0</position>
+1797342734717	<speed actual="37.9"/>
+1797342734841	<speed actual="37.8"/>
+1797342734841	<position>58.9</position>
+1797342734966	<position>59.7</position>
+1797342734966	<speed actual="37.7"/>
+1797342735089	<speed actual="37.6"/>
+1797342735089	<position>60.5</position>
+1797342735212	<position>61.3</position>
+1797342735212	<speed actual="37.4"/>
+1797342735338	<speed actual="37.3"/>
+1797342735338	<position>62.1</position>
+1797342735448	<speed actual="37.2"/>
+1797342735448	<position>62.8</position>
+1797342735573	<speed actual="37.1"/>
+1797342735573	<position>63.6</position>
+1797342735697	<position>64.4</position>
+1797342735697	<speed actual="36.9"/>
+1797342735823	<speed actual="36.8"/>
+1797342735823	<position>65.2</position>
+1797342735948	<position>66.0</position>
+1797342735948	<speed actual="36.7"/>
+1797342736072	<position>66.8</position>
+1797342736072	<speed actual="35.0"/>
+1797342736196	<position>67.6</position>
+1797342736196	<speed actual="33.3"/>
+1797342736321	<position>68.3</position>
+1797342736321	<speed actual="31.5"/>
+1797342736431	<speed actual="29.8"/>
+1797342736431	<position>68.9</position>
+1797342736640	<position>70.0</position>
+1797342736843	<position>71.0</position>
+1797342737047	<position>72.1</position>
+1797342737247	<position>73.1</position>
+1797342737450	<position>74.2</position>
+1797342737652	<position>75.2</position>
+1797342737853	<position>76.3</position>
+1797342738057	<position>77.3</position>
+1797342738259	<position>78.4</position>
+1797342738462	<position>79.4</position>
+1797342738667	<position>80.5</position>
+1797342738869	<position>81.5</position>
+1797342739072	<position>82.6</position>
+1797342739275	<position>83.6</position>
+1797342739479	<position>84.7</position>
+1797342739682	<position>85.7</position>
+1797342739884	<position>86.8</position>
+1797342740087	<position>87.8</position>
+1797342740290	<position>88.9</position>
+1797342740492	<position>89.9</position>
+1797342740695	<position>91.0</position>
+1797342740896	<position>92.0</position>
+1797342741101	<position>93.1</position>
+1797342741304	<position>94.1</position>
+1797342741505	<position>95.2</position>
+1797342741709	<position>96.2</position>
+1797342741912	<position>97.3</position>
+1797342741943	<position>90.2</position>
+1797342741943	<signal current="stop"/>
+1797342742115	<position>91.2</position>
+1797342742316	<position>92.3</position>
+1797342742518	<position>93.3</position>
+1797342742722	<position>94.4</position>
+1797342742927	<position>95.4</position>
+1797342743130	<position>96.5</position>
+1797342743334	<position>97.5</position>
+1797342743538	<position>98.6</position>
+1797342743739	<position>99.6</position>
+1797342743941	<position>100.7</position>
+1797342744143	<position>101.7</position>
+1797342744344	<position>102.8</position>
+1797342744391	<position>6.2</position>
+1797342744391	<block name="Zufahrt NBf" length="38.0" type="none" direction="prev" brake="0.0" stop="30.0"><speed restricted="50.0" max="100.0"/></block>
+1797342744391	<signal current="stop"/>
+1797342744545	<position>7.2</position>
+1797342744747	<position>8.3</position>
+1797342744747	<speed desired="20.0" actual="29.8"/>
+1797342744756	<position>8.3</position>
+1797342744756	<speed actual="28.1"/>
+1797342744967	<position>9.3</position>
+1797342745187	<position>10.4</position>
+1797342745383	<position>11.4</position>
+1797342745383	<speed actual="26.4"/>
+1797342745607	<position>12.4</position>
+1797342745840	<position>13.5</position>
+1797342746005	<position>14.2</position>
+1797342746005	<speed actual="24.7"/>
+1797342746246	<position>15.3</position>
+1797342746494	<position>16.3</position>
+1797342746627	<position>16.9</position>
+1797342746627	<speed actual="23.0"/>
+1797342746885	<position>17.9</position>
+1797342747149	<position>19.0</position>
+1797342747253	<position>19.4</position>
+1797342747253	<speed actual="21.3"/>
+1797342747526	<position>20.4</position>
+1797342747808	<position>21.4</position>
+1797342747879	<position>21.7</position>
+1797342747879	<speed actual="19.5"/>
+1797342748182	<position>22.7</position>
+1797342748480	<position>23.7</position>
+1797342748787	<position>24.8</position>
+1797342749082	<position>25.8</position>
+1797342749380	<position>26.8</position>
+1797342749380	<speed desired="0.0" actual="19.5"/>
+1797342749389	<position>26.8</position>
+1797342749389	<speed actual="17.5"/>
+1797342749590	<position>27.4</position>
+1797342749590	<speed actual="15.5"/>
+1797342749793	<speed actual="13.5"/>
+1797342749793	<position>28.0</position>
+1797342749997	<position>28.5</position>
+1797342749997	<speed actual="11.5"/>
+1797342750196	<speed actual="9.5"/>
+1797342750196	<position>28.9</position>
+1797342750398	<speed actual="7.6"/>
+1797342750398	<position>29.2</position>
+1797342750601	<position>29.5</position>
+1797342750601	<speed actual="5.6"/>
+1797342750806	<speed actual="3.5"/>
+1797342750806	<position>29.7</position>
+1797342751010	<position>29.8</position>
+1797342751010	<speed actual="1.3"/>
+1797342751213	<position>29.8</position>
+1797342751213	<speed actual="0.0"/>
+1797342789548	<clock day="saturday" hours="5" minutes="15"/>
+1797342843387	<info/>
+1797342843387	<control>semi</control>
+1797342843387	<route/>
+1797342843387	<route state="active"/>
+1797342843387	<info>Einrichten Route</info>
+1797342843388	<info>Route gestartet</info>
+1797342843388	<info>Route gestartet</info>
+1797342843415	<info type="destination">Gleis 2 NBf</info>
+1797342845670	<signal current="restricted" expected="stop"/>
+1797342845949	<control>automatic</control>
+1797342847180	<speed desired="30.0" actual="0.0"/>
+1797342847298	<speed actual="1.3"/>
+1797342847407	<speed actual="2.4"/>
+1797342847407	<position>29.9</position>
+1797342847516	<position>29.9</position>
+1797342847516	<speed actual="3.5"/>
+1797342847625	<speed actual="4.6"/>
+1797342847625	<position>30.0</position>
+1797342847734	<position>30.0</position>
+1797342847734	<speed actual="5.6"/>
+1797342847843	<position>30.2</position>
+1797342847843	<speed actual="6.6"/>
+1797342847952	<position>30.3</position>
+1797342847952	<speed actual="7.6"/>
+1797342848062	<speed actual="8.5"/>
+1797342848062	<position>30.4</position>
+1797342848170	<speed actual="9.5"/>
+1797342848170	<position>30.6</position>
+1797342848279	<speed actual="10.5"/>
+1797342848279	<position>30.8</position>
+1797342848389	<position>31.0</position>
+1797342848389	<speed actual="11.5"/>
+1797342848500	<position>31.2</position>
+1797342848500	<speed actual="12.5"/>
+1797342848608	<position>31.4</position>
+1797342848608	<speed actual="13.5"/>
+1797342848718	<position>31.7</position>
+1797342848718	<speed actual="14.5"/>
+1797342848827	<speed actual="15.5"/>
+1797342848827	<position>32.0</position>
+1797342848937	<position>32.3</position>
+1797342848937	<speed actual="16.5"/>
+1797342849044	<speed actual="17.5"/>
+1797342849044	<position>32.6</position>
+1797342849154	<position>32.9</position>
+1797342849154	<speed actual="18.5"/>
+1797342849265	<speed actual="19.5"/>
+1797342849265	<position>33.3</position>
+1797342849372	<position>33.6</position>
+1797342849372	<speed actual="21.3"/>
+1797342849482	<position>34.0</position>
+1797342849482	<speed actual="23.0"/>
+1797342849550	<clock day="saturday" hours="5" minutes="16"/>
+1797342849590	<speed actual="24.7"/>
+1797342849590	<position>34.5</position>
+1797342849699	<speed actual="26.4"/>
+1797342849699	<position>34.9</position>
+1797342849808	<speed actual="28.1"/>
+1797342849808	<position>35.4</position>
+1797342849918	<position>36.0</position>
+1797342849918	<speed actual="29.8"/>
+1797342850113	<position>37.0</position>
+1797342850312	<position>38.0</position>
+1797342850514	<position>39.0</position>
+1797342850714	<position>40.1</position>
+1797342850918	<position>41.1</position>
+1797342851123	<position>42.2</position>
+1797342851324	<position>43.2</position>
+1797342851494	<position>44.2</position>
+1797342851494	<signal current="stop"/>
+1797342851525	<position>45.2</position>
+1797342851724	<position>46.3</position>
+1797342851926	<position>47.3</position>
+1797342852126	<position>48.3</position>
+1797342852328	<position>49.4</position>
+1797342852530	<position>50.4</position>
+1797342852734	<position>51.5</position>
+1797342852935	<position>52.5</position>
+1797342853137	<position>53.6</position>
+1797342853340	<position>54.6</position>
+1797342853544	<position>55.7</position>
+1797342853745	<position>56.7</position>
+1797342853950	<position>57.8</position>
+1797342854151	<position>58.8</position>
+1797342854354	<position>59.9</position>
+1797342854555	<position>60.9</position>
+1797342854757	<position>62.0</position>
+1797342854959	<position>63.0</position>
+1797342855161	<position>64.0</position>
+1797342855364	<position>65.1</position>
+1797342855567	<position>66.2</position>
+1797342855771	<position>67.2</position>
+1797342855975	<position>68.3</position>
+1797342856175	<position>69.3</position>
+1797342856175	<position>6.2</position>
+1797342856175	<wait period="2000" passed="0"/>
+1797342856175	<block name="Gleis 2 NBf" length="30.0" type="station" direction="prev" brake="0.0" stop="30.0"><speed restricted="40.0" max="40.0"/></block>
+1797342856175	<signal current="stop"/>
+1797342856206	<info type="wait">Geplanter Halt 2 s</info>
+1797342856378	<position>7.2</position>
+1797342856581	<position>8.3</position>
+1797342856581	<speed desired="20.0" actual="29.8"/>
+1797342856590	<position>8.3</position>
+1797342856590	<speed actual="28.1"/>
+1797342856800	<position>9.4</position>
+1797342857018	<position>10.4</position>
+1797342857212	<position>11.4</position>
+1797342857212	<speed actual="26.4"/>
+1797342857436	<position>12.4</position>
+1797342857655	<position>13.4</position>
+1797342857836	<position>14.2</position>
+1797342857836	<speed actual="24.7"/>
+1797342858076	<position>15.3</position>
+1797342858312	<position>16.3</position>
+1797342858463	<position>16.9</position>
+1797342858463	<speed actual="23.0"/>
+1797342858718	<position>17.9</position>
+1797342858983	<position>19.0</position>
+1797342859085	<position>19.4</position>
+1797342859085	<speed actual="21.3"/>
+1797342859358	<position>20.4</position>
+1797342859636	<position>21.4</position>
+1797342859708	<position>21.7</position>
+1797342859708	<speed actual="19.5"/>
+1797342860010	<position>22.7</position>
+1797342860308	<position>23.7</position>
+1797342860604	<position>24.7</position>
+1797342860900	<position>25.7</position>
+1797342861210	<position>26.8</position>
+1797342861210	<speed desired="0.0" actual="19.5"/>
+1797342861219	<position>26.8</position>
+1797342861219	<speed actual="17.5"/>
+1797342861421	<speed actual="15.5"/>
+1797342861421	<position>27.4</position>
+1797342861626	<position>28.0</position>
+1797342861626	<speed actual="13.5"/>
+1797342861828	<position>28.5</position>
+1797342861828	<speed actual="11.5"/>
+1797342862033	<speed actual="9.5"/>
+1797342862033	<position>28.9</position>
+1797342862235	<position>29.2</position>
+1797342862235	<speed actual="7.6"/>
+1797342862438	<speed actual="5.6"/>
+1797342862438	<position>29.5</position>
+1797342862640	<position>29.7</position>
+1797342862640	<speed actual="3.5"/>
+1797342862844	<speed actual="1.3"/>
+1797342862844	<position>29.8</position>
+1797342863047	<position>29.8</position>
+1797342863047	<speed actual="0.0"/>
+1797342863070	<control>semi</control>
+1797342863258	<wait period="2000" passed="211"/>
+1797342863462	<wait period="2000" passed="415"/>
+1797342863650	<wait period="2000" passed="603"/>
+1797342863855	<wait period="2000" passed="808"/>
+1797342864057	<wait period="2000" passed="1010"/>
+1797342864073	<block name="Gleis 2 NBf" length="30.0" type="station" direction="next" brake="0.0" stop="30.0"><speed restricted="40.0" max="40.0"/></block>
+1797342864073	<position>32.2</position>
+1797342864073	<signal current="stop"/>
+1797342864073	<speed direction="backward"/>
+1797342864262	<wait period="2000" passed="1215"/>
+1797342864450	<wait period="2000" passed="1403"/>
+1797342864653	<wait period="2000" passed="1606"/>
+1797342864855	<wait period="2000" passed="1807"/>
+1797342865056	<wait/>
+1797342865071	<info/>
+1797342865071	<route state="finishing"/>
+1797342865071	<route/>
+1797342909543	<clock day="saturday" hours="5" minutes="17"/>

@@ -48,7 +48,25 @@ public final class Bremsweg {
     /** Lok mit den Werten der Trägheitssimulation. */
     public record Lok(String name, TreeMap<Integer, Double> profil, Double verzoegerungMs, int schritt,
                       double reaktionMs, double offsetVorn, double offsetHinten, boolean offsetEingetragen,
-                      Double limit, Double beschleunigungMs, int beschleunigungSchritt) {
+                      Double limit, Double beschleunigungMs, int beschleunigungSchritt, Double haltVerzoegerung) {
+
+        /**
+         * Gemessene Verzögerung beim Halt (km/h je Sekunde, Vorbild) aus „Bremsen messen (XTC)“, sonst null
+         * (Anwender 15.12.2026).
+         */
+        public Lok mitHalt(Double kmhJeS) {
+            return new Lok(name, profil, verzoegerungMs, schritt, reaktionMs, offsetVorn, offsetHinten,
+                    offsetEingetragen, limit, beschleunigungMs, beschleunigungSchritt, kmhJeS);
+        }
+
+        /** Weg in cm von v bis 0 mit der gemessenen Verzögerung beim Halt; null ohne Messung. */
+        public Double haltweg(double v, double massstab) {
+            if (haltVerzoegerung == null || haltVerzoegerung <= 0 || v <= 0 || massstab <= 0) {
+                return null;
+            }
+            // s = v² / (2a), v in m/s = km/h / 3,6, a in m/s² = (km/h je s) / 3,6
+            return v * v / (2 * 3.6 * haltVerzoegerung) * 100 / massstab;
+        }
 
         public boolean rechenbar() {
             return profil.size() > 1 && verzoegerungMs != null && verzoegerungMs > 0;
@@ -236,6 +254,14 @@ public final class Bremsweg {
      * {@code zugName == null}: alle Züge, je Block die Züge seiner Routen (sonst alle), ungünstigster entscheidet.
      */
     public static Ergebnis analysiere(XmlNode wurzel, String zugName) {
+        return analysiere(wurzel, zugName, Map.of());
+    }
+
+    /**
+     * Wie {@link #analysiere(XmlNode, String)} mit gemessenen Verzögerungen beim Halt je Lok (km/h je Sekunde) aus
+     * „Bremsen messen (XTC)“; für diese Loks rechnet der letzte Abschnitt mit dem Messwert statt mit der Trägheit.
+     */
+    public static Ergebnis analysiere(XmlNode wurzel, String zugName, Map<String, Double> gemessen) {
         Blockplan plan = BlockplanLeser.lies(wurzel);
         XmlNode settings = wurzel.findChild("settings");
         double massstab = settings == null || settings.findChild("scale") == null ? 87
@@ -253,7 +279,9 @@ public final class Bremsweg {
                 if (!"locomotive".equals(l.getTagName()) || l.getAttribute("name") == null) {
                     continue;
                 }
-                loks.put(l.getAttribute("name"), lok(l));
+                Lok lk = lok(l);
+                Double a = gemessen == null ? null : gemessen.get(lk.name());
+                loks.put(lk.name(), a == null ? lk : lk.mitHalt(a));
             }
         }
         Map<String, Double> gattungLimit = new HashMap<>();
@@ -450,7 +478,10 @@ public final class Bremsweg {
         double reak = e.v() / 3.6 * 100 / ms * e.reaktionMs() / 1000;
         double bedarf = weg + reak + e.offset();
         double vb = Math.min(e.vb(), e.v());
-        double wegVb = lok.bremsweg(vb, ms, e.verzMs(), e.schritt());
+        // Messwert gilt nur für die eingetragene Trägheit; ändert Was-wäre-wenn sie, rechnet wieder das Modell
+        Double gemessen = lok.verzoegerungMs() != null && Math.abs(e.verzMs() - lok.verzoegerungMs()) < 0.5
+                && e.schritt() == lok.schritt() ? lok.haltweg(vb, ms) : null;
+        double wegVb = gemessen != null ? gemessen : lok.bremsweg(vb, ms, e.verzMs(), e.schritt());
         double reakVb = vb / 3.6 * 100 / ms * e.reaktionMs() / 1000;
         double bedarfStopp = wegVb + reakVb + e.offset();
         Double platzLetzter = e.letzterMelder() >= 0 && e.letzterMelder() < st ? st - e.letzterMelder() : null;
@@ -570,7 +601,7 @@ public final class Bremsweg {
         }
         int beschSchritt = acc == null ? 1 : (int) Math.max(1, zahl(acc.getAttribute("step"), 1));
         return new Lok(l.getAttribute("name"), profil, verz, schritt, reak, off, offHinten, o != null,
-                limit == null || limit <= 0 ? null : limit, besch, beschSchritt);
+                limit == null || limit <= 0 ? null : limit, besch, beschSchritt, null);
     }
 
     /**
