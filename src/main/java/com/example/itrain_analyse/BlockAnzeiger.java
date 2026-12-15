@@ -233,6 +233,37 @@ public final class BlockAnzeiger {
             g.fillText(Tr.tr("Grenzzeichen") + " " + cm(gz), x, yg - 12);
         }
 
+        // Stopp-Position je Fahrtrichtung als roter Strich auf dem Gleis (Anwender 15.12.2026), wie unten in der
+        // Fahrtrichtung; folgt den Reglern im „Was wäre wenn“
+        for (int sz : new int[]{1, 0}) {
+            if (nur != -1 && nur != sz) {
+                continue;
+            }
+            Bremsweg.Fall fz = sz == 1 ? nachNext : nachPrev;
+            double stz;
+            if (fz != null) {
+                stz = fz.stopp();
+            } else if (stoppVor != null && stoppVor[sz] != null) {
+                stz = laenge - stoppVor[sz];
+            } else {
+                Double sp = stoppWert(b.positionen[sz], sz);
+                stz = sp == null || sp == 0 ? laenge : sp > 0 ? sp : laenge + sp;
+            }
+            stz = Math.max(0, Math.min(laenge, stz));
+            boolean rechts = (sz == 1) != spiegel;
+            double xs = rechts ? x0 + stz * mass : x1 - stz * mass;
+            g.setStroke(Color.web("#d32f2f"));
+            g.setLineWidth(3);
+            g.strokeLine(xs, yg - 9, xs, yg + 9);
+            g.setLineWidth(1);
+            g.setFill(Color.web("#d32f2f"));
+            g.setFont(Font.font(null, FontWeight.BOLD, 9));
+            boolean links = xs > (x0 + x1) / 2;
+            g.setTextAlign(links ? TextAlignment.RIGHT : TextAlignment.LEFT);
+            g.fillText(Tr.tr("Stopp-Position {0} vor dem Ende", cm(laenge - stz)) + " " + (rechts ? "→" : "←"),
+                    links ? xs - 4 : xs + 4, yg + 17);
+        }
+
         // Rückmelder mit Längen darunter
         double yr = 136;
         int nr = 0;
