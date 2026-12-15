@@ -366,7 +366,9 @@ public final class BlockAnzeiger {
         if (bremse == null) {
             hinweis = Tr.tr("Bremsposition 0 nicht aktiviert, dynamisches Bremsen: iTrain bremst später, aber stärker.");
             gestrichelt = true;
-            start = ein + (st - ein) / 2;
+            // Anwender 15.12.2026: so spät, wie iTrain bremst – Trägheit der Lok von der Einfahrgeschwindigkeit bis
+            // zum Stillstand (mit Reaktion und Offset) vor dem wirksamen Halt; ohne Rechnung symbolisch in der Mitte
+            start = fall != null ? Math.max(ein, st - fall.bedarf()) : ein + (st - ein) / 2;
         } else if (bremse == 0) {
             hinweis = Tr.tr("Bremsposition ist 0 (empfohlen): Bremsen ab dem Melder bei der Einfahrt.");
             start = ein;
@@ -422,7 +424,11 @@ public final class BlockAnzeiger {
         // Anwender 15.12.2026: orange beschriftet wie das Dreieck, „eingestellter Bremsweg“
         g.setFill(Color.web(Einstellungen.dunkel() ? "#f6b26b" : "#b35f00"));
         g.setFont(Font.font(null, FontWeight.BOLD, 10));
-        g.fillText(Tr.tr("Dreieck zeigt den eingestellten Bremsweg {0}", cm(Math.abs(st - start))), (xb + xs) / 2,
+        String dreieck = bremse == null ? (fall != null ? Tr.tr("Dreieck zeigt den berechneten Bremsweg (dynamisch) {0}",
+                cm(Math.abs(st - start))) : Tr.tr("Dreieck: dynamisches Bremsen (Lage nur angedeutet)"))
+                : Tr.tr("Dreieck zeigt den eingestellten Bremsweg {0}", cm(Math.abs(st - start)));
+        double halb = breite(dreieck, Font.font(null, FontWeight.BOLD, 10)) / 2;
+        g.fillText(dreieck, Math.max(12 + halb, Math.min(BREITE - 12 - halb, (xb + xs) / 2)),
                 unten + 14);
         g.setFill(schrift);
         g.setFont(Font.font(10));
