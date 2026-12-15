@@ -29,9 +29,9 @@ import java.util.Locale;
 public final class BlockAnzeiger {
 
     public static final double BREITE = 960;
-    public static final double HOEHE = 700;
+    public static final double HOEHE = 718;
     /** Höhe, wenn nur eine Fahrtrichtung gezeichnet wird (Fenster „Was wäre wenn“ offen). */
-    public static final double HOEHE_EINE = 464;
+    public static final double HOEHE_EINE = 460;
     private static final double RAND = 70;
 
     private BlockAnzeiger() {
@@ -130,6 +130,16 @@ public final class BlockAnzeiger {
         Color linie = dunkel ? Color.web("#9aa5b1") : Color.web("#6b7280");
         g.setFill(dunkel ? Color.web("#262626") : Color.web("#fbfbfb"));
         g.fillRect(0, 0, BREITE, HOEHE);
+        // Anwender 15.12.2026: Blockangabe und jede Fahrtrichtung in einem eigenen Feld mit 3D-Rahmen
+        feld3d(g, 6, 6, BREITE - 12, 188, dunkel);
+        if (nur != 0) {
+            feld3d(g, 6, 200, BREITE - 12, (nur == -1 ? 452 : HOEHE_EINE - 6) - 200, dunkel);
+        }
+        if (nur == -1) {
+            feld3d(g, 6, 460, BREITE - 12, HOEHE - 6 - 460, dunkel);
+        } else if (nur == 0) {
+            feld3d(g, 6, 200, BREITE - 12, HOEHE_EINE - 6 - 200, dunkel);
+        }
 
         double laenge = b.laenge;
         for (Melder m : b.melderListe) {
@@ -294,16 +304,12 @@ public final class BlockAnzeiger {
         }
 
         // Bremsweg und Stopp je Fahrtrichtung, jeweils durch eine 3D-Linie von der Blockangabe getrennt
-        linie3d(g, 196, dunkel);
         if (nur != 0) {
-            richtung(g, b, 1, Tr.tr(spiegel ? "← Fahrt nach „Nächste“" : "Fahrt nach „Nächste“ →"), 250, x0, x1, mass, laenge, schrift, nachNext,
+            richtung(g, b, 1, Tr.tr(spiegel ? "← Fahrt nach „Nächste“" : "Fahrt nach „Nächste“ →"), 264, x0, x1, mass, laenge, schrift, nachNext,
                     ausfahrt != null && ausfahrt[1], grenzWert(b, grenz, 1));
         }
-        if (nur == -1) {
-            linie3d(g, 444, dunkel);
-        }
         if (nur != 1) {
-            richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 250 : 508, x0, x1, mass, laenge, schrift,
+            richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 264 : 524, x0, x1, mass, laenge, schrift,
                     nachPrev, ausfahrt != null && ausfahrt[0], grenzWert(b, grenz, 0));
         }
     }
@@ -388,9 +394,24 @@ public final class BlockAnzeiger {
         g.setFill(schrift);
         g.setTextAlign(TextAlignment.LEFT);
         g.setFont(Font.font(null, FontWeight.BOLD, 12));
-        g.fillText(titel, x0, y - 34);
+        g.fillText(titel, x0, y - 44);
         g.setFont(Font.font(11));
-        g.fillText(hinweis, x0 + 190, y - 34);
+        g.fillText(hinweis, x0 + 190, y - 44);
+        // Anwender 15.12.2026: geltende Geschwindigkeiten mit Herkunft
+        if (fall != null && !nurAusfahrt) {
+            Bremsweg.Eingabe fe = fall.e();
+            Bremsweg.Lok lk = fe.zug().lok();
+            String z = Tr.tr("Zug {0}: Einfahrt {1} km/h ({2})  ·  Bremse {3} km/h  ·  Lok höchstens {4} km/h",
+                    fe.zug().name(), zahl0(fe.v()), fe.vQuelle(), zahl0(Math.min(fe.vb(), fe.v())),
+                    String.valueOf((int) Math.floor(lk.hoechste())));
+            if (fe.zug().limit() != null) {
+                z += "  ·  " + Tr.tr("Zug höchstens {0} km/h", zahl0(fe.zug().limit()));
+            }
+            g.setFont(Font.font(null, FontWeight.BOLD, 10));
+            g.setFill(Color.web(Einstellungen.dunkel() ? "#9ecbff" : "#2d5d9f"));
+            g.fillText(z, x0, y - 28, BREITE - x0 - 20);
+            g.setFill(schrift);
+        }
 
         double xe = xAuf.applyAsDouble(ein);
         double xb = xAuf.applyAsDouble(start);
@@ -622,8 +643,11 @@ public final class BlockAnzeiger {
             boolean toleranz = zuKurz && bedarf[i] * (1 - Bremsweg.TOLERANZ) <= f.platz();
             // Bei Reserve: bis zu welcher Geschwindigkeit es noch passt (Anwender: was sagen kurze Balken?)
             int vMax = i == 0 ? f.vMaxBremse() : f.vMaxEinfahrt();
-            String bis = vMax > 0 ? "  –  " + Tr.tr(i == 0 ? "Bremse wäre bis {0} km/h möglich" : "Einfahrt wäre bis {0} km/h möglich",
-                    vMax) : "";
+            boolean lokGrenze = vMax >= (int) Math.floor(f.e().zug().lok().hoechste());
+            String bis = vMax <= 0 ? "" : "  –  " + (lokGrenze
+                    ? Tr.tr(i == 0 ? "Bremse bis zur Höchstgeschwindigkeit der Lok ({0} km/h) möglich"
+                    : "Einfahrt bis zur Höchstgeschwindigkeit der Lok ({0} km/h) möglich", vMax)
+                    : Tr.tr(i == 0 ? "Bremse wäre bis {0} km/h möglich" : "Einfahrt wäre bis {0} km/h möglich", vMax));
             String reserve = !zuKurz ? "  –  " + Tr.tr("Reserve im Block {0}", cm(f.platz() - bedarf[i])) : "";
             // Anwender 15.12.2026: „passt bis …“ grün (1) bzw. blau (2); reicht es nicht: gelb (Toleranz) oder rot
             String zusatz = !zuKurz ? bis
@@ -644,9 +668,31 @@ public final class BlockAnzeiger {
             } else {
                 int k = texte[i].indexOf(" (");
                 String z1 = k > 0 ? texte[i].substring(0, k) : texte[i];
-                String z2 = (k > 0 ? texte[i].substring(k + 1) : "") + reserve;
-                g.fillText(z1, links, yy - 21, rechts - links);
-                zeile(g, new String[]{z2, zusatz}, new Color[]{schrift, zusatzFarbe}, fz, links, yy - 6, false);
+                String z2 = k > 0 ? texte[i].substring(k + 1) : "";
+                double platzZ = rechts - links;
+                // Aufteilung auf zwei Zeilen: erste, die passt; sonst kleinere Schrift
+                String[][] varianten = {
+                        {z1, "", z2 + reserve, zusatz},
+                        {z1 + reserve, "", z2, zusatz},
+                        {z1, zusatz, z2 + reserve, ""},
+                        {z1 + reserve, zusatz, z2, ""}};
+                String[] gewaehlt = null;
+                for (String[] v : varianten) {
+                    if (breite(v[0] + v[1], fz) <= platzZ && breite(v[2] + v[3], fz) <= platzZ) {
+                        gewaehlt = v;
+                        break;
+                    }
+                }
+                Font fk = fz;
+                if (gewaehlt == null) {
+                    gewaehlt = varianten[0];
+                    double w = Math.max(breite(gewaehlt[0], fz), breite(gewaehlt[2] + gewaehlt[3], fz));
+                    fk = Font.font(null, FontWeight.SEMI_BOLD, Math.max(9, 12 * platzZ / w));
+                }
+                zeile(g, new String[]{gewaehlt[0], gewaehlt[1]}, new Color[]{schrift, zusatzFarbe}, fk, links, yy - 21,
+                        false);
+                zeile(g, new String[]{gewaehlt[2], gewaehlt[3]}, new Color[]{schrift, zusatzFarbe}, fk, links, yy - 6,
+                        false);
             }
             // Anwender 15.12.2026: unter dem blauen Balken, in welche Richtung länger schlechter ist
             if (i == 1) {
@@ -663,6 +709,22 @@ public final class BlockAnzeiger {
                 g.setTextAlign(TextAlignment.LEFT);
             }
         }
+    }
+
+    /** Feld mit 3D-Rahmen: oben/links hell, unten/rechts dunkel, leicht abgesetzter Hintergrund. */
+    private static void feld3d(GraphicsContext g, double x, double y, double w, double h, boolean dunkel) {
+        g.setFill(Color.web(dunkel ? "#2e2f31" : "#ffffff"));
+        g.fillRoundRect(x, y, w, h, 8, 8);
+        g.setLineWidth(1.5);
+        g.setStroke(Color.web(dunkel ? "#5c5f63" : "#ffffff"));
+        g.strokeLine(x + 1, y + h - 2, x + 1, y + 1);
+        g.strokeLine(x + 1, y + 1, x + w - 2, y + 1);
+        g.setStroke(Color.web(dunkel ? "#121212" : "#9aa0a6"));
+        g.strokeLine(x + w - 1, y + 2, x + w - 1, y + h - 1);
+        g.strokeLine(x + 2, y + h - 1, x + w - 1, y + h - 1);
+        g.setStroke(Color.web(dunkel ? "#3a3c3f" : "#d5d9de"));
+        g.setLineWidth(1);
+        g.strokeRoundRect(x + 0.5, y + 0.5, w - 1, h - 1, 8, 8);
     }
 
     /** Gelb des Durchrutsch-Kastens als Schrift: im hellen Schema dunkler, damit lesbar. */
