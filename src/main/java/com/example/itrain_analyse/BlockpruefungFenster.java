@@ -72,6 +72,16 @@ final class BlockpruefungFenster {
     private final Stage stage = new Stage();
     private final List<BlockplanAnsicht> ansichten = new ArrayList<>();
     private final Map<String, BlockFenster> offen = new LinkedHashMap<>();
+    /**
+     * Für Schreiben übernommene Änderungen über alle Blöcke (Anwender 15.12.2026): Schlüssel „Block|Richtung“, je
+     * Block und Fahrtrichtung der zuletzt übernommene Stand. Geschrieben wird alles zusammen aus der Verkehrsleitung.
+     */
+    private final Map<String, Uebernahme> uebernahmen = new LinkedHashMap<>();
+    private Button schreibKnopf;
+
+    /** Übernommene Änderungen eines Blocks in einer Fahrtrichtung. */
+    private record Uebernahme(String block, String richtung, List<TcdSchreiber.Aenderung> l, List<String> vonHand) {
+    }
     private final Set<String> defekt = new HashSet<>();
     private String gewaehlt;
     /** Statuszeile unten in der Verkehrsleitung (Anwender 12.12.2026). */
@@ -229,6 +239,31 @@ final class BlockpruefungFenster {
                 defekt.add(n);
             }
         }
+    }
+
+    /** Beim Schließen: übernommene, noch nicht geschriebene Änderungen schreiben, verwerfen oder abbrechen. */
+    private boolean schliessenErlaubt() {
+        if (anzahlUebernommen() == 0) {
+            return true;
+        }
+        javafx.scene.control.ButtonType schreiben = new javafx.scene.control.ButtonType(Tr.t("Schreiben", "Write"),
+                javafx.scene.control.ButtonBar.ButtonData.YES);
+        javafx.scene.control.ButtonType verwerfen = new javafx.scene.control.ButtonType(Tr.t("Verwerfen", "Discard"),
+                javafx.scene.control.ButtonBar.ButtonData.NO);
+        javafx.scene.control.Alert a = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION,
+                Tr.t(anzahlUebernommen() + " übernommene Änderungen sind noch nicht in die iTrain-Datei geschrieben.",
+                        anzahlUebernommen() + " changes taken over have not been written to the iTrain file yet."),
+                schreiben, verwerfen, javafx.scene.control.ButtonType.CANCEL);
+        a.initOwner(stage);
+        a.setHeaderText(Tr.t("Änderungen nicht geschrieben", "Changes not written"));
+        javafx.scene.control.ButtonType w = a.showAndWait().orElse(javafx.scene.control.ButtonType.CANCEL);
+        if (w == verwerfen) {
+            return true;
+        }
+        if (w == schreiben) {
+            return inDateiSchreiben();
+        }
+        return false;
     }
 
     /** Erklärung in einem Feld mit 3D-Rahmen (Anwender 15.12.2026). */
@@ -390,7 +425,20 @@ final class BlockpruefungFenster {
         farbenText.setMinHeight(Region.USE_PREF_SIZE);
         farbenText.setStyle("-fx-font-size: 11px;");
         Button schliessen = Oberflaeche.farbe(new Button(I18n.t("knopf.fertig")), Oberflaeche.ROSA);
-        schliessen.setOnAction(e -> stage.close());
+        schliessen.setOnAction(e -> {
+            if (schliessenErlaubt()) {
+                stage.close();
+            }
+        });
+        stage.setOnCloseRequest(e -> {
+            if (!schliessenErlaubt()) {
+                e.consume();
+            }
+        });
+        // Anwender 15.12.2026: alle übernommenen Änderungen aller Blöcke zusammen schreiben
+        schreibKnopf = Oberflaeche.farbe(new Button(), Oberflaeche.GELB);
+        schreibKnopfText();
+        schreibKnopf.setOnAction(e -> inDateiSchreiben());
         // Oben: schriftliche Berechnung aller Blöcke als PDF (Anwender 12.12.2026)
         Button pdf = Oberflaeche.farbe(new Button("📄  " + Tr.t("Ergebnisse per PDF", "Results as PDF")),
                 Oberflaeche.TUERKIS);
@@ -409,7 +457,7 @@ final class BlockpruefungFenster {
         status.setStyle("-fx-font-size: 11px;");
         status.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(status, Priority.ALWAYS);
-        HBox knoepfe = new HBox(8, status, schliessen);
+        HBox knoepfe = new HBox(8, status, schreibKnopf, schliessen);
         knoepfe.setAlignment(Pos.CENTER_LEFT);
         javafx.scene.layout.StackPane statusRahmen = new javafx.scene.layout.StackPane(knoepfe);
         statusRahmen.setStyle("-fx-border-color: #b0b0b0 transparent transparent transparent; -fx-border-width: 1 0 0 0; "
@@ -519,6 +567,8 @@ final class BlockpruefungFenster {
         final Stage stage = new Stage();
         final Canvas canvas = new Canvas(BlockAnzeiger.BREITE, BlockAnzeiger.HOEHE);
         final TextArea text = new TextArea();
+        /** Für Schreiben übernommene Änderungen dieses Blocks (Anwender 15.12.2026). */
+        final Label uebernommenText = new Label();
         /** Aktuelle Rechnung je Richtung (0 = nach next, 1 = nach prev) mit den Werten der Regler. */
         final Bremsweg.Fall[] aktuell = new Bremsweg.Fall[2];
         final Bremsweg.Fall[] original = new Bremsweg.Fall[2];
@@ -537,6 +587,27 @@ final class BlockpruefungFenster {
             this.b = b;
             this.name = b.name;
             rechnungLaden();
+        }
+
+        void uebernommenAnzeigen() {
+            List<String> z = new ArrayList<>();
+            for (Uebernahme u : uebernahmen.values()) {
+                if (u.block().equals(name)) {
+                    u.l().forEach(a -> z.add("•  " + a.text()));
+                    u.vonHand().forEach(x -> z.add("•  " + Tr.t("von Hand: ", "by hand: ") + x));
+                }
+            }
+            if (z.isEmpty()) {
+                uebernommenText.setText(Tr.t("Für Schreiben übernommen: noch nichts (in „Was wäre wenn“ mit "
+                        + "„Änderungen für Schreiben übernehmen“).", "Taken over for writing: nothing yet (in “What if” "
+                        + "with “Use changes for writing”)."));
+                uebernommenText.setStyle("-fx-font-size: 11px; -fx-text-fill: #666666;");
+            } else {
+                uebernommenText.setText(Tr.t("Für Schreiben übernommen (geschrieben wird in der Verkehrsleitung):",
+                        "Taken over for writing (written in traffic control):") + "\n" + String.join("\n", z));
+                uebernommenText.setStyle("-fx-font-size: 11px; -fx-background-color: #fff7cc; -fx-padding: 4 6 4 6; "
+                        + "-fx-background-radius: 3; -fx-text-fill: #1f1f1f;");
+            }
         }
 
         void rechnungLaden() {
@@ -575,11 +646,8 @@ final class BlockpruefungFenster {
             zu.setOnAction(e -> stage.close());
             Region l = new Region();
             HBox.setHgrow(l, Priority.ALWAYS);
-            // Anwender 15.12.2026: Änderungen dieses Blocks in die geöffnete Projektdatei schreiben
-            Button schreiben = Oberflaeche.farbe(new Button("💾  " + Tr.t("Parameter in die iTrain-Datei schreiben",
-                    "Write parameters to the iTrain file")), Oberflaeche.GELB);
-            schreiben.setOnAction(e -> inDateiSchreiben(this));
-            HBox knoepfe = new HBox(8, schreiben, l, zu, was);
+            // Geschrieben wird gesammelt aus der Verkehrsleitung (Anwender 15.12.2026); hier steht, was übernommen ist
+            HBox knoepfe = new HBox(8, l, zu, was);
             // Zug wählen, der in diesem Block halten soll (Anwender 15.12.2026)
             javafx.scene.control.ComboBox<String> zugBox = zugAuswahl(zug);
             zugBox.setOnAction(e -> {
@@ -597,7 +665,11 @@ final class BlockpruefungFenster {
             Label zugLabel = new Label(Tr.t("Zug, der hier halten soll:", "Train that is to stop here:"));
             HBox zugZeile = new HBox(8, zugLabel, zugBox);
             zugZeile.setAlignment(Pos.CENTER_LEFT);
-            VBox root = new VBox(6, titel, zugZeile, new ScrollPane(canvas), text, knoepfe);
+            uebernommenText.setWrapText(true);
+            uebernommenText.setMinHeight(Region.USE_PREF_SIZE);
+            uebernommenText.setMaxWidth(Double.MAX_VALUE);
+            uebernommenAnzeigen();
+            VBox root = new VBox(6, titel, zugZeile, new ScrollPane(canvas), text, uebernommenText, knoepfe);
             VBox.setVgrow(text, Priority.ALWAYS);
             root.setPadding(new Insets(10));
             Scene sc = new Scene(root, BlockAnzeiger.BREITE + 40, BlockAnzeiger.HOEHE + 295);
@@ -846,33 +918,60 @@ final class BlockpruefungFenster {
         return Tr.t("passt", "fits");
     }
 
-    /** Änderungen des Blocks sammeln: aus „Was wäre wenn“ und aus den Reglern für reine Ausfahrten. */
-    private List<TcdSchreiber.Aenderung> auftraege(BlockFenster f, List<String> vonHand) {
+    /** Änderungen der Regler für eine reine Ausfahrt (Stopp-Position, Grenzzeichen) eines Elements s. */
+    private List<TcdSchreiber.Aenderung> ausfahrtAuftraege(BlockFenster f, int s) {
         List<TcdSchreiber.Aenderung> l = new ArrayList<>();
-        if (f.waswaere != null && f.waswaere.uebernommen != null) {
-            l.addAll(f.waswaere.uebernommen);
-            vonHand.addAll(f.waswaere.uebernommenVonHand);
+        String seite = s == 1 ? "next" : "prev";
+        String richtung = s == 1 ? Tr.t("„Nächste“", "“Next”") : Tr.t("„Vorherige“", "“Previous”");
+        if (f.stoppVor[s] != null) {
+            l.add(new TcdSchreiber.Aenderung(TcdSchreiber.Art.BLOCK_POSITION, f.name, seite, "stop",
+                    f.stoppVor[s] < 0.05 ? 0.0 : -f.stoppVor[s], Tr.t("Block ", "Block ") + f.name
+                    + Tr.t(", Richtung ", ", direction ") + richtung + ": " + Tr.t("Stopp-Position ",
+                    "stop position ") + (f.stoppVor[s] < 0.05 ? "0" : cm(-f.stoppVor[s]))));
         }
-        for (int s = 0; s < 2; s++) {
-            int idx = s == 1 ? 0 : 1;
-            if (f.aktuell[idx] != null) {
-                continue;
-            }
-            String seite = s == 1 ? "next" : "prev";
-            String richtung = s == 1 ? Tr.t("„Nächste“", "“Next”") : Tr.t("„Vorherige“", "“Previous”");
-            if (f.stoppVor[s] != null) {
-                l.add(new TcdSchreiber.Aenderung(TcdSchreiber.Art.BLOCK_POSITION, f.name, seite, "stop",
-                        f.stoppVor[s] < 0.05 ? 0.0 : -f.stoppVor[s], Tr.t("Block ", "Block ") + f.name
-                        + Tr.t(", Richtung ", ", direction ") + richtung + ": " + Tr.t("Stopp-Position ",
-                        "stop position ") + (f.stoppVor[s] < 0.05 ? "0" : cm(-f.stoppVor[s]))));
-            }
-            if (f.grenz[s] != null) {
-                l.add(new TcdSchreiber.Aenderung(TcdSchreiber.Art.BLOCK_POSITION, f.name, seite, "clearance",
-                        f.grenz[s], Tr.t("Block ", "Block ") + f.name + Tr.t(", Richtung ", ", direction ") + richtung
-                        + ": " + Tr.t("Grenzzeichen ", "clearance ") + cm(f.grenz[s])));
-            }
+        if (f.grenz[s] != null) {
+            l.add(new TcdSchreiber.Aenderung(TcdSchreiber.Art.BLOCK_POSITION, f.name, seite, "clearance",
+                    f.grenz[s], Tr.t("Block ", "Block ") + f.name + Tr.t(", Richtung ", ", direction ") + richtung
+                    + ": " + Tr.t("Grenzzeichen ", "clearance ") + cm(f.grenz[s])));
         }
         return l;
+    }
+
+    /** Übernimmt die Änderungen eines Blocks und einer Fahrtrichtung für das gemeinsame Schreiben. */
+    void uebernehmen(BlockFenster f, String richtung, List<TcdSchreiber.Aenderung> l, List<String> vonHand) {
+        String k = f.name + "|" + richtung;
+        if (l.isEmpty() && vonHand.isEmpty()) {
+            uebernahmen.remove(k);
+        } else {
+            uebernahmen.put(k, new Uebernahme(f.name, richtung, new ArrayList<>(l), new ArrayList<>(vonHand)));
+        }
+        f.uebernommenAnzeigen();
+        schreibKnopfText();
+        status(Tr.t("Für Schreiben übernommen: Block ", "Taken over for writing: block ") + f.name + ", " + l.size()
+                + Tr.t(" Änderungen", " changes") + (vonHand.isEmpty() ? "" : ", " + vonHand.size()
+                + Tr.t(" von Hand in iTrain", " by hand in iTrain")) + Tr.t(". Insgesamt ", ". In total ")
+                + anzahlUebernommen() + Tr.t(" – schreiben mit „Parameter in die iTrain-Datei schreiben“ unten in der "
+                + "Verkehrsleitung.", " – write with “Write parameters to the iTrain file” at the bottom of traffic "
+                + "control."));
+    }
+
+    /** Verwirft die Übernahmen eines Blocks (Zurücksetzen im „Was wäre wenn“). */
+    void uebernahmeVerwerfen(BlockFenster f) {
+        uebernahmen.values().removeIf(u -> u.block().equals(f.name));
+        f.uebernommenAnzeigen();
+        schreibKnopfText();
+    }
+
+    private int anzahlUebernommen() {
+        return uebernahmen.values().stream().mapToInt(u -> u.l().size()).sum();
+    }
+
+    private void schreibKnopfText() {
+        if (schreibKnopf != null) {
+            int n = anzahlUebernommen();
+            schreibKnopf.setText("💾  " + Tr.t("Parameter in die iTrain-Datei schreiben", "Write parameters to the "
+                    + "iTrain file") + (n == 0 ? "" : " (" + n + ")"));
+        }
     }
 
     /** Läuft iTrain? (Prozess mit „itrain“ im Befehl, ohne iTrain-Analyse und andere Zusatzprogramme.) */
@@ -892,29 +991,49 @@ final class BlockpruefungFenster {
      * Knopf „Parameter in die iTrain-Datei schreiben“ (Anwender 15.12.2026): erst Warnung (iTrain darf nicht
      * laufen, OK/Abbrechen), dann die Liste der Änderungen mit „Jetzt schreiben“.
      */
-    private void inDateiSchreiben(BlockFenster f) {
+    private boolean inDateiSchreiben() {
+        // Alle übernommenen Änderungen; gleiche Stelle (z. B. dieselbe Lok aus zwei Blöcken): der zuletzt
+        // übernommene Wert gilt
+        Map<String, TcdSchreiber.Aenderung> eindeutig = new LinkedHashMap<>();
+        Map<TcdSchreiber.Aenderung, String> herkunft = new java.util.IdentityHashMap<>();
         List<String> vonHand = new ArrayList<>();
-        List<TcdSchreiber.Aenderung> l = auftraege(f, vonHand);
+        for (Uebernahme u : uebernahmen.values()) {
+            for (TcdSchreiber.Aenderung a : u.l()) {
+                String k = a.art() + "|" + a.objekt() + "|" + a.seite() + "|" + a.attribut();
+                eindeutig.remove(k);
+                eindeutig.put(k, a);
+                herkunft.put(a, u.block());
+            }
+            for (String x : u.vonHand()) {
+                if (!vonHand.contains(x)) {
+                    vonHand.add(x);
+                }
+            }
+        }
+        List<TcdSchreiber.Aenderung> l = new ArrayList<>(eindeutig.values());
+        boolean[] geschrieben = {false};
         javafx.scene.control.Alert info = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
-        info.initOwner(f.stage);
+        info.initOwner(stage);
         if (datei == null) {
             info.setHeaderText(Tr.t("Keine Projektdatei bekannt", "No project file known"));
             info.setContentText(Tr.t("Die Verkehrsleitung wurde ohne Projektdatei geöffnet.", "Traffic control was "
                     + "opened without a project file."));
             info.showAndWait();
-            return;
+            return false;
         }
         if (l.isEmpty() && vonHand.isEmpty()) {
             info.setHeaderText(Tr.t("Keine Änderungen", "No changes"));
-            info.setContentText(Tr.t("Für Block " + f.name + " gibt es noch keine Änderungen. Stellen Sie sie in "
-                    + "„Was wäre wenn“ ein.", "There are no changes for block " + f.name + " yet. Set them in “What "
-                    + "if”."));
+            info.setContentText(Tr.t("Es sind noch keine Änderungen für Schreiben übernommen. Block anklicken, in "
+                    + "„Was wäre wenn“ einstellen und „Änderungen für Schreiben übernehmen“ drücken; das geht für "
+                    + "beliebig viele Blöcke und beide Fahrtrichtungen.", "No changes have been taken over for "
+                    + "writing yet. Click a block, set it in “What if” and press “Use changes for writing”; this works "
+                    + "for any number of blocks and both directions."));
             info.showAndWait();
-            return;
+            return false;
         }
         javafx.scene.control.Alert warnung = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING,
                 "", javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
-        warnung.initOwner(f.stage);
+        warnung.initOwner(stage);
         warnung.setTitle(Tr.t("Parameter in die iTrain-Datei schreiben", "Write parameters to the iTrain file"));
         warnung.setHeaderText(Tr.t("Vorsicht: iTrain darf für diesen Vorgang nicht laufen.", "Caution: iTrain must "
                 + "not be running for this."));
@@ -925,11 +1044,11 @@ final class BlockpruefungFenster {
                 + "overwrites the changes the next time it saves. A backup is made first."
                 + (itrainLaeuft() ? "\n\niTrain seems to be running. Please close iTrain first." : "")));
         if (warnung.showAndWait().orElse(javafx.scene.control.ButtonType.CANCEL) != javafx.scene.control.ButtonType.OK) {
-            return;
+            return false;
         }
-        // Liste der Änderungen, erst dort „Jetzt schreiben“
+        // Liste der Änderungen je Block, erst dort „Jetzt schreiben“
         Stage st = new Stage();
-        st.initOwner(f.stage);
+        st.initOwner(stage);
         st.initModality(javafx.stage.Modality.WINDOW_MODAL);
         st.setTitle(Tr.t("Änderungen für ", "Changes for ") + datei.getFileName());
         VBox liste = new VBox(4);
@@ -937,8 +1056,17 @@ final class BlockpruefungFenster {
                 + "the file:"));
         kopf.setFont(Font.font(null, FontWeight.BOLD, 13));
         liste.getChildren().add(kopf);
+        String letzterBlock = null;
         for (TcdSchreiber.Aenderung a : l) {
-            boolean fremd = !a.objekt().equals(f.name) || a.art() == TcdSchreiber.Art.WEICHE_TEMPO;
+            String blk = herkunft.get(a);
+            if (!blk.equals(letzterBlock)) {
+                Label bk = new Label(Tr.t("Block ", "Block ") + blk);
+                bk.setFont(Font.font(null, FontWeight.BOLD, 12));
+                bk.setPadding(new Insets(6, 0, 0, 0));
+                liste.getChildren().add(bk);
+                letzterBlock = blk;
+            }
+            boolean fremd = !a.objekt().equals(blk) || a.art() == TcdSchreiber.Art.WEICHE_TEMPO;
             boolean alle = a.art() == TcdSchreiber.Art.LOK_VERZOEGERUNG || a.art() == TcdSchreiber.Art.LOK_REAKTION;
             Label z = new Label("•  " + a.text());
             z.setWrapText(true);
@@ -950,11 +1078,11 @@ final class BlockpruefungFenster {
             }
             liste.getChildren().add(z);
         }
-        if (l.stream().anyMatch(a -> !a.objekt().equals(f.name) || a.art() == TcdSchreiber.Art.WEICHE_TEMPO
+        if (l.stream().anyMatch(a -> !a.objekt().equals(herkunft.get(a)) || a.art() == TcdSchreiber.Art.WEICHE_TEMPO
                 || a.art() == TcdSchreiber.Art.LOK_VERZOEGERUNG || a.art() == TcdSchreiber.Art.LOK_REAKTION)) {
-            Label hinweis = new Label(Tr.t("Gelb: an anderer Stelle als im Block " + f.name + " (Vorblock, Weiche). "
-                    + "Rot: gilt für die Lok in allen Blöcken.", "Yellow: somewhere other than block " + f.name
-                    + " (previous block, turnout). Red: applies to the loco in all blocks."));
+            Label hinweis = new Label(Tr.t("Gelb: an anderer Stelle als im genannten Block (Vorblock, Weiche). "
+                    + "Rot: gilt für die Lok in allen Blöcken.", "Yellow: somewhere other than the block named "
+                    + "(previous block, turnout). Red: applies to the loco in all blocks."));
             hinweis.setWrapText(true);
             hinweis.setStyle("-fx-font-size: 11px;");
             liste.getChildren().add(hinweis);
@@ -987,11 +1115,16 @@ final class BlockpruefungFenster {
                 TcdSchreiber.Ergebnis er = TcdSchreiber.schreiben(datei, l,
                         TcdSchreiber.sicherungsName(datei, ordner, l));
                 st.close();
+                geschrieben[0] = true;
+                List<BlockFenster> betroffen = new ArrayList<>(offen.values());
+                uebernahmen.clear();
+                betroffen.forEach(BlockFenster::uebernommenAnzeigen);
+                schreibKnopfText();
                 status(Tr.t("Geschrieben: ", "Written: ") + er.protokoll().size() + Tr.t(" Änderungen in ",
                         " changes to ") + datei.getFileName() + Tr.t("; Sicherung: ", "; backup: ") + er.sicherung());
                 javafx.scene.control.Alert ok = new javafx.scene.control.Alert(
                         javafx.scene.control.Alert.AlertType.INFORMATION);
-                ok.initOwner(f.stage);
+                ok.initOwner(stage);
                 ok.setHeaderText(Tr.t("Änderungen geschrieben", "Changes written"));
                 ok.setContentText(Tr.t(er.protokoll().size() + " Änderungen stehen jetzt in " + datei.getFileName()
                         + ".\nSicherung: " + er.sicherung() + "\n\nDie Verkehrsleitung zeigt noch den alten Stand. "
@@ -1017,10 +1150,11 @@ final class BlockpruefungFenster {
         VBox root = new VBox(8, sp, sicher, unten);
         VBox.setVgrow(sp, Priority.ALWAYS);
         root.setPadding(new Insets(12));
-        Scene sc = new Scene(root, 640, 420);
+        Scene sc = new Scene(root, 700, 520);
         Farben.anwenden(sc);
         st.setScene(sc);
         st.showAndWait();
+        return geschrieben[0];
     }
 
     /**
@@ -1256,12 +1390,6 @@ final class BlockpruefungFenster {
         /** Änderungen zum Schreiben in die Projektdatei (Anwender 15.12.2026) und solche, die von Hand nötig sind. */
         List<TcdSchreiber.Aenderung> letzteAuftraege = List.of();
         List<String> letzteVonHand = List.of();
-        /**
-         * Mit „Änderungen für Schreiben übernehmen“ festgehaltene Änderungen (Anwender 15.12.2026); nur diese schreibt
-         * „Parameter in die iTrain-Datei schreiben“. null = noch nichts übernommen.
-         */
-        List<TcdSchreiber.Aenderung> uebernommen;
-        List<String> uebernommenVonHand = List.of();
 
         WasWaereWenn(BlockFenster block) {
             this.block = block;
@@ -1348,14 +1476,21 @@ final class BlockpruefungFenster {
             zurueck.setOnAction(e -> {
                 block.stoppVor[s] = null;
                 block.grenz[s] = null;
+                uebernehmen(block, "aus" + s, List.of(), List.of());
                 reglerAufbauen();
                 block.aktualisieren();
             });
+            Button uebernehmenA = Oberflaeche.farbe(new Button("✔  " + Tr.t("Änderungen für Schreiben übernehmen",
+                    "Use changes for writing")), Oberflaeche.GELB);
+            uebernehmenA.setMaxWidth(Double.MAX_VALUE);
+            uebernehmenA.setFont(Font.font(null, FontWeight.BOLD, 14));
+            uebernehmenA.setPadding(new Insets(8, 12, 8, 12));
+            uebernehmenA.setOnAction(e -> uebernehmen(block, "aus" + s, ausfahrtAuftraege(block, s), List.of()));
             inhalt.getChildren().addAll(feld(FELD_GELB, abschnitt(Tr.t("1. Blockparameter", "1. Block parameters")),
                     hervor(FELD_GELB_SATT, lStopp, skala(new MarkRegler(stopp))),
                     hervor(FELD_GELB_SATT, lGrenz, skala(new MarkRegler(grenz))), lInfo),
                     Oberflaeche.linie3d(), new Label(Tr.t("In iTrain ändern:", "Change in iTrain:")), aendern,
-                    new HBox(8, zurueck));
+                    uebernehmenA, new HBox(8, zurueck));
             Runnable rechnen = () -> {
                 double sv = stopp.getValue();
                 double gz = grenz.getValue();
@@ -1624,8 +1759,7 @@ final class BlockpruefungFenster {
                 block.stoppVor[0] = null;
                 block.stoppVor[1] = null;
                 vorwaerts = true;
-                uebernommen = null;
-                uebernommenVonHand = List.of();
+                uebernahmeVerwerfen(block);
                 reglerAufbauen();
                 block.aktualisieren();
                 block.text.setText(befundeText(block, false));
@@ -1644,13 +1778,7 @@ final class BlockpruefungFenster {
                 if (letzte == null) {
                     return;
                 }
-                uebernommen = new ArrayList<>(letzteAuftraege);
-                uebernommenVonHand = new ArrayList<>(letzteVonHand);
-                status(Tr.t("Für Schreiben übernommen: ", "Taken over for writing: ") + uebernommen.size()
-                        + Tr.t(" Änderungen", " changes") + (uebernommenVonHand.isEmpty() ? "" : ", "
-                        + uebernommenVonHand.size() + Tr.t(" von Hand in iTrain", " by hand in iTrain"))
-                        + Tr.t(". Schreiben mit „Parameter in die iTrain-Datei schreiben“ im Blockfenster.",
-                        ". Write with “Write parameters to the iTrain file” in the block window."));
+                uebernehmen(block, nachNext ? "next" : "prev", letzteAuftraege, letzteVonHand);
             });
             pdf.setOnAction(e -> {
                 if (letzte == null) {
