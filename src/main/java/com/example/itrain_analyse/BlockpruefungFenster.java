@@ -1818,8 +1818,10 @@ final class BlockpruefungFenster {
                 block.aktuell[richtungIndex] = f;
                 block.grenz[s] = Math.abs(grenz.getValue() - grenzDatei) < 0.05 ? null : grenz.getValue();
                 bremse.setDisable(dyn);
-                lDynBisher.setVisible(dynVorher[0]);
-                lDynBisher.setManaged(dynVorher[0]);
+                // Hinweis nur, solange dynamisches Bremsen ausgeschaltet ist; schaltet der Anwender es wieder ein,
+                // entfällt er (Anwender 15.12.2026)
+                lDynBisher.setVisible(dynVorher[0] && !dyn);
+                lDynBisher.setManaged(dynVorher[0] && !dyn);
                 lBremse.setText((dyn ? Tr.t("Bremsposition: nicht aktiviert (dynamisches Bremsen)",
                         "Brake position: not activated (dynamic braking)")
                         : bremse.getValue() < 0.05 ? Tr.t("Bremsposition ist 0 (empfohlen)", "Brake position is 0 (recommended)")
