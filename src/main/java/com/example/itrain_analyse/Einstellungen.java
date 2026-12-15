@@ -25,6 +25,14 @@ public final class Einstellungen {
     public static final String FORUM_URL = "forumUrl";
     /** Hinweis „Zum Anzeigen der Parameter auf einen Block drücken“ in der Verkehrsleitung (Anwender 15.12.2026). */
     public static final String VL_HINWEIS = "verkehrsleitungHinweis";
+    /** Varianz der Halteposition in Prozent der Strecke seit dem Rückmelder: 5, 10 oder 20 (Anwender 15.12.2026). */
+    public static final String VARIANZ_HALT = "varianzHalt";
+
+    /** Varianz der Halteposition als Anteil (0,05 / 0,10 / 0,20); Vorgabe 10 %. */
+    public static int varianzProzent() {
+        String w = get(VARIANZ_HALT, "10");
+        return "5".equals(w) ? 5 : "20".equals(w) ? 20 : 10;
+    }
 
     /** Prompt-Quelle: Webserver (Vorgabe) oder lokaler Ordner. */
     public static final String QUELLE_SERVER = "server";

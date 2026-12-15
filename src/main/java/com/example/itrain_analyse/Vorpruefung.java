@@ -2151,13 +2151,13 @@ public final class Vorpruefung {
             befund(2, Art.HINWEIS, t("Stopp-Position am Blockende (Durchrutschgefahr)",
                             "Stop position at the block end (risk of overrunning)"),
                     t("Die Stopp-Position ist 0 oder nicht gesetzt: Der Zug hält genau am Blockende und kann darüber "
-                            + "hinausrutschen. iTrain schätzt die Position seit dem letzten Rückmelder; mit 10 % Toleranz dieser "
+                            + "hinausrutschen. iTrain schätzt die Position seit dem letzten Rückmelder; mit " + Einstellungen.varianzProzent() + " % Toleranz dieser "
                             + "Strecke hält der Zug vor oder hinter der Stopp-Position (Durchrutschweg). Eine "
                             + "Stopp-Position 0 (Halt genau am Blockende) ist immer zu knapp. Abhilfe: Stopp-Position "
                             + "weiter vor das Blockende legen (negativer Wert vom Ende) oder einen Rückmelder kurz vor "
                             + "dem Halt einbauen.",
                             "The stop position is 0 or not set: the train stops exactly at the block end and may "
-                                    + "slide beyond it. iTrain estimates the position since the last feedback; with 10 % tolerance "
+                                    + "slide beyond it. iTrain estimates the position since the last feedback; with " + Einstellungen.varianzProzent() + " % tolerance "
                                     + "of this distance the train stops before or behind the stop position (overrun "
                                     + "distance). A stop position 0 (stop exactly at the block end) is always too "
                                     + "tight. Remedy: move the stop position further from the block end (negative "
@@ -2213,11 +2213,11 @@ public final class Vorpruefung {
         if (!ueber.isEmpty()) {
             befund(2, Art.ANMERKUNG, t("Durchrutschweg reicht über das Blockende",
                             "Overrun distance reaches beyond the block end"),
-                    t("iTrain schätzt die Position des Zuges seit dem letzten Rückmelder. Mit 10 % Toleranz dieser "
+                    t("iTrain schätzt die Position des Zuges seit dem letzten Rückmelder. Mit " + Einstellungen.varianzProzent() + " % Toleranz dieser "
                             + "Strecke kann der Zug vor oder hinter der Stopp-Position halten. Bei diesen Blöcken reicht "
                             + "dieser Bereich über das Blockende. Abhilfe: Stopp-Position etwas weiter vor das Ende "
                             + "legen oder einen Rückmelder kurz vor dem Halt einbauen.",
-                            "iTrain estimates the position of the train since the last feedback. With 10 % tolerance "
+                            "iTrain estimates the position of the train since the last feedback. With " + Einstellungen.varianzProzent() + " % tolerance "
                                     + "of this distance the train may stop before or behind the stop position. For "
                                     + "these blocks this range reaches beyond the block end. Remedy: move the stop "
                                     + "position a little further from the end or add a feedback shortly before the "

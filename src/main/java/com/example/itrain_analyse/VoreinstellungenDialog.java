@@ -86,6 +86,15 @@ public final class VoreinstellungenDialog {
                 + "traffic control (“Click a block to show its parameters”)"));
         vlHinweis.setSelected(Einstellungen.getBool(Einstellungen.VL_HINWEIS, true));
         arbeitsTab.add(vlHinweis, 0, 2, 3, 1);
+        // Varianz der Halteposition (Anwender 15.12.2026): genau 5, 10 oder 20 %
+        ComboBox<String> varianz = new ComboBox<>();
+        varianz.getItems().addAll("5 %", "10 %", "20 %");
+        varianz.setValue(Einstellungen.varianzProzent() + " %");
+        arbeitsTab.addRow(4, new Label(Tr.t("Varianz der Halteposition", "Variance of the stop position")), varianz);
+        arbeitsTab.add(hinweis(Tr.t("Anteil der Strecke seit dem letzten Rückmelder, um den der Zug vor oder hinter der "
+                + "Stopp-Position halten kann (gelber Bereich in der Visuellen Blockprüfung, Befund „Durchrutschweg“).",
+                "Share of the distance since the last feedback by which the train may stop before or behind the stop "
+                + "position (yellow area in the visual block check, finding “overrun distance”)."), 720), 0, 5, 3, 1);
         arbeitsTab.add(hinweis(Tr.t("Der Hinweis verschwindet nach dem ersten Klick auf einen Block und bleibt weg. "
                 + "Hier lässt er sich wieder einschalten.", "The hint disappears after the first click on a block and "
                 + "stays hidden. It can be switched on again here."), 720), 0, 3, 3, 1);
@@ -134,6 +143,7 @@ public final class VoreinstellungenDialog {
         Einstellungen.setBool(Einstellungen.HANDBUCH_AUSZUG, auszug.isSelected());
         Einstellungen.setBool(AUTO_AKTUALISIEREN, auto.isSelected());
         Einstellungen.setBool(Einstellungen.VL_HINWEIS, vlHinweis.isSelected());
+        Einstellungen.set(Einstellungen.VARIANZ_HALT, varianz.getValue().replace(" %", "").trim());
         Einstellungen.set(Einstellungen.ARBEITSORDNER, arbeit.getText().trim());
         Einstellungen.set(Einstellungen.FARBEN, dunkel.isSelected() ? "dunkel" : "hell");
         Einstellungen.set(Einstellungen.UI_SPRACHE, ui.getValue() == null ? "" : ui.getValue());

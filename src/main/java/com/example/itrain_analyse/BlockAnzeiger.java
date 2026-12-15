@@ -457,8 +457,8 @@ public final class BlockAnzeiger {
                 g.strokeRect(Math.min(xEnde, xU), oben - 6, Math.abs(xU - xEnde), unten - oben + 10);
                 ueber = true;
             }
-            rutschText = Tr.tr("Gelb = berechneter Weg mit Varianz ±{0} (10 % von {1} seit dem Rückmelder)", cm(d),
-                    cm(st - fall.korrektur()));
+            rutschText = Tr.tr("Gelb = berechneter Weg mit Varianz ±{0} ({2} % von {1} seit dem Rückmelder)", cm(d),
+                    cm(st - fall.korrektur()), Einstellungen.varianzProzent());
             rutschZusatz = (ueber ? "  –  " + Tr.tr("könnte {0} über das Blockende hinausrutschen", cm(fall.ueberEnde()))
                     + (fall.durchrutschGefahr() ? "" : " " + Tr.tr("(Anmerkung)")) : "")
                     + (fall.durchrutschGefahr() ? "  –  " + Tr.tr("Stopp 0 ist immer zu knapp") : "");

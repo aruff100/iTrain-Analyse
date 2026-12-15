@@ -42,8 +42,13 @@ public final class Bremsweg {
     /** Toleranz der Abschätzung. */
     public static final double TOLERANZ = 0.2;
 
-    /** Toleranz der Halteposition für den Durchrutschweg (Anwender 12.12.2026: 10 %). */
-    public static final double TOLERANZ_HALT = 0.1;
+    /**
+     * Toleranz der Halteposition für den Durchrutschweg (Anwender 12.12.2026: 10 %; seit 15.12.2026 in den
+     * Voreinstellungen 5, 10 oder 20 %).
+     */
+    public static double toleranzHalt() {
+        return Einstellungen.varianzProzent() / 100.0;
+    }
 
     /** Lok mit den Werten der Trägheitssimulation. */
     public record Lok(String name, TreeMap<Integer, Double> profil, Double verzoegerungMs, int schritt,
@@ -489,7 +494,8 @@ public final class Bremsweg {
         // Am Grenzzeichen ist Fahrstufe 0: dort endet die Bremslinie, auch wenn die Stopp-Position dahinter liegt
         double stW = Math.min(st, grenzPos);
         double korrektur = e.letzterMelder() >= 0 && e.letzterMelder() < stW ? e.letzterMelder() : Math.min(e.ein(), stW);
-        double durch = TOLERANZ_HALT * Math.max(0, stW - korrektur);
+        double th = toleranzHalt();
+        double durch = th * Math.max(0, stW - korrektur);
         double ueber = Math.max(0, stW + durch - l);
         // Stopp 0 ist ein Hinweis (Anwender: „immer zu knapp“); reicht der Durchrutschweg (10 % der Strecke seit dem
         // letzten Rückmelder) über das Blockende, ist das eine Anmerkung.
@@ -498,7 +504,7 @@ public final class Bremsweg {
         Integer vorschlagStopp = null;
         if (gefahr || ueber > 0.05) {
             // st + T·(st − k) ≤ l  →  st ≤ (l + T·k) / (1 + T); mindestens 1 cm vor dem Ende
-            double stMax = (l + TOLERANZ_HALT * korrektur) / (1 + TOLERANZ_HALT);
+            double stMax = (l + th * korrektur) / (1 + th);
             vorschlagStopp = (int) Math.max(1, Math.ceil(l - stMax - 1e-9));
         }
         return new Fall(e, st, start, platz, platz0, weg, reak, bedarf, wegVb, reakVb, bedarfStopp, platzLetzter,
