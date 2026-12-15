@@ -151,7 +151,7 @@ final class BlockpruefungFenster {
     Color richtungsFarbe(String block, int s) {
         boolean nachNext = s == 1;
         Block b = erg.plan().block(block);
-        if (b == null || "turnout".equals(b.typ) || "turntable".equals(b.typ)) {
+        if (b == null || "turnout".equals(b.typ) || BlockplanAnsicht.unveraenderlich(b)) {
             return null;
         }
         if (blockFehler.contains(block) || richtungsFehler.contains(block + "|" + s)) {
@@ -238,6 +238,18 @@ final class BlockpruefungFenster {
                 defekt.add(n);
             }
         }
+    }
+
+    /** Erklärung in einem Feld mit 3D-Rahmen (Anwender 15.12.2026). */
+    private static javafx.scene.layout.StackPane kasten3d(Label l) {
+        l.setMaxWidth(Double.MAX_VALUE);
+        javafx.scene.layout.StackPane p = new javafx.scene.layout.StackPane(l);
+        p.setPadding(new Insets(5, 8, 6, 8));
+        p.setStyle("-fx-background-color: #fbfaf4; -fx-background-radius: 4; -fx-border-radius: 4; "
+                + "-fx-border-width: 2; -fx-border-color: #ffffff #9a9a9a #9a9a9a #ffffff; "
+                + "-fx-text-background-color: #1f1f1f;");
+        p.setEffect(new javafx.scene.effect.DropShadow(4, 1, 1, Color.rgb(0, 0, 0, 0.22)));
+        return p;
     }
 
     private Color farbe(String block) {
@@ -366,23 +378,28 @@ final class BlockpruefungFenster {
         routenText.setWrapText(true);
         routenText.setMinHeight(Region.USE_PREF_SIZE);
         routenText.setStyle("-fx-font-size: 11px;");
-        VBox legende = new VBox(4, zeile1, flaechen, routenText);
+        VBox legende = new VBox(4, zeile1, flaechen);
         Label kopf = new Label(Tr.t("Verkehrsleitung", "Traffic control") + ": " + layout + "  (1:"
                 + String.format(Locale.GERMANY, "%.0f", erg.massstab()) + ")");
         kopf.setFont(Font.font(null, FontWeight.BOLD, 16));
-        Label farbenText = new Label(Tr.t("Orange (Anmerkung): Der Zug hält rechtzeitig, aber nur knapp innerhalb der "
-                + "Toleranz von 20 % oder nur, weil iTrain stärker bremst, als die Trägheit der Lok eingestellt ist; "
-                + "das kann ruckeln. Rot (Hinweis): Der letzte Abschnitt von der Bremsgeschwindigkeit bis zum Stillstand "
-                + "passt nicht in den Block, der Zug hält zu spät.",
-                "Orange (note): the train stops in time, but only just within the tolerance of 20 % or only because "
-                + "iTrain brakes harder than the inertia of the loco is set; this may jerk. Red (warning): the last "
-                + "section from the brake speed to standstill does not fit into the block, the train stops too late."));
+        // Anwender 15.12.2026: jede Erklärung in einer eigenen Zeile, in einem Feld mit 3D-Rahmen
+        Label farbenText = new Label(String.join("\n",
+                Tr.t("Orange (Anmerkung): Der Zug hält rechtzeitig, aber nur knapp innerhalb der Toleranz von 20 % oder "
+                        + "nur, weil iTrain stärker bremst, als die Trägheit der Lok eingestellt ist; das kann ruckeln.",
+                        "Orange (note): the train stops in time, but only just within the tolerance of 20 % or only "
+                        + "because iTrain brakes harder than the inertia of the loco is set; this may jerk."),
+                Tr.t("Rot (Hinweis): Der letzte Abschnitt von der Bremsgeschwindigkeit bis zum Stillstand passt nicht in "
+                        + "den Block, der Zug hält zu spät.", "Red (warning): the last section from the brake speed to "
+                        + "standstill does not fit into the block, the train stops too late."),
+                Tr.t("Im Blockkasten: gefüllter Pfeil = Einrichtungsverkehr, hohler Pfeil = bevorzugte Richtung, kleine "
+                        + "hohle Pfeile an beiden Enden = beide Richtungen.", "In the block box: filled arrow = one "
+                        + "direction only, hollow arrow = preferred direction, small hollow arrows at both ends = both "
+                        + "directions."),
+                Tr.t("Grau: Drehscheibenblöcke (und Blöcke auf Schiebebühnen) können nicht geändert werden; iTrain hält "
+                        + "dort immer in der Mitte der Bühne.", "Grey: turntable blocks (and blocks on transfer tables) "
+                        + "cannot be changed; iTrain always stops in the middle of the bridge there.")));
         farbenText.setWrapText(true);
         farbenText.setMinHeight(Region.USE_PREF_SIZE);
-        farbenText.setText(farbenText.getText() + Tr.t("  Im Blockkasten: gefüllter Pfeil = Einrichtungsverkehr, hohler "
-                + "Pfeil = bevorzugte Richtung, kleine hohle Pfeile an beiden Enden = beide Richtungen.",
-                "  In the block box: filled arrow = one direction only, hollow arrow = preferred direction, small "
-                + "hollow arrows at both ends = both directions."));
         farbenText.setStyle("-fx-font-size: 11px;");
         Button schliessen = Oberflaeche.farbe(new Button(I18n.t("knopf.fertig")), Oberflaeche.ROSA);
         schliessen.setOnAction(e -> stage.close());
@@ -419,7 +436,8 @@ final class BlockpruefungFenster {
         statusRahmen.setStyle("-fx-border-color: #b0b0b0 transparent transparent transparent; -fx-border-width: 1 0 0 0; "
                 + "-fx-padding: 6 0 0 0;");
         status(null);
-        VBox root = new VBox(6, kopfZeile, anleitung, legende, farbenText, tabs, statusRahmen);
+        VBox root = new VBox(6, kopfZeile, anleitung, legende, kasten3d(farbenText), kasten3d(routenText), tabs,
+                statusRahmen);
         VBox.setVgrow(tabs, Priority.ALWAYS);
         root.setPadding(new Insets(10));
         // Ohne Besitzer-Fenster, damit sich Verkehrsleitung, Block- und Was-wäre-wenn-Fenster frei anordnen lassen
@@ -443,7 +461,7 @@ final class BlockpruefungFenster {
         int halt = 0;
         int knapp = 0;
         for (Block b : erg.plan().bloecke().values()) {
-            if ("turnout".equals(b.typ) || "turntable".equals(b.typ)) {
+            if ("turnout".equals(b.typ) || BlockplanAnsicht.unveraenderlich(b)) {
                 continue;
             }
             bloecke++;
@@ -497,7 +515,16 @@ final class BlockpruefungFenster {
             return;
         }
         Block b = erg.plan().block(name);
-        if (b == null) {
+        if (b == null || BlockplanAnsicht.unveraenderlich(b)) {
+            if (b == null || "turntable".equals(b.typ)) {
+                status(Tr.t("Block ", "Block ") + name + Tr.t(" liegt auf einer Drehscheibe: iTrain hält immer in der "
+                        + "Mitte der Bühne, Brems- und Stopp-Position lassen sich nicht ändern.", " is on a turntable: "
+                        + "iTrain always stops in the middle of the bridge, brake and stop position cannot be changed."));
+            } else {
+                status(Tr.t("Block ", "Block ") + name + Tr.t(" liegt auf einer Schiebebühne: iTrain hält immer in der "
+                        + "Mitte, Brems- und Stopp-Position lassen sich nicht ändern.", " is on a transfer table: iTrain "
+                        + "always stops in the middle, brake and stop position cannot be changed."));
+            }
             return;
         }
         f = new BlockFenster(b);
@@ -875,9 +902,9 @@ final class BlockpruefungFenster {
     /** Änderungen des Blocks sammeln: aus „Was wäre wenn“ und aus den Reglern für reine Ausfahrten. */
     private List<TcdSchreiber.Aenderung> auftraege(BlockFenster f, List<String> vonHand) {
         List<TcdSchreiber.Aenderung> l = new ArrayList<>();
-        if (f.waswaere != null && f.waswaere.letzte != null) {
-            l.addAll(f.waswaere.letzteAuftraege);
-            vonHand.addAll(f.waswaere.letzteVonHand);
+        if (f.waswaere != null && f.waswaere.uebernommen != null) {
+            l.addAll(f.waswaere.uebernommen);
+            vonHand.addAll(f.waswaere.uebernommenVonHand);
         }
         for (int s = 0; s < 2; s++) {
             int idx = s == 1 ? 0 : 1;
@@ -1282,6 +1309,12 @@ final class BlockpruefungFenster {
         /** Änderungen zum Schreiben in die Projektdatei (Anwender 15.12.2026) und solche, die von Hand nötig sind. */
         List<TcdSchreiber.Aenderung> letzteAuftraege = List.of();
         List<String> letzteVonHand = List.of();
+        /**
+         * Mit „Änderungen für Schreiben übernehmen“ festgehaltene Änderungen (Anwender 15.12.2026); nur diese schreibt
+         * „Parameter in die iTrain-Datei schreiben“. null = noch nichts übernommen.
+         */
+        List<TcdSchreiber.Aenderung> uebernommen;
+        List<String> uebernommenVonHand = List.of();
 
         WasWaereWenn(BlockFenster block) {
             this.block = block;
@@ -1644,12 +1677,34 @@ final class BlockpruefungFenster {
                 block.stoppVor[0] = null;
                 block.stoppVor[1] = null;
                 vorwaerts = true;
+                uebernommen = null;
+                uebernommenVonHand = List.of();
                 reglerAufbauen();
                 block.aktualisieren();
                 block.text.setText(befundeText(block, false));
             });
             Button pdf = Oberflaeche.farbe(new Button("📄  " + Tr.t("Änderungen anzeigen (PDF)", "Show changes (PDF)")),
                     Oberflaeche.TUERKIS);
+            pdf.setMaxWidth(Double.MAX_VALUE);
+            // Anwender 15.12.2026: großer durchgehender Knopf; erst damit gehen die Änderungen in die Schreibliste
+            Button uebernehmen = Oberflaeche.farbe(new Button("✔  " + Tr.t("Änderungen für Schreiben übernehmen",
+                    "Use changes for writing")), Oberflaeche.GELB);
+            uebernehmen.setMaxWidth(Double.MAX_VALUE);
+            uebernehmen.setFont(Font.font(null, FontWeight.BOLD, 14));
+            uebernehmen.setPadding(new Insets(8, 12, 8, 12));
+            uebernehmen.setMinHeight(38);
+            uebernehmen.setOnAction(e -> {
+                if (letzte == null) {
+                    return;
+                }
+                uebernommen = new ArrayList<>(letzteAuftraege);
+                uebernommenVonHand = new ArrayList<>(letzteVonHand);
+                status(Tr.t("Für Schreiben übernommen: ", "Taken over for writing: ") + uebernommen.size()
+                        + Tr.t(" Änderungen", " changes") + (uebernommenVonHand.isEmpty() ? "" : ", "
+                        + uebernommenVonHand.size() + Tr.t(" von Hand in iTrain", " by hand in iTrain"))
+                        + Tr.t(". Schreiben mit „Parameter in die iTrain-Datei schreiben“ im Blockfenster.",
+                        ". Write with “Write parameters to the iTrain file” in the block window."));
+            });
             pdf.setOnAction(e -> {
                 if (letzte == null) {
                     return;
@@ -1721,7 +1776,7 @@ final class BlockpruefungFenster {
                     lVerz, skala(mVerz), lBesch, lReak, skala(mReak), lokZeile, lOffset, offsetFehler),
                     Oberflaeche.linie3d(), new Label(Tr.t("Ergebnis", "Result")), ergebnis,
                     new Label(Tr.t("In iTrain ändern:", "Change in iTrain:")), aendern, lEmpf,
-                    new HBox(8, empfehlung, aktual, zurueck), new HBox(8, pdf));
+                    uebernehmen, pdf, new HBox(8, empfehlung, aktual, zurueck));
 
             boolean[] still = {false};
             // Rechnung mit beliebigen Werten (für die Regler und für „Empfehlungen“)

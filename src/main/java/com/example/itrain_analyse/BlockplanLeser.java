@@ -387,7 +387,7 @@ public final class BlockplanLeser {
                     } else if ("turntable-item".equals(item.getTagName())) {
                         s.bruch();
                         lauf.herein = null;
-                        Blockplan.Drehscheibe ds = drehscheibe(item, lauf.x, lauf.y);
+                        Blockplan.Drehscheibe ds = drehscheibe(item, lauf.x, lauf.y, "block".equals(tag) ? name : null);
                         if (ds != null) {
                             scheiben.add(ds);
                             weichen.putIfAbsent(ds.name(), new int[]{(int) Math.round(ds.x()), (int) Math.round(ds.y())});
@@ -436,7 +436,7 @@ public final class BlockplanLeser {
      * Winkel je Abgang = Schritt · 360°/Schritte − offset · 3,75°, im Uhrzeigersinn ab Osten. Abgeleitet aus
      * Kurpfalz_860_V6 (48 Schritte, offset 8) und Singen-Seetal (30 Schritte, offset 28).
      */
-    private static Blockplan.Drehscheibe drehscheibe(XmlNode item, int x, int y) {
+    private static Blockplan.Drehscheibe drehscheibe(XmlNode item, int x, int y, String block) {
         XmlNode t = item.findChild("turntable");
         if (t == null || t.getAttribute("name") == null) {
             return null;
@@ -455,7 +455,7 @@ public final class BlockplanLeser {
             }
         }
         return new Blockplan.Drehscheibe(t.getAttribute("name"), x + (w - 1) / 2.0, y + (h - 1) / 2.0, r, stummel, winkel,
-                new ArrayList<>());
+                new ArrayList<>(), block);
     }
 
     private static int[] schritt(String richtung) {

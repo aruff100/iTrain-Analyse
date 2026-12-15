@@ -212,7 +212,7 @@ public final class Blockplan {
      * (Rasterkoordinaten der Zellkante), die an die Stummel angeschlossen werden.
      */
     public record Drehscheibe(String name, double x, double y, double radius, double stummel, List<Double> winkel,
-                              List<double[]> enden) {
+                              List<double[]> enden, String block) {
     }
     final List<Verbindung> verbindungen = new ArrayList<>();
     final Map<String, Zug> zuege = new LinkedHashMap<>();

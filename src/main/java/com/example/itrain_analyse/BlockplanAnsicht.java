@@ -260,6 +260,17 @@ public final class BlockplanAnsicht {
                 st.setStrokeLineCap(StrokeLineCap.ROUND);
                 flaeche.getChildren().add(st);
             }
+            // Block der Drehscheibe auf der Bühne, ausgegraut: Positionen setzt iTrain fest auf die Mitte
+            // (Handbuch iTrain 6.0, Drehscheibe > Block), der Anwender kann sie nicht ändern (Anwender 15.12.2026)
+            if (ds.block() != null) {
+                Block db = plan.block(ds.block());
+                if (db == null) {
+                    db = new Block(ds.block());
+                    db.typ = "turntable";
+                }
+                double bw = Math.max(ZELLE * 1.6, r * 1.1);
+                kasten(db, cx - bw / 2, cy - ZELLE * 0.32, bw, ZELLE * 0.64, true, schrift, false);
+            }
             double aussen = (ds.radius() + ds.stummel()) * ZELLE;
             maxX = Math.max(maxX, cx + aussen);
             maxY = Math.max(maxY, cy + aussen);
@@ -682,6 +693,14 @@ public final class BlockplanAnsicht {
         return l == null ? null : l.ende(e.seite());
     }
 
+    /**
+     * Blöcke auf Drehscheiben und Schiebebühnen: iTrain setzt Brems- und Stopp-Position fest auf die Mitte, die Felder
+     * sind im Blockeditor nicht sichtbar (Handbuch iTrain 6.0); die Visuelle Blockprüfung zeigt sie nur grau an.
+     */
+    static boolean unveraenderlich(Block b) {
+        return b != null && ("turntable".equals(b.typ) || "transfer_table".equals(b.typ) || "transfer".equals(b.typ));
+    }
+
     private void kasten(Block b, double x, double y, double w, double h, boolean waag, Color schrift, boolean gestrichelt) {
         boolean dunkel = Einstellungen.dunkel();
         boolean imAktiven = b.name.equals(gewaehlt.get());
@@ -690,13 +709,18 @@ public final class BlockplanAnsicht {
         r.setArcHeight(8);
         Color text = schrift;
         Color f = farbe.apply(b.name);
-        if (f != null) {
+        boolean grau = unveraenderlich(b);
+        if (grau) {
+            r.setFill(dunkel ? Color.web("#4a4a4a") : Color.web("#dcdcdc"));
+            text = Color.web(dunkel ? "#9a9a9a" : "#8a8a8a");
+        } else if (f != null) {
             r.setFill(f);
             text = Color.web("#1a1a1a");
         } else {
             r.setFill(dunkel ? Color.web("#3c3f41") : Color.WHITE);
         }
-        r.setStroke(imAktiven ? Color.web("#7c5cc4") : (dunkel ? Color.web("#8a8f94") : Color.web("#4b5563")));
+        r.setStroke(imAktiven ? Color.web("#7c5cc4") : grau ? Color.web("#a0a0a0")
+                : (dunkel ? Color.web("#8a8f94") : Color.web("#4b5563")));
         r.setStrokeWidth(imAktiven ? 3 : 1.2);
         if (gestrichelt) {
             r.getStrokeDashArray().setAll(5.0, 3.0);
