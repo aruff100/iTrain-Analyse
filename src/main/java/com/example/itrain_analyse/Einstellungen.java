@@ -23,6 +23,8 @@ public final class Einstellungen {
     public static final String MODUS = "modus";
     public static final String UI_SPRACHE = "uiSprache";
     public static final String FORUM_URL = "forumUrl";
+    /** Hinweis „Zum Anzeigen der Parameter auf einen Block drücken“ in der Verkehrsleitung (Anwender 15.12.2026). */
+    public static final String VL_HINWEIS = "verkehrsleitungHinweis";
 
     /** Prompt-Quelle: Webserver (Vorgabe) oder lokaler Ordner. */
     public static final String QUELLE_SERVER = "server";

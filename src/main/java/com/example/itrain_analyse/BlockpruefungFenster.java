@@ -78,6 +78,8 @@ final class BlockpruefungFenster {
      */
     private final Map<String, Uebernahme> uebernahmen = new LinkedHashMap<>();
     private Button schreibKnopf;
+    /** Hinweis über dem Gleisplan (Anwender 15.12.2026), verschwindet nach dem ersten Klick auf einen Block. */
+    private Label klickHinweis;
 
     /** Übernommene Änderungen eines Blocks in einer Fahrtrichtung. */
     private record Uebernahme(String block, String richtung, List<TcdSchreiber.Aenderung> l, List<String> vonHand) {
@@ -463,8 +465,19 @@ final class BlockpruefungFenster {
         statusRahmen.setStyle("-fx-border-color: #b0b0b0 transparent transparent transparent; -fx-border-width: 1 0 0 0; "
                 + "-fx-padding: 6 0 0 0;");
         status(null);
-        VBox root = new VBox(6, kopfZeile, anleitung, legende, kasten3d(farbenText), kasten3d(routenText), tabs,
-                statusRahmen);
+        klickHinweis = new Label("👆  " + Tr.t("Zum Anzeigen der Parameter auf einen Block drücken.",
+                "Click a block to show its parameters."));
+        klickHinweis.setFont(Font.font(null, FontWeight.BOLD, 15));
+        klickHinweis.setMaxWidth(Double.MAX_VALUE);
+        klickHinweis.setAlignment(Pos.CENTER);
+        klickHinweis.setStyle("-fx-background-color: #fff7cc; -fx-text-fill: #1f1f1f; -fx-padding: 8; "
+                + "-fx-background-radius: 4; -fx-border-radius: 4; -fx-border-width: 2; "
+                + "-fx-border-color: #fffbe6 #a8922e #a8922e #fffbe6;");
+        boolean hinweisZeigen = Einstellungen.getBool(Einstellungen.VL_HINWEIS, true);
+        klickHinweis.setVisible(hinweisZeigen);
+        klickHinweis.setManaged(hinweisZeigen);
+        VBox root = new VBox(6, kopfZeile, anleitung, legende, kasten3d(farbenText), kasten3d(routenText),
+                klickHinweis, tabs, statusRahmen);
         VBox.setVgrow(tabs, Priority.ALWAYS);
         root.setPadding(new Insets(10));
         // Ohne Besitzer-Fenster, damit sich Verkehrsleitung, Block- und Was-wäre-wenn-Fenster frei anordnen lassen
@@ -533,6 +546,14 @@ final class BlockpruefungFenster {
     }
 
     private void oeffneBlock(String name) {
+        // Hinweis über dem Gleisplan nach dem ersten Klick auf einen Block dauerhaft ausblenden
+        if (Einstellungen.getBool(Einstellungen.VL_HINWEIS, true)) {
+            Einstellungen.setBool(Einstellungen.VL_HINWEIS, false);
+        }
+        if (klickHinweis != null) {
+            klickHinweis.setVisible(false);
+            klickHinweis.setManaged(false);
+        }
         gewaehlt = name;
         status(Tr.t("Block ", "Block ") + name + Tr.t(" geöffnet", " opened"));
         ansichten.forEach(BlockplanAnsicht::neuZeichnen);

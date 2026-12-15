@@ -81,6 +81,14 @@ public final class VoreinstellungenDialog {
         GridPane arbeitsTab = raster();
         arbeitsTab.addRow(0, new Label(I18n.t("vor.arbeitsordner")), arbeit, waehlen(owner, arbeit));
         arbeitsTab.add(hinweis(I18n.t("vor.arbeitsordnerHinweis"), 720), 0, 1, 3, 1);
+        javafx.scene.control.CheckBox vlHinweis = new javafx.scene.control.CheckBox(Tr.t("Hinweistext in der "
+                + "Verkehrsleitung anzeigen („Zum Anzeigen der Parameter auf einen Block drücken“)", "Show hint in "
+                + "traffic control (“Click a block to show its parameters”)"));
+        vlHinweis.setSelected(Einstellungen.getBool(Einstellungen.VL_HINWEIS, true));
+        arbeitsTab.add(vlHinweis, 0, 2, 3, 1);
+        arbeitsTab.add(hinweis(Tr.t("Der Hinweis verschwindet nach dem ersten Klick auf einen Block und bleibt weg. "
+                + "Hier lässt er sich wieder einschalten.", "The hint disappears after the first click on a block and "
+                + "stays hidden. It can be switched on again here."), 720), 0, 3, 3, 1);
 
         ToggleGroup tg = new ToggleGroup();
         RadioButton hell = new RadioButton(I18n.t("vor.hell"));
@@ -125,6 +133,7 @@ public final class VoreinstellungenDialog {
         Einstellungen.set(Einstellungen.HANDBUCH_SPRACHE, hbSprache.getValue().name());
         Einstellungen.setBool(Einstellungen.HANDBUCH_AUSZUG, auszug.isSelected());
         Einstellungen.setBool(AUTO_AKTUALISIEREN, auto.isSelected());
+        Einstellungen.setBool(Einstellungen.VL_HINWEIS, vlHinweis.isSelected());
         Einstellungen.set(Einstellungen.ARBEITSORDNER, arbeit.getText().trim());
         Einstellungen.set(Einstellungen.FARBEN, dunkel.isSelected() ? "dunkel" : "hell");
         Einstellungen.set(Einstellungen.UI_SPRACHE, ui.getValue() == null ? "" : ui.getValue());
