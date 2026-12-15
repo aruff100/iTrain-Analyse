@@ -60,4 +60,22 @@ class TcdSchreiberTest {
         assertThrows(IOException.class, () -> TcdSchreiber.anwenden(datei(), List.of(new TcdSchreiber.Aenderung(
                 TcdSchreiber.Art.BLOCK_POSITION, "GibtEsNicht", "prev", "stop", -1.0, "x")), new ArrayList<>()));
     }
+
+    @Test
+    void sicherungTraegtInhaltImNamenUndWirdGezaehlt(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp)
+            throws IOException {
+        java.nio.file.Path d = tmp.resolve("Anlage.tcd");
+        java.nio.file.Files.writeString(d, datei());
+        java.nio.file.Path ordner = tmp.resolve("Sicherungen");
+        List<TcdSchreiber.Aenderung> l = List.of(
+                new TcdSchreiber.Aenderung(TcdSchreiber.Art.BLOCK_POSITION, "H", "prev", "stop", -12.0, "a"),
+                new TcdSchreiber.Aenderung(TcdSchreiber.Art.WEICHE_TEMPO, "A1", "straight", null, 4.0, "e"));
+        java.nio.file.Path s1 = TcdSchreiber.sicherungsName(d, ordner, l);
+        assertTrue(s1.getFileName().toString().matches("Anlage_Sicherung_\\d{8}_\\d{6}_Block-H_Weiche-A1\\.tcd"),
+                s1.toString());
+        TcdSchreiber.schreiben(d, l, s1);
+        assertEquals(1, TcdSchreiber.sicherungen(d, ordner).size());
+        assertTrue(java.nio.file.Files.readString(d).contains("stop=\"-12.0\""));
+        assertEquals(datei(), java.nio.file.Files.readString(s1));
+    }
 }

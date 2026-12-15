@@ -70,21 +70,66 @@ public final class TcdSchreiber {
         return Files.readString(datei, StandardCharsets.UTF_8);
     }
 
+    /** Höchstzahl der Sicherungen je Projektdatei (Anwender 15.12.2026). */
+    public static final int MAX_SICHERUNGEN = 10;
+
+    /** Kennung im Dateinamen der Sicherungen: {@code <Name>_Sicherung_<Zeit>_<Inhalt>.<Endung>}. */
+    static final String KENNUNG = "_Sicherung_";
+
+    /** Vorhandene Sicherungen dieser Projektdatei im Ordner, älteste zuerst. */
+    public static List<Path> sicherungen(Path datei, Path ordner) throws IOException {
+        List<Path> l = new ArrayList<>();
+        if (!Files.isDirectory(ordner)) {
+            return l;
+        }
+        String praefix = basis(datei) + KENNUNG;
+        try (var s = Files.list(ordner)) {
+            s.filter(p -> p.getFileName().toString().startsWith(praefix)).sorted().forEach(l::add);
+        }
+        return l;
+    }
+
+    private static String basis(Path datei) {
+        String name = datei.getFileName().toString();
+        int punkt = name.lastIndexOf('.');
+        return punkt < 0 ? name : name.substring(0, punkt);
+    }
+
     /**
-     * Wendet die Änderungen an und schreibt die Datei zurück; die alte Datei wird vorher in {@code sicherungsOrdner}
+     * Name der nächsten Sicherung: Zeitstempel und was geändert wird (z. B. „Block-BL22_Weiche-W20_Lok-V100“),
+     * damit man sie im Ordner wiederfindet.
+     */
+    public static Path sicherungsName(Path datei, Path ordner, List<Aenderung> aenderungen) {
+        java.util.LinkedHashSet<String> teile = new java.util.LinkedHashSet<>();
+        for (Aenderung a : aenderungen) {
+            teile.add((switch (a.art()) {
+                case BLOCK_POSITION, BLOCK_TEMPO -> "Block-";
+                case WEICHE_TEMPO -> "Weiche-";
+                case LOK_VERZOEGERUNG, LOK_REAKTION -> "Lok-";
+            }) + a.objekt());
+        }
+        String inhalt = String.join("_", teile).replaceAll("[\\\\/:*?\"<>|\\s]+", "-");
+        if (inhalt.length() > 60) {
+            inhalt = inhalt.substring(0, 60);
+        }
+        String name = datei.getFileName().toString();
+        int punkt = name.lastIndexOf('.');
+        String stempel = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+        return ordner.resolve(basis(datei) + KENNUNG + stempel + (inhalt.isEmpty() ? "" : "_" + inhalt)
+                + (punkt < 0 ? "" : name.substring(punkt)));
+    }
+
+    /**
+     * Wendet die Änderungen an und schreibt die Datei zurück; die alte Datei wird vorher nach {@code sicherung}
      * kopiert. Schlägt eine Änderung fehl, wird nichts geschrieben.
      */
-    public static Ergebnis schreiben(Path datei, List<Aenderung> aenderungen, Path sicherungsOrdner)
+    public static Ergebnis schreiben(Path datei, List<Aenderung> aenderungen, Path sicherung)
             throws IOException {
         String alt = lesen(datei);
         List<String> protokoll = new ArrayList<>();
         String neu = anwenden(alt, aenderungen, protokoll);
-        Files.createDirectories(sicherungsOrdner);
+        Files.createDirectories(sicherung.getParent());
         String name = datei.getFileName().toString();
-        int punkt = name.lastIndexOf('.');
-        String stempel = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
-        Path sicherung = sicherungsOrdner.resolve((punkt < 0 ? name : name.substring(0, punkt)) + "_vor_Aenderung_"
-                + stempel + (punkt < 0 ? "" : name.substring(punkt)));
         Files.copy(datei, sicherung, StandardCopyOption.REPLACE_EXISTING);
         Path tmp = datei.resolveSibling(name + ".tmp");
         if (istZip(datei)) {

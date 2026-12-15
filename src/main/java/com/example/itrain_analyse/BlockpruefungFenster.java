@@ -953,8 +953,12 @@ final class BlockpruefungFenster {
         abbruch.setOnAction(e -> st.close());
         jetzt.setOnAction(e -> {
             try {
+                java.nio.file.Path ordner = Einstellungen.arbeitsordner().resolve(Tr.t("Sicherungen", "Backups"));
+                if (!platzFuerSicherung(st, ordner)) {
+                    return;
+                }
                 TcdSchreiber.Ergebnis er = TcdSchreiber.schreiben(datei, l,
-                        Einstellungen.arbeitsordner().resolve(Tr.t("Sicherungen", "Backups")));
+                        TcdSchreiber.sicherungsName(datei, ordner, l));
                 st.close();
                 status(Tr.t("Geschrieben: ", "Written: ") + er.protokoll().size() + Tr.t(" Änderungen in ",
                         " changes to ") + datei.getFileName() + Tr.t("; Sicherung: ", "; backup: ") + er.sicherung());
@@ -990,6 +994,60 @@ final class BlockpruefungFenster {
         Farben.anwenden(sc);
         st.setScene(sc);
         st.showAndWait();
+    }
+
+    /**
+     * Höchstens {@link TcdSchreiber#MAX_SICHERUNGEN} Sicherungen je Datei (Anwender 15.12.2026). Sind es so viele,
+     * meldet das Programm das und lässt den Anwender in einer Dateiauswahl Sicherungen löschen.
+     */
+    private boolean platzFuerSicherung(Window owner, java.nio.file.Path ordner) throws java.io.IOException {
+        List<java.nio.file.Path> da = TcdSchreiber.sicherungen(datei, ordner);
+        if (da.size() < TcdSchreiber.MAX_SICHERUNGEN) {
+            return true;
+        }
+        javafx.scene.control.Alert voll = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING,
+                "", javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
+        voll.initOwner(owner);
+        voll.setHeaderText(Tr.t("Kann keine weiteren Backup-Dateien anlegen, bitte löschen.",
+                "Cannot create any more backup files, please delete some."));
+        voll.setContentText(Tr.t("Für " + datei.getFileName() + " gibt es schon " + da.size() + " Sicherungen (höchstens "
+                + TcdSchreiber.MAX_SICHERUNGEN + "). Mit OK öffnet sich der Ordner; wählen Sie die Sicherungen aus, die "
+                + "gelöscht werden sollen.", "There are already " + da.size() + " backups for " + datei.getFileName()
+                + " (at most " + TcdSchreiber.MAX_SICHERUNGEN + "). OK opens the folder; select the backups to be "
+                + "deleted."));
+        if (voll.showAndWait().orElse(javafx.scene.control.ButtonType.CANCEL) != javafx.scene.control.ButtonType.OK) {
+            return false;
+        }
+        javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+        fc.setTitle(Tr.t("Sicherungen zum Löschen auswählen", "Select backups to delete"));
+        fc.setInitialDirectory(ordner.toFile());
+        String n = datei.getFileName().toString();
+        String endung = n.contains(".") ? n.substring(n.lastIndexOf('.')) : "";
+        fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter(Tr.t("Sicherungen von ", "Backups of ")
+                + n, "*" + TcdSchreiber.KENNUNG + "*" + endung));
+        List<java.io.File> weg = fc.showOpenMultipleDialog(owner);
+        if (weg != null) {
+            java.util.Set<java.nio.file.Path> erlaubt = new HashSet<>(da);
+            for (java.io.File fl : weg) {
+                java.nio.file.Path p = fl.toPath();
+                // nur Sicherungen dieser Datei aus dem Sicherungsordner
+                if (erlaubt.contains(p)) {
+                    java.nio.file.Files.deleteIfExists(p);
+                }
+            }
+        }
+        int rest = TcdSchreiber.sicherungen(datei, ordner).size();
+        if (rest >= TcdSchreiber.MAX_SICHERUNGEN) {
+            javafx.scene.control.Alert nein = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+            nein.initOwner(owner);
+            nein.setHeaderText(Tr.t("Nicht geschrieben", "Not written"));
+            nein.setContentText(Tr.t("Es gibt weiterhin " + rest + " Sicherungen. Ohne Sicherung schreibt das Programm "
+                    + "nicht in die Datei.", "There are still " + rest + " backups. Without a backup the program does "
+                    + "not write to the file."));
+            nein.showAndWait();
+            return false;
+        }
+        return true;
     }
 
     private String befundeText(BlockFenster f, boolean vergleich) {
