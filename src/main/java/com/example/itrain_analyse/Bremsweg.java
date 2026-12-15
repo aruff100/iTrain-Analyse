@@ -227,6 +227,15 @@ public final class Bremsweg {
     }
 
     public static Ergebnis analysiere(XmlNode wurzel) {
+        return analysiere(wurzel, null);
+    }
+
+    /**
+     * Wie {@link #analysiere(XmlNode)}, aber nur für einen Zug (Anwender 15.12.2026: Zugauswahl in der
+     * Verkehrsleitung). Der Zug wird in jedem Block gerechnet, auch wenn seine Routen den Block nicht nennen.
+     * {@code zugName == null}: alle Züge, je Block die Züge seiner Routen (sonst alle), ungünstigster entscheidet.
+     */
+    public static Ergebnis analysiere(XmlNode wurzel, String zugName) {
         Blockplan plan = BlockplanLeser.lies(wurzel);
         XmlNode settings = wurzel.findChild("settings");
         double massstab = settings == null || settings.findChild("scale") == null ? 87
@@ -394,14 +403,16 @@ public final class Bremsweg {
                 List<Fall> faelle = new ArrayList<>();
                 List<Zug> relevant = zuege.stream().filter(z -> z.routenBloecke().contains(b.name)).toList();
                 boolean ausRouten = !relevant.isEmpty();
-                for (Zug z : ausRouten ? relevant : zuege) {
+                List<Zug> kandidaten = zugName == null ? (ausRouten ? relevant : zuege)
+                        : zuege.stream().filter(z -> z.name().equals(zugName)).toList();
+                for (Zug z : kandidaten) {
                     double ve = Math.min(v, z.limit() == null ? v : z.limit());
                     ve = Math.min(ve, z.lok().hoechste());
                     Eingabe e = new Eingabe(b.name, nachNext, b.laenge, ein, bremse, stopp, ve,
                             ve < v - 1e-6 ? Tr.tr("Höchstgeschwindigkeit des Zuges") : quelle, vorblock, vb, letzter,
                             z, z.lok().verzoegerungMs(), z.lok().schritt(), z.lok().reaktionMs(), z.lok().offsetVorn(),
                             massstab, p == null || p[0] == null ? 0 : Math.max(0, p[0]));
-                    faelle.add(rechne(e, ausRouten));
+                    faelle.add(rechne(e, zugName == null ? ausRouten : z.routenBloecke().contains(b.name)));
                 }
                 if (!faelle.isEmpty()) {
                     rl.add(new Richtung(b.name, nachNext, faelle));

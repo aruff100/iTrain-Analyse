@@ -33,6 +33,7 @@ final class Oberflaeche {
     static final String TUERKIS = "#c6ece6";
     static final String LILA = "#e2d9f3";
     static final String ROSA = "#f5cccc";
+    static final String GELB = "#f9edb0";
     private static final String SCHRIFT = "#1f2328";
     private static final String FARBE = "pastellFarbe";
 

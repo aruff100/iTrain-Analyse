@@ -152,6 +152,9 @@ final class BlockBericht {
 
     /** Blassrosa für Zeilen, die außerhalb dieses Blocks einzustellen sind. */
     static final float[] ROSA = {0.99f, 0.88f, 0.90f};
+    /** Kräftig: Einstellung an anderer Stelle (Vorblock, Weiche) bzw. für alle Blöcke (Lok, Einstellungen). */
+    static final float[] GELB_KRAEFTIG = {1.0f, 0.86f, 0.36f};
+    static final float[] ROT_HELL = {0.97f, 0.66f, 0.66f};
 
     /** Farben des Felds Ergebnis (Anwender 12.12.2026): passt grün, Anmerkung gelb, dazwischen orange, Hinweis rot. */
     static float[] farbe(Bremsweg.Fall f) {
@@ -268,7 +271,7 @@ final class BlockBericht {
             // Als Tabelle Ort | Einstellung; was nicht in diesem Block einzustellen ist (Vorblock, Weiche,
             // Einstellungen), ist über die ganze Zeile blassrosa hinterlegt (Anwender 12.12.2026)
             List<List<String>> ae = new ArrayList<>();
-            List<Boolean> fremd = new ArrayList<>();
+            List<float[]> fremd = new ArrayList<>();
             String ort = "";
             for (String zeile : aenderungen.split("\n")) {
                 if (zeile.isBlank()) {
@@ -284,20 +287,31 @@ final class BlockBericht {
                     ae.add(k < 0 ? List.of("", zeile) : List.of(zeile.substring(0, k), zeile.substring(k + 2)));
                 }
                 String o = ae.get(ae.size() - 1).get(0);
+                // Anwender 15.12.2026: deutlicher – gelb = an anderer Stelle (Vorblock, Weiche), rot = wirkt auf alle
+                // Blöcke (Lok, Einstellungen des Programms)
                 fremd.add(o.startsWith("Im Vorblock") || o.startsWith("In the previous block")
-                        || o.startsWith("Bei der Weiche") || o.startsWith("For the turnout")
-                        || o.startsWith("In den Einstellungen") || o.startsWith("In the program settings"));
+                        || o.startsWith("Bei der Weiche") || o.startsWith("For the turnout") ? GELB_KRAEFTIG
+                        : o.startsWith("In den Einstellungen") || o.startsWith("In the program settings")
+                        || o.startsWith("Bei der Lok") || o.startsWith("For the loco") ? ROT_HELL : null);
             }
             if (ae.isEmpty()) {
                 p.kasten(aenderungen);
             } else {
-                p.tabelle(List.of(Tr.t("Wo in iTrain", "Where in iTrain"), Tr.t("Einstellung", "Setting")), ae,
-                        new float[]{9, 16}, 9.5f, (zz, sp) -> fremd.get(zz) ? ROSA : null);
-                if (fremd.contains(true)) {
-                    p.klein(Tr.t("Rosa hinterlegt: nicht in diesem Block einstellen, sondern im Vorblock, an der Weiche "
-                            + "oder in den Einstellungen.", "Pink background: do not set this in this block but in "
-                            + "the previous block, at the turnout or in the settings."));
+                boolean gelb = fremd.contains(GELB_KRAEFTIG);
+                boolean rot = fremd.contains(ROT_HELL);
+                if (gelb || rot) {
+                    p.kasten(Tr.t("Achtung: Nicht alle Änderungen gehören in den Block " + block + ". "
+                            + (gelb ? "Gelb hinterlegte Zeilen stellen Sie im Vorblock oder an der Weiche ein. " : "")
+                            + (rot ? "Rot hinterlegte Zeilen gelten für die Lok bzw. das ganze Programm und wirken "
+                            + "damit in allen Blöcken. " : "") + "Ohne diese Änderungen hält der Zug nicht wie gerechnet.",
+                            "Attention: not all changes belong to block " + block + ". "
+                            + (gelb ? "Rows with a yellow background are set in the previous block or at the "
+                            + "turnout. " : "") + (rot ? "Rows with a red background apply to the loco or the whole "
+                            + "program and therefore act in all blocks. " : "") + "Without these changes the train "
+                            + "does not stop as calculated."));
                 }
+                p.tabelle(List.of(Tr.t("Wo in iTrain", "Where in iTrain"), Tr.t("Einstellung", "Setting")), ae,
+                        new float[]{9, 16}, 9.5f, (zz, sp) -> fremd.get(zz));
             }
             p.ueberschrift(Tr.t("Rechnung", "Calculation"));
             List<List<String>> z = new ArrayList<>();
@@ -316,11 +330,13 @@ final class BlockBericht {
                     kmh(nachher.e().v())));
             z.add(List.of(Tr.t("Bremsgeschwindigkeit", "brake speed"), kmh(Math.min(vorher.e().vb(), vorher.e().v())),
                     kmh(Math.min(nachher.e().vb(), nachher.e().v()))));
+            int lokVon = z.size();
             z.add(List.of(Tr.t("Bremsverzögerung", "deceleration"), String.format(Locale.GERMANY, "%.0f ms",
                     vorher.e().verzMs()), String.format(Locale.GERMANY, "%.0f ms", nachher.e().verzMs())));
             z.add(List.of(Tr.t("Reaktionsverzögerung", "reaction delay"), String.format(Locale.GERMANY, "%.0f ms",
                     vorher.e().reaktionMs()), String.format(Locale.GERMANY, "%.0f ms", nachher.e().reaktionMs())));
             z.add(List.of(Tr.t("Offset", "offset"), cm(vorher.e().offset()), cm(nachher.e().offset())));
+            int lokBis = z.size();
             z.add(List.of(Tr.t("1. Halt aus Bremsgeschwindigkeit", "1. stop from brake speed"), cm(vorher.bedarfStopp()),
                     cm(nachher.bedarfStopp())));
             z.add(List.of(Tr.t("2. Einfahrt nur mit Trägheit", "2. entry with inertia only"), cm(vorher.bedarf()),
@@ -329,7 +345,9 @@ final class BlockBericht {
             int letzte = z.size() - 1;
             p.tabelle(List.of("", Tr.t("Datei", "file"), Tr.t("Nach der Änderung", "after the change")), z,
                     new float[]{10, 9, 9}, 9, (zz, sp) -> zz == letzte && sp > 0 ? farbe(sp == 1 ? vorher : nachher)
-                            : zz == vorZeile && vorGeaendert || zz >= weichenVon && zz < weichenBis ? ROSA : null);
+                            : zz == vorZeile && vorGeaendert || zz >= weichenVon && zz < weichenBis ? GELB_KRAEFTIG
+                            : zz >= lokVon && zz < lokBis && !z.get(zz).get(1).equals(z.get(zz).get(2)) ? ROT_HELL
+                            : null);
             p.klein(erklaerung(nachher.e().massstab()));
             p.speichern(ziel, layout + " · " + block);
         }
