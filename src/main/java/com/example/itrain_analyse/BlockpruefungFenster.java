@@ -268,6 +268,42 @@ final class BlockpruefungFenster {
         return false;
     }
 
+    /**
+     * Helles Feld: dunkle Schrift auch im dunklen Farbschema (Anwender 15.12.2026). Die Regel steht in
+     * dark-theme.css (.hell-feld); im Programm gesetzte Farben (rot, grau) werden als Inline-Stil übernommen, weil
+     * das Stylesheet sonst gewinnt.
+     */
+    static <T extends javafx.scene.Parent> T hellesFeld(T p) {
+        p.getStyleClass().add("hell-feld");
+        dunkleSchrift(p);
+        return p;
+    }
+
+    private static void dunkleSchrift(javafx.scene.Node n) {
+        if (n instanceof javafx.scene.control.Labeled l) {
+            eigeneFarbe(l);
+            l.textFillProperty().addListener((o, a, b) -> eigeneFarbe(l));
+        }
+        if (n instanceof javafx.scene.Parent p && !(n instanceof javafx.scene.control.Control)) {
+            p.getChildrenUnmodifiable().forEach(BlockpruefungFenster::dunkleSchrift);
+        }
+    }
+
+    private static void eigeneFarbe(javafx.scene.control.Labeled l) {
+        if (!(l.getTextFill() instanceof Color c) || c.equals(Color.BLACK) || c.equals(Color.web("#1f1f1f"))
+                || c.equals(Color.web("#e0e0e0"))) {
+            return;
+        }
+        String basis = (String) l.getProperties().computeIfAbsent("basisStil",
+                k -> l.getStyle() == null ? "" : l.getStyle());
+        String hex = String.format("#%02x%02x%02x", (int) Math.round(c.getRed() * 255),
+                (int) Math.round(c.getGreen() * 255), (int) Math.round(c.getBlue() * 255));
+        String neu = basis + (basis.isEmpty() || basis.endsWith(";") ? "" : ";") + "-fx-text-fill: " + hex + ";";
+        if (!neu.equals(l.getStyle())) {
+            l.setStyle(neu);
+        }
+    }
+
     /** Erklärung in einem Feld mit 3D-Rahmen (Anwender 15.12.2026). */
     private static javafx.scene.layout.StackPane kasten3d(Label l) {
         l.setMaxWidth(Double.MAX_VALUE);
@@ -277,7 +313,7 @@ final class BlockpruefungFenster {
                 + "-fx-border-width: 2; -fx-border-color: #ffffff #9a9a9a #9a9a9a #ffffff; "
                 + "-fx-text-background-color: #1f1f1f;");
         p.setEffect(new javafx.scene.effect.DropShadow(4, 1, 1, Color.rgb(0, 0, 0, 0.22)));
-        return p;
+        return hellesFeld(p);
     }
 
     private Color farbe(String block) {
@@ -622,7 +658,8 @@ final class BlockpruefungFenster {
                 uebernommenText.setText(Tr.t("Für Schreiben übernommen: noch nichts (in „Was wäre wenn“ mit "
                         + "„Änderungen für Schreiben übernehmen“).", "Taken over for writing: nothing yet (in “What if” "
                         + "with “Use changes for writing”)."));
-                uebernommenText.setStyle("-fx-font-size: 11px; -fx-text-fill: #666666;");
+                uebernommenText.setStyle("-fx-font-size: 11px; -fx-text-fill: "
+                        + (Einstellungen.dunkel() ? "#a8a8a8" : "#666666") + ";");
             } else {
                 uebernommenText.setText(Tr.t("Für Schreiben übernommen (geschrieben wird in der Verkehrsleitung):",
                         "Taken over for writing (written in traffic control):") + "\n" + String.join("\n", z));
@@ -1576,7 +1613,7 @@ final class BlockpruefungFenster {
             v.setStyle("-fx-background-color: " + farbe + "; -fx-background-radius: 6; -fx-text-background-color: "
                     + "#1f1f1f;");
             VBox.setMargin(v, new Insets(4, 0, 2, 0));
-            return v;
+            return hellesFeld(v);
         }
 
         /** Hervorgehobenes Feld mit 3D-Rahmen und satterem Ton (Stopp-Position, Grenzzeichen). */
@@ -1587,7 +1624,7 @@ final class BlockpruefungFenster {
                     + "-fx-border-width: 2; -fx-border-color: #fffbe6 #a8922e #a8922e #fffbe6; "
                     + "-fx-text-background-color: #1f1f1f;");
             v.setEffect(new javafx.scene.effect.DropShadow(4, 1, 1, Color.rgb(0, 0, 0, 0.25)));
-            return v;
+            return hellesFeld(v);
         }
 
         private Label abschnitt(String text) {

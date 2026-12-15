@@ -89,3 +89,14 @@
     -fx-background-color: transparent;
     -fx-text-fill: #e0e0e0;
 }
+
+/* Helle Pastell-Felder (Visuelle Blockpruefung): dunkle Schrift auch im dunklen Farbschema (Anwender 15.12.2026) */
+.hell-feld .label, .hell-feld .check-box, .hell-feld .radio-button {
+    -fx-text-fill: #1f1f1f;
+}
+.hell-feld .check-box .box {
+    -fx-background-color: #9a9a9a, #ffffff;
+}
+.hell-feld .check-box:selected .mark {
+    -fx-background-color: #1f1f1f;
+}
