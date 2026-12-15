@@ -61,11 +61,6 @@ final class BlockpruefungFenster {
     /** Gewählter Zug in der Verkehrsleitung, null = ungünstigster Zug je Block (längster Bremsweg). */
     private String zugWahl;
     private final Map<String, Bremsweg.Ergebnis> ergJeZug = new java.util.HashMap<>();
-    /** Gemessene Verzögerung beim Halt je Lok (km/h je s) aus „Bremsen messen (XTC)“, Anwender 15.12.2026. */
-    private Map<String, Double> gemessen = new java.util.TreeMap<>();
-    private java.nio.file.Path messDatei;
-    /** Nach neuer Messung: Verkehrsleitung neu rechnen und zeichnen (gesetzt in aufbauen). */
-    private Runnable neuGerechnet = () -> { };
     private final Vorpruefung.Ergebnis kurz;
     private final String layout;
     /**
@@ -103,11 +98,7 @@ final class BlockpruefungFenster {
                       java.nio.file.Path original) throws java.io.IOException {
         Anlage a = Anlage.lies(tcd);
         XmlNode w = XmlNode.aus(a.wurzel);
-        java.nio.file.Path md = XtcMessung.datei(Einstellungen.arbeitsordner(), original != null ? original : tcd);
-        Map<String, Double> gem = XtcMessung.laden(md);
-        BlockpruefungFenster f = new BlockpruefungFenster(Bremsweg.analysiere(w, null, gem), kurz, layout);
-        f.messDatei = md;
-        f.gemessen = gem;
+        BlockpruefungFenster f = new BlockpruefungFenster(Bremsweg.analysiere(w), kurz, layout);
         f.wurzel = w;
         f.datei = original;
         f.haltendeZuegeLesen(a);
@@ -307,10 +298,6 @@ final class BlockpruefungFenster {
                 + defekt.size() + " blocks)."));
         anleitung.setStyle("-fx-font-weight: bold;");
         anleitungText.run();
-        neuGerechnet = () -> {
-            anleitungText.run();
-            ansichten.forEach(BlockplanAnsicht::neuZeichnen);
-        };
         anleitung.setWrapText(true);
         anleitung.setMinHeight(Region.USE_PREF_SIZE);
         // Fehler über Routen (z. B. „Route durch Erlaubnis gesperrt“) nennen viele Blöcke, deren Bremsweg passt; sie
@@ -352,7 +339,8 @@ final class BlockpruefungFenster {
             zugWahl = v == null || UNGUENSTIGSTER.equals(v) ? null : v;
             erg = ergebnis(zugWahl);
             defekteBloecke();
-            neuGerechnet.run();
+            anleitungText.run();
+            ansichten.forEach(BlockplanAnsicht::neuZeichnen);
             status(Tr.t("Gerechnet für: ", "Calculated for: ") + (zugWahl == null ? Tr.t("ungünstigsten Zug je Block",
                     "least favourable train per block") : zugWahl) + "  –  " + defekt.size() + Tr.t(" Blöcke rot",
                     " blocks red"));
@@ -415,16 +403,7 @@ final class BlockpruefungFenster {
                 status(Tr.t("PDF nicht erstellt: ", "PDF not created: ") + ex.getMessage());
             }
         });
-        // Bremsen messen über die XTC-Schnittstelle von iTrain (Anwender 15.12.2026)
-        Button messen = Oberflaeche.farbe(new Button("📏  " + Tr.t("Bremsen messen (XTC)", "Measure braking (XTC)")),
-                Oberflaeche.GELB);
-        messen.setOnAction(e -> XtcFenster.zeige(stage, this));
-        javafx.scene.control.Tooltip.install(messen, new javafx.scene.control.Tooltip(Tr.t("Verbindet sich mit iTrain "
-                + "(XTC-Schnittstelle, Port 7128) und misst beim Fahren, wie stark iTrain jede Lok beim Halt bremst. "
-                + "Die Messwerte gehen in die Rechnung des letzten Abschnitts ein.", "Connects to iTrain (XTC "
-                + "interface, port 7128) and measures while running how hard iTrain brakes each loco when stopping. The "
-                + "measured values are used for the last section.")));
-        VBox kopfZeile = new VBox(6, kopf, new HBox(8, pdf, messen));
+        VBox kopfZeile = new VBox(6, kopf, pdf);
         Region l2 = new Region();
         HBox.setHgrow(l2, Priority.ALWAYS);
         status.setStyle("-fx-font-size: 11px;");
@@ -724,39 +703,7 @@ final class BlockpruefungFenster {
         if (zug == null || wurzel == null) {
             return ergAlle;
         }
-        return ergJeZug.computeIfAbsent(zug, z -> Bremsweg.analysiere(wurzel, z, gemessen));
-    }
-
-    java.nio.file.Path messDatei() {
-        return messDatei;
-    }
-
-    /** Messwerte neu laden und alles neu rechnen (nach „Bremsen messen (XTC)“). */
-    void messwerteNeu() {
-        gemessen = XtcMessung.laden(messDatei);
-        ergAlle = Bremsweg.analysiere(wurzel, null, gemessen);
-        ergJeZug.clear();
-        erg = ergebnis(zugWahl);
-        defekteBloecke();
-        neuGerechnet.run();
-        for (BlockFenster bf : offen.values()) {
-            bf.rechnungLaden();
-            bf.aktualisieren();
-        }
-    }
-
-    /** Hauptlok eines Zugs (aus der Rechnung für diesen Zug), null wenn der Zug nicht gerechnet wird. */
-    String lokVon(String zug) {
-        for (List<Bremsweg.Richtung> rl : ergebnis(zug).bloecke().values()) {
-            for (Bremsweg.Richtung r : rl) {
-                for (Bremsweg.Fall f : r.faelle()) {
-                    if (f.e().zug().name().equals(zug)) {
-                        return f.e().zug().lok().name();
-                    }
-                }
-            }
-        }
-        return null;
+        return ergJeZug.computeIfAbsent(zug, z -> Bremsweg.analysiere(wurzel, z));
     }
 
     /** Namen aller gerechneten Züge (aus der Rechnung „alle Züge“), alphabetisch. */
@@ -1856,11 +1803,7 @@ final class BlockpruefungFenster {
                         + String.format(Locale.GERMANY, "%.0f km/h", vb.getValue()) + mVb.bisher(BlockpruefungFenster::kmh));
                 lVerz.setText(Tr.t("Trägheitssimulation: Bremsverzögerung ", "Inertia simulation: deceleration ")
                         + String.format(Locale.GERMANY, "%.0f ms / %d", verz.getValue(), b.schritt())
-                        + Tr.t(" Stufe(n)", " step(s)") + (lk.haltVerzoegerung() == null ? ""
-                        : "\n" + Tr.t("Halt gemessen (XTC): ", "Stop measured (XTC): ")
-                        + String.format(Locale.GERMANY, "%.1f km/h je s", lk.haltVerzoegerung())
-                        + Tr.t(" – gilt für den letzten Abschnitt, solange die Bremsverzögerung unverändert ist",
-                        " – used for the last section as long as the deceleration is unchanged")));
+                        + Tr.t(" Stufe(n)", " step(s)"));
                 lBesch.setText(Tr.t("Beschleunigung ", "Acceleration ") + (lk.beschleunigungMs() == null ? "–"
                         : String.format(Locale.GERMANY, "%.0f ms / %d", lk.beschleunigungMs(), lk.beschleunigungSchritt()))
                         + Tr.t(" (nur Anzeige, geht nicht in diese Rechnung ein)", " (display only, not part of this "
