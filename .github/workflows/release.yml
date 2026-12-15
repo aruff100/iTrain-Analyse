@@ -10,6 +10,8 @@ name: Installer bauen und veröffentlichen
 #   - Push eines Tags "v*" (z. B. "v1.0"): baut alle drei Installer und legt
 #     ein GitHub-Release mit den drei Dateien an. Erst dann zeigt die Seite
 #     itrainplus.de/analyse.html den Programm-Download an.
+#   - Tag mit Bindestrich (z. B. "v3.0.0-vorschau1"): Release als Vorabversion (Pre-release),
+#     nicht als „Latest“; verlinkt nur auf der unsichtbaren Seite analyse-vorschau.html.
 #   - Manuell über "Run workflow" (workflow_dispatch): nur Artefakte, kein Release.
 #
 # Das JDK für Gradle selbst ist Temurin 21; das Programm wird mit der in
@@ -82,3 +84,6 @@ jobs:
         with:
           files: installers/**/*
           generate_release_notes: true
+          # Tag mit Bindestrich (z. B. v3.0.0-vorschau1) = Vorabversion für Prüfer, nicht „Latest“
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ contains(github.ref_name, '-') && 'false' || 'true' }}
