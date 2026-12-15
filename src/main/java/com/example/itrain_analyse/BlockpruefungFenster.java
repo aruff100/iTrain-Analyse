@@ -1547,8 +1547,7 @@ final class BlockpruefungFenster {
             inhalt.getChildren().addAll(feld(FELD_GELB, abschnitt(Tr.t("1. Blockparameter", "1. Block parameters")),
                     hervor(FELD_GELB_SATT, lStopp, skala(new MarkRegler(stopp))),
                     hervor(FELD_GELB_SATT, lGrenz, skala(new MarkRegler(grenz))), lInfo),
-                    Oberflaeche.linie3d(), new Label(Tr.t("In iTrain ändern:", "Change in iTrain:")), aendern,
-                    uebernehmenA, new HBox(8, zurueck));
+                    Oberflaeche.linie3d(), uebernehmenA, new HBox(8, zurueck));
             Runnable rechnen = () -> {
                 double sv = stopp.getValue();
                 double gz = grenz.getValue();
@@ -1907,9 +1906,9 @@ final class BlockpruefungFenster {
                             + "(sections 1 to 3), or adjust the vehicle values of the loco. Values you change here "
                             + "apply to the loco in all blocks; they appear as a change “At the loco”.")),
                     lVerz, skala(mVerz), lBesch, lReak, skala(mReak), lokZeile, lOffset, offsetFehler),
-                    Oberflaeche.linie3d(), new Label(Tr.t("Ergebnis", "Result")), ergebnis,
-                    new Label(Tr.t("In iTrain ändern:", "Change in iTrain:")), aendern, lEmpf,
-                    uebernehmen, pdf, new HBox(8, empfehlung, aktual, zurueck));
+                    // Anwender 15.12.2026: „Ergebnis“ und „In iTrain ändern“ entfallen (stehen im PDF und in der
+                    // Schreibliste); mehr Platz für die Regler
+                    Oberflaeche.linie3d(), lEmpf, uebernehmen, pdf, new HBox(8, empfehlung, aktual, zurueck));
 
             boolean[] still = {false};
             // Rechnung mit beliebigen Werten (für die Regler und für „Empfehlungen“)

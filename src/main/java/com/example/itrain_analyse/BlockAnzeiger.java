@@ -29,9 +29,9 @@ import java.util.Locale;
 public final class BlockAnzeiger {
 
     public static final double BREITE = 960;
-    public static final double HOEHE = 668;
+    public static final double HOEHE = 700;
     /** Höhe, wenn nur eine Fahrtrichtung gezeichnet wird (Fenster „Was wäre wenn“ offen). */
-    public static final double HOEHE_EINE = 448;
+    public static final double HOEHE_EINE = 464;
     private static final double RAND = 70;
 
     private BlockAnzeiger() {
@@ -300,10 +300,10 @@ public final class BlockAnzeiger {
                     ausfahrt != null && ausfahrt[1], grenzWert(b, grenz, 1));
         }
         if (nur == -1) {
-            linie3d(g, 428, dunkel);
+            linie3d(g, 444, dunkel);
         }
         if (nur != 1) {
-            richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 250 : 492, x0, x1, mass, laenge, schrift,
+            richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 250 : 508, x0, x1, mass, laenge, schrift,
                     nachPrev, ausfahrt != null && ausfahrt[0], grenzWert(b, grenz, 0));
         }
     }
@@ -616,7 +616,7 @@ public final class BlockAnzeiger {
             boolean toleranz = zuKurz && bedarf[i] * (1 - Bremsweg.TOLERANZ) <= f.platz();
             // Bei Reserve: bis zu welcher Geschwindigkeit es noch passt (Anwender: was sagen kurze Balken?)
             int vMax = i == 0 ? f.vMaxBremse() : f.vMaxEinfahrt();
-            String bis = vMax > 0 ? "  –  " + Tr.tr(i == 0 ? "passt bis Bremse {0} km/h" : "passt bis Einfahrt {0} km/h",
+            String bis = vMax > 0 ? "  –  " + Tr.tr(i == 0 ? "Bremse wäre bis {0} km/h möglich" : "Einfahrt wäre bis {0} km/h möglich",
                     vMax) : "";
             String reserve = !zuKurz ? "  –  " + Tr.tr("Reserve im Block {0}", cm(f.platz() - bedarf[i])) : "";
             // Anwender 15.12.2026: „passt bis …“ grün (1) bzw. blau (2); reicht es nicht: gelb (Toleranz) oder rot
@@ -641,6 +641,20 @@ public final class BlockAnzeiger {
                 String z2 = (k > 0 ? texte[i].substring(k + 1) : "") + reserve;
                 g.fillText(z1, links, yy - 21, rechts - links);
                 zeile(g, new String[]{z2, zusatz}, new Color[]{schrift, zusatzFarbe}, fz, links, yy - 6, false);
+            }
+            // Anwender 15.12.2026: unter dem blauen Balken, in welche Richtung länger schlechter ist
+            if (i == 1) {
+                double yh = yy + (zuKurz ? 36 : 24);
+                boolean nachLinks = richtung > 0;
+                g.setFill(Color.web(Einstellungen.dunkel() ? "#b0b0b0" : "#5f6670"));
+                g.setFont(Font.font(null, FontWeight.BOLD, 10));
+                g.setTextAlign(TextAlignment.LEFT);
+                g.fillText(nachLinks ? Tr.tr("← Balken länger = schlechter") : Tr.tr("← Balken kürzer = besser"),
+                        RAND, yh);
+                g.setTextAlign(TextAlignment.RIGHT);
+                g.fillText(nachLinks ? Tr.tr("Balken kürzer = besser →") : Tr.tr("Balken länger = schlechter →"),
+                        BREITE - RAND, yh);
+                g.setTextAlign(TextAlignment.LEFT);
             }
         }
     }
