@@ -53,7 +53,7 @@ final class BlockBericht {
 
     static String bremsposition(Bremsweg.Eingabe e) {
         if (e.bremse() == null) {
-            return Tr.t("nicht aktiviert (dynamisches Bremsen)", "not activated (dynamic braking)");
+            return Tr.t("0 nicht aktiviert (dynamisches Bremsen)", "0 not activated (dynamic braking)");
         }
         if (e.bremse() == 0) {
             return Tr.t("0 (empfohlen)", "0 (recommended)");

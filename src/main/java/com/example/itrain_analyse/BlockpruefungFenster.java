@@ -1955,7 +1955,7 @@ final class BlockpruefungFenster {
                 // entfällt er (Anwender 15.12.2026)
                 lDynBisher.setVisible(dynVorher[0] && !dyn);
                 lDynBisher.setManaged(dynVorher[0] && !dyn);
-                lBremse.setText((dyn ? Tr.t("Bremsposition: nicht aktiviert (dynamisches Bremsen)",
+                lBremse.setText((dyn ? Tr.t("Bremsposition: 0 nicht aktiviert (dynamisches Bremsen)",
                         "Brake position: not activated (dynamic braking)")
                         : bremse.getValue() < 0.05 ? Tr.t("Bremsposition ist 0 (empfohlen)", "Brake position is 0 (recommended)")
                         : Tr.t("Bremsbeginn ", "Brake start ") + cm(bremse.getValue()) + Tr.t(" (nicht empfohlen)",
@@ -2331,7 +2331,7 @@ final class BlockpruefungFenster {
         if (!modusGleich || n.bremse() != null && n.bremse() != 0 && Math.abs(alt.bremsbeginn() - neu.bremsbeginn()) > 0.05) {
             l.add(new TcdSchreiber.Aenderung(TcdSchreiber.Art.BLOCK_POSITION, n.block(), seite, "brake", n.bremse(),
                     imBlock + Tr.t("Bremsposition ", "brake position ") + (n.bremse() == null
-                    ? Tr.t("nicht aktiviert (dynamisches Bremsen)", "not activated (dynamic braking)")
+                    ? Tr.t("0 nicht aktiviert (dynamisches Bremsen)", "0 not activated (dynamic braking)")
                     : String.format(Locale.GERMANY, "%.1f cm", n.bremse()))
                     + Tr.t(" (bisher ", " (before ") + BlockBericht.bremsposition(a) + ")"));
         }

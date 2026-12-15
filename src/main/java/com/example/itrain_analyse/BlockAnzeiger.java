@@ -29,9 +29,9 @@ import java.util.Locale;
 public final class BlockAnzeiger {
 
     public static final double BREITE = 960;
-    public static final double HOEHE = 640;
+    public static final double HOEHE = 668;
     /** Höhe, wenn nur eine Fahrtrichtung gezeichnet wird (Fenster „Was wäre wenn“ offen). */
-    public static final double HOEHE_EINE = 420;
+    public static final double HOEHE_EINE = 448;
     private static final double RAND = 70;
 
     private BlockAnzeiger() {
@@ -269,10 +269,10 @@ public final class BlockAnzeiger {
                     ausfahrt != null && ausfahrt[1], grenzWert(b, grenz, 1));
         }
         if (nur == -1) {
-            linie3d(g, 400, dunkel);
+            linie3d(g, 428, dunkel);
         }
         if (nur != 1) {
-            richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 250 : 464, x0, x1, mass, laenge, schrift,
+            richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 250 : 492, x0, x1, mass, laenge, schrift,
                     nachPrev, ausfahrt != null && ausfahrt[0], grenzWert(b, grenz, 0));
         }
     }
@@ -333,7 +333,7 @@ public final class BlockAnzeiger {
         boolean gestrichelt = false;
         // Handbuch S. 116: Bremsposition standardmäßig 0 (Anwender 12.12.2026: „empfohlen“/„nicht empfohlen“)
         if (bremse == null) {
-            hinweis = Tr.tr("Bremsposition nicht aktiviert, dynamisches Bremsen: iTrain bremst später, aber stärker.");
+            hinweis = Tr.tr("Bremsposition 0 nicht aktiviert, dynamisches Bremsen: iTrain bremst später, aber stärker.");
             gestrichelt = true;
             start = ein + (st - ein) / 2;
         } else if (bremse == 0) {
@@ -388,7 +388,12 @@ public final class BlockAnzeiger {
         if (gestrichelt || bremse != null && bremse == 0) {
             g.fillText(Tr.tr("Melder"), xe, unten + 14);
         }
-        g.fillText(Tr.tr("Bremsweg {0}", cm(Math.abs(st - start))), (xb + xs) / 2, unten + 14);
+        // Anwender 15.12.2026: orange beschriftet wie das Dreieck, „eingestellter Bremsweg“
+        g.setFill(Color.web(Einstellungen.dunkel() ? "#f6b26b" : "#b35f00"));
+        g.setFont(Font.font(null, FontWeight.BOLD, 10));
+        g.fillText(Tr.tr("Orange: eingestellter Bremsweg {0}", cm(Math.abs(st - start))), (xb + xs) / 2, unten + 14);
+        g.setFill(schrift);
+        g.setFont(Font.font(10));
 
         // Durchrutschweg (Anwender 12.12.2026): mit 20 % Toleranz der Strecke seit dem letzten Rückmelder hält der Zug
         // irgendwo zwischen Stopp − d und Stopp + d (gelb); was über das Blockende hinausgeht, ist rot.
@@ -413,8 +418,9 @@ public final class BlockAnzeiger {
                 g.strokeRect(Math.min(xEnde, xU), oben - 6, Math.abs(xU - xEnde), unten - oben + 10);
                 ueber = true;
             }
-            rutschText = Tr.tr("Gelb: Halt ±{0} (10 % von {1} seit dem Rückmelder)", cm(d), cm(st - fall.korrektur()))
-                    + (ueber ? "  –  " + Tr.tr("rutscht {0} über das Blockende", cm(fall.ueberEnde()))
+            rutschText = Tr.tr("Gelb: berechneter Weg mit Varianz ±{0} (10 % von {1} seit dem Rückmelder)", cm(d),
+                    cm(st - fall.korrektur()))
+                    + (ueber ? "  –  " + Tr.tr("könnte {0} über das Blockende hinausrutschen", cm(fall.ueberEnde()))
                     + (fall.durchrutschGefahr() ? "" : " " + Tr.tr("(Anmerkung)")) : "")
                     + (fall.durchrutschGefahr() ? "  –  " + Tr.tr("Stopp 0 ist immer zu knapp") : "");
         }
@@ -510,7 +516,7 @@ public final class BlockAnzeiger {
         double links = 24;
         double rechts = BREITE - 24;
         for (int i = 0; i < 2; i++) {
-            double yy = y + 14 + i * 40;
+            double yy = y + 28 + i * 54;
             // Farbe des fehlenden Teils nach der Schwere: rot = Hinweis (Halt passt nicht), orange = Anmerkung
             // (knapp innerhalb der Toleranz oder nur die Trägheit reicht nicht; iTrain bremst dann stärker).
             boolean hinweis = i == 0 && f.bedarfStopp() * (1 - Bremsweg.TOLERANZ) > f.platz();
@@ -581,11 +587,28 @@ public final class BlockAnzeiger {
             String zusatz = !zuKurz ? "  –  " + Tr.tr("Reserve im Block {0}", cm(f.platz() - bedarf[i])) + bis
                     : toleranz ? "  –  " + Tr.tr("knapp, fehlen {0} (innerhalb der Toleranz)", cm(bedarf[i] - f.platz()))
                     : "  –  " + Tr.tr("fehlen {0}", cm(bedarf[i] - f.platz()));
+            // Anwender 15.12.2026: größer und ohne Stauchen; passt die Zeile nicht, zweizeilig ab „(Bremsweg“
             g.setFill(schrift);
-            g.setFont(Font.font(10));
+            Font fz = Font.font(null, FontWeight.SEMI_BOLD, 12);
+            g.setFont(fz);
             g.setTextAlign(TextAlignment.LEFT);
-            g.fillText(texte[i] + zusatz, links, yy - 4, rechts - links);
+            String ganz = texte[i] + zusatz;
+            if (breite(ganz, fz) <= rechts - links) {
+                g.fillText(ganz, links, yy - 6);
+            } else {
+                int k = texte[i].indexOf(" (");
+                String z1 = k > 0 ? texte[i].substring(0, k) : texte[i];
+                String z2 = (k > 0 ? texte[i].substring(k + 1) : "") + zusatz;
+                g.fillText(z1, links, yy - 21, rechts - links);
+                g.fillText(z2, links, yy - 6, rechts - links);
+            }
         }
+    }
+
+    private static double breite(String t, Font f) {
+        javafx.scene.text.Text m = new javafx.scene.text.Text(t);
+        m.setFont(f);
+        return m.getLayoutBounds().getWidth();
     }
 
     private static String zahl0(double v) {
