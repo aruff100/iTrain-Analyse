@@ -692,8 +692,15 @@ public final class BlockAnzeiger {
             boolean zuKurz = bedarf[i] > f.platz() + 0.05;
             double gruenLang = Math.min(lang, platz);
             double xg = xs - richtung * gruenLang;
-            g.setFill(Color.web(i == 0 ? "#b9dcb0" : "#cfe2f7"));
-            g.fillRect(Math.min(xg, xs), yy, Math.abs(xs - xg), 10);
+            if (zuKurz) {
+                // Anwender 16.12.2026: reicht es nicht, wird der grüne Balken rot (bzw. orange innerhalb der
+                // Toleranz) und der blaue orange schraffiert, damit man den Einfluss einer Änderung sofort sieht
+                Color sf = Color.web(i == 0 && hinweis ? "#d64545" : "#e08a1e");
+                schraffur(g, Math.min(xg, xs), yy, Math.abs(xs - xg), 10, sf);
+            } else {
+                g.setFill(Color.web(i == 0 ? "#b9dcb0" : "#cfe2f7"));
+                g.fillRect(Math.min(xg, xs), yy, Math.abs(xs - xg), 10);
+            }
             double xaK = Math.max(links, Math.min(rechts, xa));
             boolean gekuerzt = Math.abs(xaK - xa) > 0.5;
             if (zuKurz) {
@@ -748,7 +755,8 @@ public final class BlockAnzeiger {
                     : "  –  " + Tr.tr("fehlen {0}", cm(bedarf[i] - f.platz()));
             boolean dk = Einstellungen.dunkel();
             Color zusatzFarbe = !zuKurz ? Color.web(i == 0 ? (dk ? "#7bd17b" : "#2e7d32") : (dk ? "#7fb8ff" : "#1f5fbf"))
-                    : toleranz ? GELB_TEXT.apply(dk) : Color.web(dk ? "#ff6b6b" : "#c62828");
+                    : toleranz ? GELB_TEXT.apply(dk) : i == 1 ? Color.web(dk ? "#f6b26b" : "#b35f00")
+                    : Color.web(dk ? "#ff6b6b" : "#c62828");
             // Anwender 15.12.2026: größer und ohne Stauchen; passt die Zeile nicht, zweizeilig ab „(Bremsweg“
             g.setFill(schrift);
             Font fz = Font.font(null, FontWeight.SEMI_BOLD, 12);
@@ -806,6 +814,26 @@ public final class BlockAnzeiger {
                 KNOEPFE.add(new Knopf(sRichtung, 1, 0, BREITE - 16, yh + 30, null));
             }
         }
+    }
+
+    /** Diagonal schraffierte Fläche (Farbe auf Weiß). */
+    static void schraffur(GraphicsContext g, double x, double y, double w, double h, Color c) {
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        g.setFill(Color.WHITE);
+        g.fillRect(x, y, w, h);
+        g.save();
+        g.beginPath();
+        g.rect(x, y, w, h);
+        g.clip();
+        g.setStroke(c);
+        g.setLineWidth(2.5);
+        for (double sx = x - h; sx < x + w + h; sx += 6) {
+            g.strokeLine(sx, y + h, sx + h, y);
+        }
+        g.restore();
+        g.setLineWidth(1);
     }
 
     /** Feld mit 3D-Rahmen: oben/links hell, unten/rechts dunkel, leicht abgesetzter Hintergrund. */

@@ -2036,6 +2036,12 @@ final class BlockpruefungFenster {
             Label lVQuelle = info(vorEnde == null ? "" : Tr.t("eingetragen ", "entered ")
                     + erg.quelle(vorblock, vorEnde.seite(), "expected-stop"));
             Label lVBegrenzt = info("");
+            // Anwender 16.12.2026: deutlich zeigen, wenn eine höhere Geschwindigkeit gar nicht wirkt
+            lVBegrenzt.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
+            lVBegrenzt.setTextFill(Color.web("#b35f00"));
+            Label lVbBegrenzt = info("");
+            lVbBegrenzt.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
+            lVbBegrenzt.setTextFill(Color.web("#b35f00"));
             // Hinführende Weichen mit ihrer Geschwindigkeit in der Lage auf dem Weg (Anwender 12.12.2026)
             List<Bremsweg.WeichenAngabe> weg = vorEnde == null ? List.of()
                     : erg.weichenAufWeg(block.name, einfahrt, vorEnde);
@@ -2199,7 +2205,7 @@ final class BlockpruefungFenster {
                             + (vorblock == null ? "" : " " + vorblock)),
                     lV, skala(mV), lVQuelle, weichenBox, lVBegrenzt),
                     feld(FELD_ROSA, abschnitt(Tr.t("3. Geschwindigkeiten", "3. Speeds")),
-                    lVb, skala(mVb), lVbQuelle, lHeBlock),
+                    lVb, skala(mVb), lVbBegrenzt, lVbQuelle, lHeBlock),
                     feld(FELD_BLAU, abschnitt(Tr.t("4. Fahrzeugparameter", "4. Vehicle parameters")
                             + " (" + Tr.t("Lok ", "loco ") + e0.zug().lok().name() + ")"),
                     info(Tr.t("Zwei Wege führen zum passenden Halt: den Block, den Vorblock oder die Weichen ändern "
@@ -2283,6 +2289,14 @@ final class BlockpruefungFenster {
                 weichenWahl.forEach(WeichenWahl::bisherZeigen);
                 lVb.setText(Tr.t("Bremse (Bremsgeschwindigkeit) ", "Brake (brake speed) ")
                         + String.format(Locale.GERMANY, "%.0f km/h", vb.getValue()) + mVb.bisher(BlockpruefungFenster::kmh));
+                boolean vbZuHoch = vb.getValue() > ein + 1e-6;
+                lVbBegrenzt.setManaged(vbZuHoch);
+                lVbBegrenzt.setVisible(vbZuHoch);
+                lVbBegrenzt.setText(!vbZuHoch ? "" : Tr.t("Wirkt nur bis " + String.format(Locale.GERMANY, "%.0f km/h",
+                        ein) + ": der Zug fährt mit dieser Geschwindigkeit ein und bremst nicht schneller, als er "
+                        + "fährt. Höher wird es erst, wenn die Einfahrt schneller wird (Abschnitt 2).", "Only effective up "
+                        + "to " + String.format(Locale.GERMANY, "%.0f km/h", ein) + ": the train enters at this speed and "
+                        + "does not brake faster than it runs. It only gets higher when the entry gets faster (section 2)."));
                 lVerz.setText(Tr.t("Trägheitssimulation: Bremsverzögerung ", "Inertia simulation: deceleration ")
                         + String.format(Locale.GERMANY, "%.0f ms / %d", verz.getValue(), b.schritt())
                         + Tr.t(" Stufe(n)", " step(s)"));
