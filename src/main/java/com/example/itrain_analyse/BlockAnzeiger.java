@@ -15,6 +15,7 @@ import javafx.scene.text.TextAlignment;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -123,6 +124,7 @@ public final class BlockAnzeiger {
 
     public static void zeichnen(GraphicsContext g, Block b, Bremsweg.Fall nachNext, Bremsweg.Fall nachPrev,
                                 Double[] grenz, int nur, boolean[] ausfahrt, boolean gespiegelt, Double[] stopps) {
+        KNOEPFE.clear();
         spiegel = gespiegelt;
         stoppVor = stopps;
         boolean dunkel = Einstellungen.dunkel();
@@ -313,6 +315,14 @@ public final class BlockAnzeiger {
         if (nur != 1) {
             richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 264 : 524, x0, x1, mass, laenge, schrift,
                     nachPrev, ausfahrt != null && ausfahrt[0], grenzWert(b, grenz, 0));
+        }
+        // „Was wäre wenn“ unten mittig in jedem Richtungsfeld, wo kein Vergleich gezeichnet wurde (Stumpfgleis)
+        for (int sk : new int[]{1, 0}) {
+            int sKnopf = sk;
+            if (KNOEPFE.stream().noneMatch(k -> k.s() == sKnopf && k.art() == 1) && (nur == -1 || nur == sk)) {
+                double unterkante = sk == 1 || nur == 0 ? 452 : HOEHE - 6;
+                KNOEPFE.add(new Knopf(sk, 1, 0, BREITE / 2, unterkante - 18, null));
+            }
         }
     }
 
@@ -508,25 +518,27 @@ public final class BlockAnzeiger {
             g.fillText(Tr.tr("Bahnsteig"), rechtsFrei ? xr + 4 : xl - 4, unten + 6);
         }
 
-        // Grenzzeichen dieser Fahrtrichtung am Einfahrende (Handbuch S. 117): bis dahin muss der Zug ganz im
-        // Block stehen, damit die Weiche davor frei wird. Rot, wenn der gewählte Zug nicht dahinter passt.
+        // Grenzzeichen dieser Fahrtrichtung am Einfahrende (Handbuch S. 117). Wichtig ist (Anwender 16.12.2026), dass
+        // der Zug am Grenzzeichen vorbeifährt und dahinter ordentlich bremsen und halten kann: rot, wenn der Halt
+        // auf oder vor dem Grenzzeichen liegt.
         double gzZ = fall != null ? fall.e().grenz() : gzWert;
-        boolean dahinter = fall != null && Boolean.TRUE.equals(fall.zuLangFuerGrenze());
+        boolean davor = gzZ > 0 && (fall != null ? fall.stoppWirksam() : stEingetragen) <= gzZ + 0.05;
         if (gzZ > 0) {
             double xg = xAuf.applyAsDouble(gzZ);
-            g.setStroke(Color.web(dahinter ? "#d32f2f" : "#6b4fa8"));
+            g.setStroke(Color.web(davor ? "#d32f2f" : "#6b4fa8"));
             g.setLineWidth(2);
             g.setLineDashes(4, 3);
             g.strokeLine(xg, oben - 8, xg, unten + 4);
             g.setLineDashes((double[]) null);
             g.setLineWidth(1);
-            g.setFill(Color.web(dahinter ? "#d32f2f" : "#6b4fa8"));
+            g.setFill(Color.web(davor ? "#d32f2f" : "#6b4fa8"));
             g.setFont(Font.font(null, FontWeight.BOLD, 9));
+            // Beschriftung über dem Gleis zur Blockmitte hin (unten stehen „Melder“ und das Dreieck)
             boolean nachRechts = xg > BREITE / 2;
             g.setTextAlign(nachRechts ? TextAlignment.RIGHT : TextAlignment.LEFT);
-if (fall == null || !fall.stoppVomAnfang()) {
-                            g.fillText(dahinter ? Tr.tr("Grenzzeichen – Zug passt nicht dahinter") : Tr.tr("Grenzzeichen"),
-                    nachRechts ? xg - 4 : xg + 4, unten + 14);
+            if (fall == null || !fall.stoppVomAnfang()) {
+                g.fillText(davor ? Tr.tr("Grenzzeichen – Halt liegt davor") : Tr.tr("Grenzzeichen"),
+                        nachRechts ? xg - 4 : xg + 4, oben - 3);
             }
         }
 
@@ -573,7 +585,7 @@ if (fall == null || !fall.stoppVomAnfang()) {
         }
         g.setTextAlign(TextAlignment.CENTER);
             if (fall != null) {
-            vergleich(g, fall, xAuf, mass, unten + 58, schrift);
+            vergleich(g, fall, xAuf, mass, unten + 58, schrift, s);
         }
 }
 
@@ -588,16 +600,50 @@ if (fall == null || !fall.stoppVomAnfang()) {
      * Was über den Bremsbeginn hinausragt, fehlt und ist rot. Der rote Teil endet mit Abstand zum Fensterrand; ist er
      * länger, zeigt ein Bruchzeichen die Kürzung an.
      */
-    private static void vergleich(GraphicsContext g, Bremsweg.Fall f, java.util.function.DoubleUnaryOperator xAuf,
-                                  double mass, double y, Color schrift) {
+    /**
+     * Knöpfe über der Grafik, die das Blockfenster nach jedem Zeichnen setzt (Anwender 16.12.2026): art 0 = „Details“
+     * zu Balken {@code zeile} (0 Bremse, 1 Einfahrt), art 1 = „Was wäre wenn“; x/y = Mitte bzw. linke Kante und
+     * Mitte der Zeile; s wie positionen (1 = Fahrt nach „Nächste“).
+     */
+    public record Knopf(int s, int art, int zeile, double x, double y, Bremsweg.Fall fall) {
+    }
+
+    public static final List<Knopf> KNOEPFE = new java.util.ArrayList<>();
+
+    /** Ganze Rechnung eines Balkens für den Dialog „Details“. */
+    public static String details(Bremsweg.Fall f, int i) {
         double vb = Math.min(f.e().vb(), f.e().v());
-        String[] texte = {
-                Tr.tr("Grün, 1. Halt aus der Bremsgeschwindigkeit: letzter Abschnitt von {0} km/h bis zum Stillstand = {1} "
-                        + "(Bremsweg {2} + Reaktion {3} + Offset {4}), muss in den Block passen", zahl0(vb), cm(f.bedarfStopp()), cm(f.wegVb()),
-                        cm(f.reaktionVb()), cm(f.e().offset())),
-                Tr.tr("Blau, 2. Einfahrt mit „Halt erwarten“ {0} km/h: ganzer Halt nur mit der Trägheit der Lok = {1} "
-                        + "(Bremsweg {2} + Reaktion {3} + Offset {4})", zahl0(f.e().v()), cm(f.bedarf()), cm(f.weg()), cm(f.reaktion()),
-                        cm(f.e().offset()))};
+        double bedarf = i == 0 ? f.bedarfStopp() : f.bedarf();
+        String r = i == 0
+                ? Tr.tr("Halt aus der Bremsgeschwindigkeit: letzter Abschnitt von {0} km/h bis zum Stillstand = {1} "
+                + "(Bremsweg {2} + Reaktion {3} + Offset {4}), muss in den Block passen", zahl0(vb), cm(f.bedarfStopp()),
+                cm(f.wegVb()), cm(f.reaktionVb()), cm(f.e().offset()))
+                : Tr.tr("Einfahrt mit „Halt erwarten“ {0} km/h: ganzer Halt nur mit der Trägheit der Lok = {1} "
+                + "(Bremsweg {2} + Reaktion {3} + Offset {4})", zahl0(f.e().v()), cm(f.bedarf()), cm(f.weg()),
+                cm(f.reaktion()), cm(f.e().offset()));
+        StringBuilder sb = new StringBuilder(r).append(".\n\n");
+        sb.append(Tr.tr("Zug {0}, Lok {1}", f.e().zug().name(), f.e().zug().lok().name())).append("\n");
+        sb.append(Tr.tr("Einfahrt {0} km/h ({1})", zahl0(f.e().v()), f.e().vQuelle())).append("\n");
+        sb.append(Tr.tr("Platz vom Bremsbeginn bis zum Halt: {0}", cm(f.platz()))).append("\n");
+        sb.append(Tr.tr("Bedarf: {0}", cm(bedarf))).append("\n");
+        if (bedarf > f.platz() + 0.05) {
+            sb.append(Tr.tr("Es fehlen {0}.", cm(bedarf - f.platz())));
+        } else {
+            sb.append(Tr.tr("Reserve im Block {0}", cm(f.platz() - bedarf)));
+        }
+        int vMax = i == 0 ? f.vMaxBremse() : f.vMaxEinfahrt();
+        if (vMax > 0) {
+            sb.append("\n").append(Tr.tr(i == 0 ? "Bremse wäre bis {0} km/h möglich" : "Einfahrt wäre bis {0} km/h möglich",
+                    vMax));
+        }
+        return sb.toString();
+    }
+
+    private static void vergleich(GraphicsContext g, Bremsweg.Fall f, java.util.function.DoubleUnaryOperator xAuf,
+                                  double mass, double y, Color schrift, int sRichtung) {
+        // Anwender 16.12.2026: nur die Bezeichnung, die ganze Rechnung im Dialog „Details“; „Grün“/„Blau“ entfällt,
+        // die Balken haben die Farbe ja selbst
+        String[] texte = {Tr.tr("Halt aus der Bremsgeschwindigkeit"), Tr.tr("Einfahrt mit „Halt erwarten“")};
         double[] bedarf = {f.bedarfStopp(), f.bedarf()};
         double xs = xAuf.applyAsDouble(f.stoppWirksam());
         double xb = xAuf.applyAsDouble(f.bremsbeginn());
@@ -676,7 +722,7 @@ if (fall == null || !fall.stoppVomAnfang()) {
                     ? Tr.tr(i == 0 ? "Bremse bis zur Höchstgeschwindigkeit der Lok ({0} km/h) möglich"
                     : "Einfahrt bis zur Höchstgeschwindigkeit der Lok ({0} km/h) möglich", vMax)
                     : Tr.tr(i == 0 ? "Bremse wäre bis {0} km/h möglich" : "Einfahrt wäre bis {0} km/h möglich", vMax));
-            String reserve = !zuKurz ? "  –  " + Tr.tr("Reserve im Block {0}", cm(f.platz() - bedarf[i])) : "";
+            String reserve = "";
             // Anwender 15.12.2026: „passt bis …“ grün (1) bzw. blau (2); reicht es nicht: gelb (Toleranz) oder rot
             String zusatz = !zuKurz ? bis
                     : toleranz ? "  –  " + Tr.tr("knapp, fehlen {0} (innerhalb der Toleranz)", cm(bedarf[i] - f.platz()))
@@ -690,10 +736,12 @@ if (fall == null || !fall.stoppVomAnfang()) {
             g.setFont(fz);
             g.setTextAlign(TextAlignment.LEFT);
             String ganz = texte[i] + reserve + zusatz;
-            if (breite(ganz, fz) <= rechts - links) {
+            if (breite(ganz, fz) <= rechts - links - 80) {
                 zeile(g, new String[]{texte[i] + reserve, zusatz}, new Color[]{schrift, zusatzFarbe}, fz, links, yy - 6,
                         false);
+                KNOEPFE.add(new Knopf(sRichtung, 0, i, links + breite(ganz, fz) + 10, yy - 10, f));
             } else {
+                KNOEPFE.add(new Knopf(sRichtung, 0, i, rechts - 70, yy - 10, f));
                 int k = texte[i].indexOf(" (");
                 String z1 = k > 0 ? texte[i].substring(0, k) : texte[i];
                 String z2 = k > 0 ? texte[i].substring(k + 1) : "";
@@ -735,6 +783,8 @@ if (fall == null || !fall.stoppVomAnfang()) {
                 g.fillText(nachLinks ? Tr.tr("Balken kürzer = besser →") : Tr.tr("Balken länger = schlechter →"),
                         BREITE - RAND, yh);
                 g.setTextAlign(TextAlignment.LEFT);
+                // Anwender 16.12.2026: „Was wäre wenn“ in dieser Zeile, mittig
+                KNOEPFE.add(new Knopf(sRichtung, 1, 0, BREITE / 2, yh - 4, null));
             }
         }
     }

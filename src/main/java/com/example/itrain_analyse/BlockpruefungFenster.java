@@ -108,11 +108,22 @@ final class BlockpruefungFenster {
 
     static void zeige(Window owner, java.nio.file.Path tcd, Vorpruefung.Ergebnis kurz, String layout,
                       java.nio.file.Path original) throws java.io.IOException {
+        zeige(owner, tcd, kurz, layout, original, null);
+    }
+
+    static void zeige(Window owner, java.nio.file.Path tcd, Vorpruefung.Ergebnis kurz, String layout,
+                      java.nio.file.Path original, Runnable neuLaden) throws java.io.IOException {
         Anlage a = Anlage.lies(tcd);
         XmlNode w = XmlNode.aus(a.wurzel);
         BlockpruefungFenster f = new BlockpruefungFenster(Bremsweg.analysiere(w), kurz, layout);
         f.wurzel = w;
         f.datei = original;
+        f.neuLaden = neuLaden;
+        try {
+            f.xmlText = TcdSchreiber.lesen(tcd);
+        } catch (java.io.IOException ex) {
+            f.xmlText = null;
+        }
         f.haltendeZuegeLesen(a);
         f.aufbauen(owner);
     }
@@ -241,6 +252,20 @@ final class BlockpruefungFenster {
                 defekt.add(n);
             }
         }
+    }
+
+    /** Liest die Datei neu ein und öffnet die Verkehrsleitung neu; gesetzt von der Visuellen Blockprüfung. */
+    private Runnable neuLaden;
+    private boolean nachSchreibenNeuLaden;
+
+    /** Schließt die Verkehrsleitung und lässt die Datei neu einlesen; {@code fragen}: offene Übernahmen klären. */
+    private void neuEinlesen(boolean fragen) {
+        if (neuLaden == null || fragen && !schliessenErlaubt()) {
+            return;
+        }
+        uebernahmen.clear();
+        stage.close();
+        neuLaden.run();
     }
 
     /** Beim Schließen: übernommene, noch nicht geschriebene Änderungen schreiben, verwerfen oder abbrechen. */
@@ -480,7 +505,15 @@ final class BlockpruefungFenster {
         // Anwender 15.12.2026: alle übernommenen Änderungen aller Blöcke zusammen schreiben
         schreibKnopf = Oberflaeche.farbe(new Button(), Oberflaeche.GELB);
         schreibKnopfText();
-        schreibKnopf.setOnAction(e -> inDateiSchreiben());
+        // Nach dem Schreiben wird die Datei automatisch neu eingelesen (Anwender 16.12.2026)
+        schreibKnopf.setOnAction(e -> {
+            nachSchreibenNeuLaden = true;
+            boolean ok = inDateiSchreiben();
+            nachSchreibenNeuLaden = false;
+            if (ok) {
+                neuEinlesen(false);
+            }
+        });
         // Oben: schriftliche Berechnung aller Blöcke als PDF (Anwender 12.12.2026)
         Button pdf = Oberflaeche.farbe(new Button("📄  " + Tr.t("Ergebnisse per PDF", "Results as PDF")),
                 Oberflaeche.TUERKIS);
@@ -493,7 +526,12 @@ final class BlockpruefungFenster {
                 status(Tr.t("PDF nicht erstellt: ", "PDF not created: ") + ex.getMessage());
             }
         });
-        VBox kopfZeile = new VBox(6, kopf, pdf);
+        // Anwender 16.12.2026: Gleisplan neu einlesen (lädt die Datei, rechnet Kurzprüfung und Verkehrsleitung neu)
+        Button neuKnopf = Oberflaeche.farbe(new Button("⟳  " + Tr.t("Gleisplan neu einlesen", "Reload track plan")),
+                Oberflaeche.LILA);
+        neuKnopf.setOnAction(e -> neuEinlesen(true));
+        neuKnopf.setDisable(neuLaden == null);
+        VBox kopfZeile = new VBox(6, kopf, new HBox(8, pdf, neuKnopf));
         Region l2 = new Region();
         HBox.setHgrow(l2, Priority.ALWAYS);
         status.setStyle("-fx-font-size: 11px;");
@@ -694,17 +732,7 @@ final class BlockpruefungFenster {
             text.setPrefRowCount(8);
             // Anwender 16.12.2026: je Fahrtrichtung ein Knopf „Was wäre wenn“ im Bereich dieser Richtung; der Knopf
             // für die ganze Seite entfällt, das Blockfenster zeigt weiter beide Richtungen
-            javafx.scene.layout.Pane ueber = new javafx.scene.layout.Pane();
             ueber.setPickOnBounds(false);
-            double[] kopfY = {206, 466};
-            for (int i = 0; i < 2; i++) {
-                int idx = i;
-                Button w = Oberflaeche.farbe(new Button("⚙  " + Tr.t("Was wäre wenn", "What if")), Oberflaeche.ORANGE);
-                w.setOnAction(e -> richtungOeffnen(idx));
-                w.setLayoutX(BlockAnzeiger.BREITE - 150);
-                w.setLayoutY(kopfY[i]);
-                ueber.getChildren().add(w);
-            }
             javafx.scene.layout.StackPane grafik = new javafx.scene.layout.StackPane(canvas, ueber);
             grafik.setAlignment(Pos.TOP_LEFT);
             // Anwender 16.12.2026: „Zurück zur Verkehrsleitung“ statt „Fertig“
@@ -758,10 +786,50 @@ final class BlockpruefungFenster {
             stage.show();
         }
 
+        /** Knöpfe über der Grafik („Was wäre wenn“ je Richtung, „Details“ je Balken), nach jedem Zeichnen neu. */
+        final javafx.scene.layout.Pane ueber = new javafx.scene.layout.Pane();
+
         /** Zeichnet die Grafik neu; der Text darunter ändert sich erst mit „Aktualisieren“ im „Was wäre wenn“. */
         void aktualisieren() {
             BlockAnzeiger.zeichnen(canvas.getGraphicsContext2D(), b, aktuell[0], aktuell[1], grenz, nur, ausfahrt(),
                     gespiegelt(), stoppVor);
+            ueber.getChildren().clear();
+            for (BlockAnzeiger.Knopf k : new ArrayList<>(BlockAnzeiger.KNOEPFE)) {
+                int idx = k.s() == 1 ? 0 : 1;
+                Button kb;
+                if (k.art() == 1) {
+                    kb = Oberflaeche.farbe(new Button("⚙  " + Tr.t("Was wäre wenn", "What if")), Oberflaeche.ORANGE);
+                    kb.setOnAction(e -> richtungOeffnen(idx));
+                    kb.setFont(Font.font(11));
+                    kb.setPadding(new Insets(2, 10, 2, 10));
+                    kb.widthProperty().addListener((o, a, w) -> kb.setLayoutX(k.x() - w.doubleValue() / 2));
+                    kb.heightProperty().addListener((o, a, h) -> kb.setLayoutY(k.y() - h.doubleValue() / 2));
+                } else {
+                    kb = Oberflaeche.farbe(new Button(Tr.t("Details", "Details")), Oberflaeche.BLAU);
+                    kb.setFont(Font.font(10));
+                    kb.setPadding(new Insets(0, 6, 0, 6));
+                    Bremsweg.Fall fall = k.fall();
+                    int zeile = k.zeile();
+                    kb.setOnAction(e -> {
+                        javafx.scene.control.Alert a = new javafx.scene.control.Alert(
+                                javafx.scene.control.Alert.AlertType.INFORMATION);
+                        a.initOwner(stage);
+                        a.setTitle(Tr.t("Details", "Details") + " – " + name);
+                        a.setHeaderText(zeile == 0 ? Tr.t("Halt aus der Bremsgeschwindigkeit",
+                                "Stop from the brake speed") : Tr.t("Einfahrt mit „Halt erwarten“",
+                                "Entry with “expect stop”"));
+                        a.setContentText(BlockAnzeiger.details(fall, zeile));
+                        a.getButtonTypes().setAll(new javafx.scene.control.ButtonType(Tr.t("Schließen", "Close"),
+                                javafx.scene.control.ButtonBar.ButtonData.OK_DONE));
+                        Farben.anwenden(a);
+                        a.showAndWait();
+                    });
+                    kb.setLayoutX(k.x());
+                    kb.heightProperty().addListener((o, a, h) -> kb.setLayoutY(k.y() - h.doubleValue() / 2));
+                }
+                kb.setFocusTraversable(false);
+                ueber.getChildren().add(kb);
+            }
         }
 
         /**
@@ -831,10 +899,61 @@ final class BlockpruefungFenster {
     /** Befunde der Kurzprüfung, die diesen Block nennen, und die Rechnung je Richtung. */
     /** Rechnung für einen Zug (null = ungünstigster Zug je Block), zwischengespeichert. */
     Bremsweg.Ergebnis ergebnis(String zug) {
+        // Übernommene Änderungen gelten für jeden Zug (Anwender 16.12.2026): mit Übernahmen wird auf einer Kopie
+        // der Datei mit diesen Änderungen gerechnet
+        if (!uebernahmen.isEmpty() && xmlText != null) {
+            XmlNode w = wurzelMitUebernahmen();
+            if (w != null) {
+                return ergGeaendert.computeIfAbsent(zug == null ? UNGUENSTIGSTER : zug,
+                        z -> Bremsweg.analysiere(w, UNGUENSTIGSTER.equals(z) ? null : z));
+            }
+        }
         if (zug == null || wurzel == null) {
             return ergAlle;
         }
         return ergJeZug.computeIfAbsent(zug, z -> Bremsweg.analysiere(wurzel, z));
+    }
+
+    /** XML-Text der Datei beim Öffnen; Grundlage für die Rechnung mit übernommenen Änderungen. */
+    private String xmlText;
+    private XmlNode wurzelGeaendert;
+    private final Map<String, Bremsweg.Ergebnis> ergGeaendert = new java.util.HashMap<>();
+
+    /** Wurzel der Datei mit allen übernommenen Änderungen; null, wenn sie sich nicht anwenden lassen. */
+    private XmlNode wurzelMitUebernahmen() {
+        if (wurzelGeaendert != null) {
+            return wurzelGeaendert;
+        }
+        List<TcdSchreiber.Aenderung> l = new ArrayList<>();
+        java.util.Set<String> schon = new java.util.HashSet<>();
+        for (Uebernahme u : uebernahmen.values()) {
+            for (TcdSchreiber.Aenderung a : u.l()) {
+                if (schon.add(a.art() + "|" + a.objekt() + "|" + a.seite() + "|" + a.attribut())) {
+                    l.add(a);
+                }
+            }
+        }
+        try {
+            String neu = TcdSchreiber.anwenden(xmlText, l, new ArrayList<>());
+            java.nio.file.Path tmp = java.nio.file.Files.createTempFile("itrain-analyse-was", ".tcd");
+            try {
+                java.nio.file.Files.writeString(tmp, neu, java.nio.charset.StandardCharsets.UTF_8);
+                wurzelGeaendert = XmlNode.aus(Anlage.lies(tmp).wurzel);
+            } finally {
+                java.nio.file.Files.deleteIfExists(tmp);
+            }
+        } catch (java.io.IOException | RuntimeException ex) {
+            status(Tr.t("Übernommene Änderungen lassen sich nicht nachrechnen: ", "Taken-over changes cannot be "
+                    + "recalculated: ") + ex.getMessage());
+            return null;
+        }
+        return wurzelGeaendert;
+    }
+
+    /** Nach jeder Änderung der Übernahmen: Rechnung mit Änderungen neu aufbauen. */
+    private void uebernahmenGeaendert() {
+        wurzelGeaendert = null;
+        ergGeaendert.clear();
     }
 
     /** Namen aller gerechneten Züge (aus der Rechnung „alle Züge“), alphabetisch. */
@@ -913,12 +1032,18 @@ final class BlockpruefungFenster {
     static String nutzbarText(Bremsweg.Fall f) {
         StringBuilder sb = new StringBuilder();
         Double zl = f.e().zug() == null ? null : f.e().zug().laenge();
+        // Anwender 16.12.2026: wichtig ist, dass der Zug am Grenzzeichen vorbeifährt und dahinter bremst und hält
+        if (f.e().grenz() > 0 && f.nutzbar() <= 0.05) {
+            sb.append(Tr.t("Der Halt liegt auf oder vor dem Grenzzeichen: der Zug kommt nicht am Grenzzeichen vorbei "
+                    + "und kann dahinter nicht bremsen. ", "The stop lies at or before the clearance: the train does "
+                    + "not get past the clearance and cannot brake behind it. "));
+        }
         sb.append(Tr.t("Nutzbare Länge vom Grenzzeichen bis zum Halt: ", "Usable length from the clearance to the "
                 + "stop: ")).append(cm(f.nutzbar()));
         if (zl != null) {
             sb.append(Tr.t(" · Zug ", " · train ")).append(cm(zl));
             if (Boolean.TRUE.equals(f.zuLangFuerGrenze())) {
-                sb.append(Tr.t(" – länger: der Zug darf halten, gibt aber die Weiche vor dem Block erst bei der "
+                sb.append(Tr.t(" – länger (nur Hinweis): der Zug darf halten, gibt aber die Weiche vor dem Block erst bei der "
                         + "Ausfahrt frei.", " – longer: the train may stop but releases the turnout before the block "
                         + "only when it leaves."));
             } else {
@@ -1040,6 +1165,7 @@ final class BlockpruefungFenster {
         } else {
             uebernahmen.put(k, new Uebernahme(f.name, richtung, new ArrayList<>(l), new ArrayList<>(vonHand)));
         }
+        uebernahmenGeaendert();
         f.uebernommenAnzeigen();
         schreibKnopfText();
         ansichten.forEach(BlockplanAnsicht::neuZeichnen);
@@ -1054,6 +1180,7 @@ final class BlockpruefungFenster {
     /** Verwirft die Übernahmen eines Blocks (Zurücksetzen im „Was wäre wenn“). */
     void uebernahmeVerwerfen(BlockFenster f) {
         uebernahmen.values().removeIf(u -> u.block().equals(f.name));
+        uebernahmenGeaendert();
         f.uebernommenAnzeigen();
         schreibKnopfText();
         ansichten.forEach(BlockplanAnsicht::neuZeichnen);
@@ -1215,6 +1342,7 @@ final class BlockpruefungFenster {
                 geschrieben[0] = true;
                 List<BlockFenster> betroffen = new ArrayList<>(offen.values());
                 uebernahmen.clear();
+                uebernahmenGeaendert();
                 betroffen.forEach(BlockFenster::uebernommenAnzeigen);
                 schreibKnopfText();
                 ansichten.forEach(BlockplanAnsicht::neuZeichnen);
@@ -1225,10 +1353,12 @@ final class BlockpruefungFenster {
                 ok.initOwner(stage);
                 ok.setHeaderText(Tr.t("Änderungen geschrieben", "Changes written"));
                 ok.setContentText(Tr.t(er.protokoll().size() + " Änderungen stehen jetzt in " + datei.getFileName()
-                        + ".\nSicherung: " + er.sicherung() + "\n\nDie Verkehrsleitung zeigt noch den alten Stand. "
-                        + "Für den neuen Stand die Visuelle Blockprüfung neu starten.", er.protokoll().size()
-                        + " changes are now in " + datei.getFileName() + ".\nBackup: " + er.sicherung() + "\n\nTraffic "
-                        + "control still shows the old state. Restart the visual block check for the new state."));
+                        + ".\nSicherung: " + er.sicherung() + "\n\n" + (nachSchreibenNeuLaden && neuLaden != null
+                        ? "Die Datei wird jetzt neu eingelesen und die Verkehrsleitung neu gerechnet."
+                        : "Für den neuen Stand „Gleisplan neu einlesen“ drücken."), er.protokoll().size()
+                        + " changes are now in " + datei.getFileName() + ".\nBackup: " + er.sicherung() + "\n\n"
+                        + (nachSchreibenNeuLaden && neuLaden != null ? "The file is now reloaded and traffic control "
+                        + "recalculated." : "Press “Reload track plan” for the new state.")));
                 ok.showAndWait();
             } catch (java.io.IOException | RuntimeException ex) {
                 javafx.scene.control.Alert fehler = new javafx.scene.control.Alert(
@@ -2017,7 +2147,7 @@ final class BlockpruefungFenster {
                 lGrenz.setText(Tr.t("Grenzzeichen (Abstand vom Anfang in Fahrtrichtung) ", "Clearance (distance from "
                         + "the start in travel direction) ") + cm(grenz.getValue()));
                 lNutzbar.setText(nutzbarText(f));
-                lNutzbar.setTextFill(Boolean.TRUE.equals(f.zuLangFuerGrenze()) ? Color.web("#c62828")
+                lNutzbar.setTextFill(f.e().grenz() > 0 && f.nutzbar() <= 0.05 ? Color.web("#c62828")
                         : Color.web("#6b7280"));
                 lV.setText(Tr.t("„Halt erwarten“ im Vorblock ", "“Expect stop” in the previous block ")
                         + String.format(Locale.GERMANY, "%.0f km/h", v.getValue()) + mV.bisher(BlockpruefungFenster::kmh));

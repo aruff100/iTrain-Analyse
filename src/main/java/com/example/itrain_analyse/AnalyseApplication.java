@@ -1279,8 +1279,16 @@ public class AnalyseApplication extends Application {
             } else {
                 try {
                     melde(I18n.t("block.oeffne"));
+                    // „Gleisplan neu einlesen“ in der Verkehrsleitung und nach dem Schreiben: Datei neu prüfen, der
+                    // Zähler bei „Neu einlesen“ zählt mit (Anwender 16.12.2026)
                     BlockpruefungFenster.zeige(stage, letzteKurz.tcd(), letzteKurz.ergebnis(), letztesLayout,
-                            layout.getValue());
+                            layout.getValue(), () -> {
+                                if (layout.getValue() != null) {
+                                    einlesenZaehler.merge(layout.getValue(), 1, Integer::sum);
+                                }
+                                zaehlerZeigen();
+                                kurzpruefung(true);
+                            });
                 } catch (IOException | RuntimeException ex) {
                     melde(Zusammenstellung.FEHLT + " " + I18n.t("status.fehler", String.valueOf(ex.getMessage())));
                 }
