@@ -30,7 +30,7 @@ import java.util.Locale;
 public final class BlockAnzeiger {
 
     public static final double BREITE = 960;
-    public static final double HOEHE = 790;
+    public static final double HOEHE = 850;
     /** Höhe, wenn nur eine Fahrtrichtung gezeichnet wird (Fenster „Was wäre wenn“ offen). */
     public static final double HOEHE_EINE = 460;
     private static final double RAND = 70;
@@ -135,10 +135,10 @@ public final class BlockAnzeiger {
         // Anwender 15.12.2026: Blockangabe und jede Fahrtrichtung in einem eigenen Feld mit 3D-Rahmen
         feld3d(g, 6, 6, BREITE - 12, 188, dunkel);
         if (nur != 0) {
-            feld3d(g, 6, 200, BREITE - 12, (nur == -1 ? 488 : HOEHE_EINE - 6) - 200, dunkel);
+            feld3d(g, 6, 200, BREITE - 12, (nur == -1 ? 518 : HOEHE_EINE - 6) - 200, dunkel);
         }
         if (nur == -1) {
-            feld3d(g, 6, 496, BREITE - 12, HOEHE - 6 - 496, dunkel);
+            feld3d(g, 6, 526, BREITE - 12, HOEHE - 6 - 526, dunkel);
         } else if (nur == 0) {
             feld3d(g, 6, 200, BREITE - 12, HOEHE_EINE - 6 - 200, dunkel);
         }
@@ -313,14 +313,14 @@ public final class BlockAnzeiger {
                     ausfahrt != null && ausfahrt[1], grenzWert(b, grenz, 1));
         }
         if (nur != 1) {
-            richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 264 : 560, x0, x1, mass, laenge, schrift,
+            richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 264 : 590, x0, x1, mass, laenge, schrift,
                     nachPrev, ausfahrt != null && ausfahrt[0], grenzWert(b, grenz, 0));
         }
         // „Was wäre wenn“ unten mittig in jedem Richtungsfeld, wo kein Vergleich gezeichnet wurde (Stumpfgleis)
         for (int sk : new int[]{1, 0}) {
             int sKnopf = sk;
             if (KNOEPFE.stream().noneMatch(k -> k.s() == sKnopf && k.art() == 1) && (nur == -1 || nur == sk)) {
-                double unterkante = sk == 1 || nur == 0 ? 488 : HOEHE - 6;
+                double unterkante = sk == 1 || nur == 0 ? 518 : HOEHE - 6;
                 KNOEPFE.add(new Knopf(sk, 1, 0, BREITE - 16, unterkante - 18, null));
             }
         }
@@ -500,7 +500,10 @@ public final class BlockAnzeiger {
                     + (fall.durchrutschGefahr() ? "  –  " + Tr.tr("Stopp 0 ist immer zu knapp") : "");
         }
 
-        // Bahnsteig dieser Fahrtrichtung (Handbuch S. 121) als Streifen über dem Gleis
+        // Bahnsteig dieser Fahrtrichtung (Handbuch S. 121): Anwender 16.12.2026 zwischen der Dreieck-Zeile und der
+        // Halt-Zeile, dick und blau-weiß schraffiert; die Zeilen darunter rücken dafür nach unten
+        double bsY = unten + 19;
+        double versatz = fall != null && fall.e().bahnsteig() != null ? 14 : 0;
         if (fall != null && fall.e().bahnsteig() != null) {
             Bremsweg.Bahnsteig bs = fall.e().bahnsteig();
             double xbsA = xAuf.applyAsDouble(Math.min(laenge, bs.anfang()));
@@ -509,17 +512,29 @@ public final class BlockAnzeiger {
             double xl = Math.min(xbsA, xbsB);
             double xr = Math.max(xbsA, xbsB);
             // Anwender 16.12.2026: deutlich dicker und kräftig blau, damit man ihn erkennt
-            g.setFill(Color.web("#1565c0"));
-            g.fillRect(xl, unten - 1, xr - xl, 8);
+            double bsH = 9;
+            g.setFill(Color.WHITE);
+            g.fillRect(xl, bsY, xr - xl, bsH);
+            g.save();
+            g.beginPath();
+            g.rect(xl, bsY, xr - xl, bsH);
+            g.clip();
+            g.setStroke(Color.web("#1565c0"));
+            g.setLineWidth(3);
+            for (double sx = xl - bsH; sx < xr + bsH; sx += 7) {
+                g.strokeLine(sx, bsY + bsH, sx + bsH, bsY);
+            }
+            g.restore();
             g.setStroke(Color.web("#0d47a1"));
+            g.setLineWidth(1.5);
+            g.strokeRect(xl, bsY, xr - xl, bsH);
             g.setLineWidth(1);
-            g.strokeRect(xl, unten - 1, xr - xl, 8);
             g.setFill(Color.web(Einstellungen.dunkel() ? "#64a8f0" : "#1565c0"));
             g.setFont(Font.font(null, FontWeight.BOLD, 11));
             // Beschriftung auf der Seite mit mehr Platz (links steht oft „Melder“ oder das Grenzzeichen)
             boolean rechtsFrei = xr < BREITE - 140;
             g.setTextAlign(rechtsFrei ? TextAlignment.LEFT : TextAlignment.RIGHT);
-            g.fillText(Tr.tr("Bahnsteig"), rechtsFrei ? xr + 4 : xl - 4, unten + 7);
+            g.fillText(Tr.tr("Bahnsteig"), rechtsFrei ? xr + 4 : xl - 4, bsY + 9);
         }
 
         // Grenzzeichen dieser Fahrtrichtung am Einfahrende (Handbuch S. 117). Wichtig ist (Anwender 16.12.2026), dass
@@ -580,16 +595,16 @@ public final class BlockAnzeiger {
                 cm(laenge - st), cm(laenge - stEingetragen)) : (stopp == null || stopp == 0 || laenge - st < 0.05 ? Tr.tr("Stopp am Blockende")
                 : fall != null && fall.stoppVomAnfang() ? Tr.tr("Stopp-Position {0} nach dem Anfang – kein Platz zum "
                 + "Bremsen, vermutlich −{0} gemeint", cm(st))
-                : Tr.tr("Stopp-Position {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 30, BREITE - 24);
+                : Tr.tr("Stopp-Position {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 30 + versatz, BREITE - 24);
         if (rutschText != null) {
             // Anwender 15.12.2026: „Gelb = …“ im Gelb des Kastens, der Zusatz orange bzw. rot
             zeile(g, new String[]{rutschText, rutschZusatz}, new Color[]{GELB_TEXT.apply(Einstellungen.dunkel()),
                     Color.web(fall.durchrutschGefahr() ? "#d32f2f" : "#c66a00")},
-                    Font.font(null, FontWeight.BOLD, 10), xt, unten + 44, rechtsBuendig);
+                    Font.font(null, FontWeight.BOLD, 10), xt, unten + 44 + versatz, rechtsBuendig);
         }
         g.setTextAlign(TextAlignment.CENTER);
             if (fall != null) {
-            vergleich(g, fall, xAuf, mass, unten + 58, schrift, s);
+            vergleich(g, fall, xAuf, mass, unten + 58 + versatz, schrift, s);
         }
 }
 
@@ -788,7 +803,7 @@ public final class BlockAnzeiger {
                         BREITE - RAND, yh);
                 g.setTextAlign(TextAlignment.LEFT);
                 // Anwender 16.12.2026: „Was wäre wenn“ unter dieser Zeile, rechtsbündig
-                KNOEPFE.add(new Knopf(sRichtung, 1, 0, BREITE - 16, yh + 17, null));
+                KNOEPFE.add(new Knopf(sRichtung, 1, 0, BREITE - 16, yh + 30, null));
             }
         }
     }

@@ -254,6 +254,44 @@ final class BlockpruefungFenster {
         }
     }
 
+    /** Liste der übernommenen Änderungen links neben dem Gleisbild (Anwender 16.12.2026). */
+    private final javafx.scene.control.TextArea aenderungsListe = new javafx.scene.control.TextArea();
+    static final String LISTE_BREITE = "verkehrsleitungListeBreite";
+
+    private static double zahl(String s, double sonst) {
+        try {
+            return Double.parseDouble(s);
+        } catch (RuntimeException e) {
+            return sonst;
+        }
+    }
+
+    /** Füllt die Liste: je Block eine Zeile mit dem Namen, darunter die Änderungen wie beim Schreiben. */
+    private void aenderungsListeFuellen() {
+        Map<String, List<String>> jeBlock = new LinkedHashMap<>();
+        for (Uebernahme u : uebernahmen.values()) {
+            List<String> z = jeBlock.computeIfAbsent(u.block(), k -> new ArrayList<>());
+            String eigen = "Block " + u.block() + ", ";
+            u.l().forEach(a -> z.add("  • " + (a.text().startsWith(eigen) ? a.text().substring(eigen.length())
+                    : a.text())));
+            u.vonHand().forEach(x -> z.add("  • " + Tr.t("von Hand: ", "by hand: ") + x));
+        }
+        if (jeBlock.isEmpty()) {
+            aenderungsListe.setText(Tr.t("Noch keine Änderungen.\n\nBlock anklicken, „Was wäre wenn“ öffnen und "
+                    + "„Änderungen für Fahrtrichtung … übernehmen“ drücken.", "No changes yet.\n\nClick a block, "
+                    + "open “What if” and press “Use changes for direction …”."));
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        jeBlock.forEach((b, z) -> {
+            if (sb.length() > 0) {
+                sb.append("\n");
+            }
+            sb.append(b).append("\n").append(String.join("\n", z)).append("\n");
+        });
+        aenderungsListe.setText(sb.toString());
+    }
+
     /** Liest die Datei neu ein und öffnet die Verkehrsleitung neu; gesetzt von der Visuellen Blockprüfung. */
     private Runnable neuLaden;
     private boolean nachSchreibenNeuLaden;
@@ -554,9 +592,38 @@ final class BlockpruefungFenster {
         boolean hinweisZeigen = Einstellungen.getBool(Einstellungen.VL_HINWEIS, true);
         klickHinweis.setVisible(hinweisZeigen);
         klickHinweis.setManaged(hinweisZeigen);
+        // Anwender 16.12.2026: links neben dem Gleisbild die Liste der Änderungen, die „Parameter in die
+        // iTrain-Datei schreiben“ vornehmen würde; Breite von Hand änderbar und gespeichert
+        aenderungsListe.setEditable(false);
+        aenderungsListe.setWrapText(true);
+        aenderungsListe.setStyle("-fx-font-size: 11px;");
+        aenderungsListe.setMinWidth(120);
+        Label aenderungsTitel = new Label(Tr.t("Änderungen zum Schreiben", "Changes to write"));
+        aenderungsTitel.setFont(Font.font(null, FontWeight.BOLD, 12));
+        VBox links = new VBox(4, aenderungsTitel, aenderungsListe);
+        VBox.setVgrow(aenderungsListe, Priority.ALWAYS);
+        links.setMinWidth(120);
+        javafx.scene.control.SplitPane teilung = new javafx.scene.control.SplitPane(links, tabs);
+        javafx.scene.control.SplitPane.setResizableWithParent(links, false);
+        aenderungsListeFuellen();
+        double gespeichert = zahl(Einstellungen.get(LISTE_BREITE, "260"), 260);
+        teilung.widthProperty().addListener(new javafx.beans.value.ChangeListener<>() {
+            @Override
+            public void changed(javafx.beans.value.ObservableValue<? extends Number> o, Number a, Number w) {
+                if (w.doubleValue() > 0) {
+                    teilung.widthProperty().removeListener(this);
+                    teilung.setDividerPositions(Math.min(0.8, gespeichert / w.doubleValue()));
+                    links.widthProperty().addListener((o2, a2, b2) -> {
+                        if (b2.doubleValue() > 0) {
+                            Einstellungen.set(LISTE_BREITE, String.valueOf(Math.round(b2.doubleValue())));
+                        }
+                    });
+                }
+            }
+        });
         VBox root = new VBox(6, kopfZeile, anleitung, legende, kasten3d(farbenText), kasten3d(routenText),
-                klickHinweis, tabs, statusRahmen);
-        VBox.setVgrow(tabs, Priority.ALWAYS);
+                klickHinweis, teilung, statusRahmen);
+        VBox.setVgrow(teilung, Priority.ALWAYS);
         root.setPadding(new Insets(10));
         // Ohne Besitzer-Fenster, damit sich Verkehrsleitung, Block- und Was-wäre-wenn-Fenster frei anordnen lassen
         // (Anwender 12.12.2026); schließt die Verkehrsleitung, schließen auch ihre Blockfenster.
@@ -1169,6 +1236,7 @@ final class BlockpruefungFenster {
         uebernahmenGeaendert();
         f.uebernommenAnzeigen();
         schreibKnopfText();
+        aenderungsListeFuellen();
         ansichten.forEach(BlockplanAnsicht::neuZeichnen);
         status(Tr.t("Für Schreiben übernommen: Block ", "Taken over for writing: block ") + f.name + ", " + l.size()
                 + Tr.t(" Änderungen", " changes") + (vonHand.isEmpty() ? "" : ", " + vonHand.size()
@@ -1184,6 +1252,7 @@ final class BlockpruefungFenster {
         uebernahmenGeaendert();
         f.uebernommenAnzeigen();
         schreibKnopfText();
+        aenderungsListeFuellen();
         ansichten.forEach(BlockplanAnsicht::neuZeichnen);
     }
 
@@ -1346,6 +1415,7 @@ final class BlockpruefungFenster {
                 uebernahmenGeaendert();
                 betroffen.forEach(BlockFenster::uebernommenAnzeigen);
                 schreibKnopfText();
+                aenderungsListeFuellen();
                 ansichten.forEach(BlockplanAnsicht::neuZeichnen);
                 status(Tr.t("Geschrieben: ", "Written: ") + er.protokoll().size() + Tr.t(" Änderungen in ",
                         " changes to ") + datei.getFileName() + Tr.t("; Sicherung: ", "; backup: ") + er.sicherung());
