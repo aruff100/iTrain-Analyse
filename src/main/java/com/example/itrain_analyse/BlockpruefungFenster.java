@@ -803,7 +803,16 @@ final class BlockpruefungFenster {
             // Anwender 16.12.2026: „Zurück zur Verkehrsleitung“ statt „Fertig“
             Button zu = Oberflaeche.farbe(new Button("←  " + Tr.t("Zurück zur Verkehrsleitung",
                     "Back to traffic control")), Oberflaeche.ROSA);
-            zu.setOnAction(e -> stage.close());
+            zu.setOnAction(e -> {
+                if (verwerfenErlaubt()) {
+                    stage.close();
+                }
+            });
+            stage.setOnCloseRequest(e -> {
+                if (!verwerfenErlaubt()) {
+                    e.consume();
+                }
+            });
             Region l = new Region();
             HBox.setHgrow(l, Priority.ALWAYS);
             // Geschrieben wird gesammelt aus der Verkehrsleitung (Anwender 15.12.2026); hier steht, was übernommen ist
@@ -860,6 +869,53 @@ final class BlockpruefungFenster {
         final Label titel = new Label();
         /** Zuletzt in „Was wäre wenn“ eingestellte Änderungen je Fahrtrichtung, noch nicht übernommen. */
         final Map<String, Uebernahme> ausstehend = new LinkedHashMap<>();
+
+        /** Eingestellt, aber noch nicht (so) übernommen? */
+        boolean offeneAenderungen() {
+            for (Uebernahme u : ausstehend.values()) {
+                if (u.l().isEmpty() && u.vonHand().isEmpty()) {
+                    continue;
+                }
+                Uebernahme da = uebernahmen.get(name + "|" + u.richtung());
+                if (da == null || !da.l().equals(u.l()) || !da.vonHand().equals(u.vonHand())) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Vor dem Schließen ohne Übernehmen (Anwender 16.12.2026): „Änderungen wirklich verwerfen?“ mit Verwerfen,
+         * Übernehmen oder Abbrechen; true = Fenster darf schließen.
+         */
+        boolean verwerfenErlaubt() {
+            if (!offeneAenderungen()) {
+                return true;
+            }
+            javafx.scene.control.ButtonType verwerfen = new javafx.scene.control.ButtonType(
+                    Tr.t("Verwerfen", "Discard"), javafx.scene.control.ButtonBar.ButtonData.NO);
+            javafx.scene.control.ButtonType nehmen = new javafx.scene.control.ButtonType(
+                    Tr.t("Übernehmen", "Use"), javafx.scene.control.ButtonBar.ButtonData.YES);
+            javafx.scene.control.Alert a = new javafx.scene.control.Alert(
+                    javafx.scene.control.Alert.AlertType.CONFIRMATION, Tr.t("In „Was wäre wenn“ sind Änderungen "
+                    + "eingestellt, aber nicht übernommen. Beim Verwerfen gehen sie verloren.", "Changes are set in "
+                    + "“What if” but not taken over. Discarding loses them."), nehmen, verwerfen,
+                    javafx.scene.control.ButtonType.CANCEL);
+            a.initOwner(stage);
+            a.setTitle(Tr.t("Block ", "Block ") + name);
+            a.setHeaderText(Tr.t("Änderungen wirklich verwerfen?", "Really discard changes?"));
+            Farben.anwenden(a);
+            javafx.scene.control.ButtonType w = a.showAndWait().orElse(javafx.scene.control.ButtonType.CANCEL);
+            if (w == nehmen) {
+                allesUebernehmen();
+                return true;
+            }
+            if (w == verwerfen) {
+                ausstehend.clear();
+                return true;
+            }
+            return false;
+        }
 
         /** Übernimmt alle in „Was wäre wenn“ eingestellten Änderungen dieses Blocks (Anwender 16.12.2026). */
         int allesUebernehmen() {
