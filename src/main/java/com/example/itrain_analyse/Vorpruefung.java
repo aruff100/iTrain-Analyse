@@ -2174,12 +2174,53 @@ public final class Vorpruefung {
                 }
                 double l = b.laenge;
                 double st = p[2] == null || p[2] == 0 ? l : p[2] > 0 ? p[2] : l + p[2];
-                if (p[0] >= st - 0.05) {
+                if (p[0] >= st - 0.05 && !(p[2] != null && p[2] != 0 && st < l / 3)) {
                     grenze.add(List.of(b.name, seite(si == 1 ? "next" : "prev"), zahl(p[0]), zahl(st),
                             t("Grenzzeichen verkleinern oder Stopp-Position prüfen",
                                     "reduce the clearance or check the stop position")));
                 }
             }
+        }
+        // Stopp-Position im ersten Drittel des Blocks (Anwender 16.12.2026, Arbeitszimmer: stop="1.0" in fast allen
+        // Blöcken): positive Werte zählen ab Blockanfang (Handbuch S. 117); der Zug soll gleich nach der Einfahrt
+        // halten, Bremsen ist nicht möglich. Meist ist das Vorzeichen vertauscht.
+        List<List<String>> vomAnfang = new ArrayList<>();
+        for (Blockplan.Block b : e.plan().bloecke().values()) {
+            if (b.laenge <= 0 || BlockplanAnsicht.unveraenderlich(b)) {
+                continue;
+            }
+            for (int si = 0; si < 2; si++) {
+                Double[] p = b.positionen[si];
+                if (p == null || p[2] == null || p[2] == 0) {
+                    continue;
+                }
+                double l = b.laenge;
+                double st = p[2] > 0 ? p[2] : l + p[2];
+                if (st < l / 3) {
+                    vomAnfang.add(List.of(b.name, seite(si == 1 ? "next" : "prev"), zahl(l), zahl(p[2]), zahl(st),
+                            t("Stopp-Position -" + zahl(Math.max(1, st)) + " (vor dem Ende)",
+                                    "stop position -" + zahl(Math.max(1, st)) + " (before the end)")));
+                }
+            }
+        }
+        if (!vomAnfang.isEmpty()) {
+            befund(2, Art.FEHLER, t("Stopp-Position am Blockanfang (vermutlich Vorzeichen vertauscht)",
+                            "Stop position at the block start (sign probably swapped)"),
+                    t("Positive Werte der Stopp-Position zählen ab Blockanfang, negative ab Blockende. Bei diesen "
+                            + "Blockrichtungen liegt der Halt im ersten Drittel des Blocks, oft nur 1 cm nach der "
+                            + "Einfahrt. Der Zug kann dann nicht bremsen und hält zu spät oder fährt in den nächsten "
+                            + "Block. Vermutlich ist der Wert mit Minus gemeint (Abstand vor dem Blockende). Handlung: "
+                            + "Block doppelklicken, Registerkarte der Fahrtrichtung, Stopp-Position mit Minus eintragen.",
+                            "Positive stop positions count from the block start, negative ones from the block end. For "
+                                    + "these block directions the stop lies in the first third of the block, often "
+                                    + "only 1 cm after the entry. The train cannot brake and stops too late or runs "
+                                    + "into the next block. The value is probably meant with a minus (distance before "
+                                    + "the block end). Action: double-click the block, tab of the direction, enter "
+                                    + "the stop position with a minus."),
+                    "S. 117", false,
+                    new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction"), t("Länge (cm)", "Length (cm)"),
+                            t("Stopp eingetragen", "Stop entered"), t("Halt ab Anfang (cm)", "Stop from start (cm)"),
+                            t("Tipp", "Tip")), vomAnfang));
         }
         if (!grenze.isEmpty()) {
             befund(2, Art.FEHLER, t("Grenzzeichen auf oder hinter der Stopp-Position",

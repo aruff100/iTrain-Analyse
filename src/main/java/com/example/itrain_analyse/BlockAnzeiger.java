@@ -209,8 +209,10 @@ public final class BlockAnzeiger {
             g.setFill(zf);
             g.setFont(Font.font(null, FontWeight.BOLD, 10));
             g.setTextAlign(TextAlignment.CENTER);
-            g.fillText(Tr.tr("max. Zuglänge Fahrt nach „{0}“: {1}", Tr.tr(sz == 1 ? "Nächste" : "Vorherige"), cm(stz - gzz)),
-                    (xa + xz) / 2, ymz - 4);
+            String zlText = Tr.tr("max. Zuglänge Fahrt nach „{0}“: {1}", Tr.tr(sz == 1 ? "Nächste" : "Vorherige"),
+                    cm(stz - gzz));
+            double zlHalb = breite(zlText, Font.font(null, FontWeight.BOLD, 10)) / 2;
+            g.fillText(zlText, Math.max(12 + zlHalb, Math.min(BREITE - 12 - zlHalb, (xa + xz) / 2)), ymz - 4);
             ymz += 16;
         }
 
@@ -268,8 +270,10 @@ public final class BlockAnzeiger {
             g.setFont(Font.font(null, FontWeight.BOLD, 9));
             boolean links = xs > (x0 + x1) / 2;
             g.setTextAlign(links ? TextAlignment.RIGHT : TextAlignment.LEFT);
-            g.fillText(Tr.tr("Stopp-Position {0} vor dem Ende", cm(laenge - stz)) + " " + (rechts ? "→" : "←"),
-                    links ? xs - 4 : xs + 4, yg + 17);
+            // Halt im ersten Drittel: so beschriften, wie es eingetragen ist (Anwender 16.12.2026, stop="1.0")
+            String stText = stz < laenge / 3 && stz > 0.05 ? Tr.tr("Stopp-Position {0} nach dem Anfang!", cm(stz))
+                    : Tr.tr("Stopp-Position {0} vor dem Ende", cm(laenge - stz));
+            g.fillText(stText + " " + (rechts ? "→" : "←"), links ? xs - 4 : xs + 4, yg + 17);
         }
 
         // Rückmelder mit Längen darunter
@@ -447,8 +451,11 @@ public final class BlockAnzeiger {
                 cm(Math.abs(st - start))) : Tr.tr("Dreieck: dynamisches Bremsen (Lage nur angedeutet)"))
                 : Tr.tr("Dreieck zeigt den eingestellten Bremsweg {0}", cm(Math.abs(st - start)));
         double halb = breite(dreieck, Font.font(null, FontWeight.BOLD, 10)) / 2;
-        g.fillText(dreieck, Math.max(12 + halb, Math.min(BREITE - 12 - halb, (xb + xs) / 2)),
-                unten + 14);
+        // Bei fast leerem Dreieck (Halt gleich nach der Einfahrt) überdeckt die Beschriftung die anderen Texte
+        if (Math.abs(xs - xb) > 30 || fall == null || !fall.stoppVomAnfang()) {
+            g.fillText(dreieck, Math.max(12 + halb, Math.min(BREITE - 12 - halb, (xb + xs) / 2)),
+                    unten + 14);
+        }
         g.setFill(schrift);
         g.setFont(Font.font(10));
 
@@ -517,8 +524,10 @@ public final class BlockAnzeiger {
             g.setFont(Font.font(null, FontWeight.BOLD, 9));
             boolean nachRechts = xg > BREITE / 2;
             g.setTextAlign(nachRechts ? TextAlignment.RIGHT : TextAlignment.LEFT);
-            g.fillText(dahinter ? Tr.tr("Grenzzeichen – Zug passt nicht dahinter") : Tr.tr("Grenzzeichen"),
+if (fall == null || !fall.stoppVomAnfang()) {
+                            g.fillText(dahinter ? Tr.tr("Grenzzeichen – Zug passt nicht dahinter") : Tr.tr("Grenzzeichen"),
                     nachRechts ? xg - 4 : xg + 4, unten + 14);
+            }
         }
 
         // Eingetragener Stopp, wenn der Zug früher am Bahnsteig hält: grau gestrichelt
@@ -553,6 +562,8 @@ public final class BlockAnzeiger {
         g.setFont(Font.font(11));
         g.fillText(verkuerzt ? Tr.tr("Halt am Bahnsteig {0} vor dem Ende (Stopp-Position {1})",
                 cm(laenge - st), cm(laenge - stEingetragen)) : (stopp == null || stopp == 0 || laenge - st < 0.05 ? Tr.tr("Stopp am Blockende")
+                : fall != null && fall.stoppVomAnfang() ? Tr.tr("Stopp-Position {0} nach dem Anfang – kein Platz zum "
+                + "Bremsen, vermutlich −{0} gemeint", cm(st))
                 : Tr.tr("Stopp-Position {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 30, BREITE - 24);
         if (rutschText != null) {
             // Anwender 15.12.2026: „Gelb = …“ im Gelb des Kastens, der Zusatz orange bzw. rot

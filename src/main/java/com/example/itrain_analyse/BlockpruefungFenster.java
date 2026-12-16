@@ -231,7 +231,7 @@ final class BlockpruefungFenster {
             for (Bremsweg.Richtung r : rl) {
                 Bremsweg.Fall f = r.schlechtester();
                 if (f != null && (f.art() == Vorpruefung.Art.HINWEIS && f.grund() == Bremsweg.Grund.STOPP
-                        || f.durchrutschGefahr() || f.hinterGrenze())) {
+                        || f.durchrutschGefahr() || f.stoppVomAnfang())) {
                     defekt.add(r.block());
                 }
             }
@@ -1360,7 +1360,7 @@ final class BlockpruefungFenster {
 
     /** Schwere eines Falls: 0 passt, 1 Anmerkung Trägheit, 2 Anmerkung Halt knapp, 3 Hinweis Halt zu kurz. */
     static int schwere(Bremsweg.Fall f) {
-        if (f.durchrutschGefahr() || f.hinterGrenze()) {
+        if (f.durchrutschGefahr() || f.stoppVomAnfang()) {
             return 3;
         }
         if (f.art() == null) {
@@ -1373,8 +1373,8 @@ final class BlockpruefungFenster {
     }
 
     private static String kurzUrteil(Bremsweg.Fall f) {
-        String rutsch = f.hinterGrenze() ? Tr.t("Fehler: Stopp hinter dem Grenzzeichen", "error: stop behind the "
-                + "clearance")
+        String rutsch = f.stoppVomAnfang() ? Tr.t("Fehler: Stopp-Position zählt ab Blockanfang (Vorzeichen?)",
+                "error: stop position counts from the block start (sign?)")
                 : f.durchrutschGefahr() ? Tr.t("Hinweis: Stopp 0, Durchrutschgefahr am Blockende", "warning: "
                 + "stop 0, risk of overrunning at the block end")
                 : f.ueberDasEnde() ? Tr.t("Anmerkung: Durchrutschweg reicht " + cm(f.ueberEnde()) + " über das Ende",
@@ -1446,10 +1446,7 @@ final class BlockpruefungFenster {
         String urteil = f.art() == null ? Tr.t("passt", "fits")
                 : f.grund() == Bremsweg.Grund.STOPP ? Tr.t("Halt zu kurz", "stop too short")
                 : Tr.t("Trägheit reicht nicht", "inertia not sufficient");
-        String rutsch = f.hinterGrenze() ? Tr.t(" → Fehler: Stopp hinter dem Grenzzeichen, dort endet die Bremslinie; "
-                + "Stopp-Position vor das Grenzzeichen legen (-" + (int) Math.ceil(f.e().grenz() + 1) + " cm)",
-                " → error: stop behind the clearance, the braking line ends there; put the stop position before the "
-                + "clearance (-" + (int) Math.ceil(f.e().grenz() + 1) + " cm)")
+        String rutsch = f.stoppVomAnfang() ? " → " + Tr.t("Fehler: ", "error: ") + f.stoppVomAnfangText()
                 : Tr.t(", Durchrutschweg ±" + cm(f.durchrutsch()), ", overrun ±" + cm(f.durchrutsch()))
                 + (f.durchrutschGefahr() ? Tr.t(" → Stopp 0 ist zu knapp, Stopp-Position auf -" + f.vorschlagStopp()
                 + " cm", " → stop 0 is too tight, stop position at -" + f.vorschlagStopp() + " cm")
@@ -2059,7 +2056,16 @@ final class BlockpruefungFenster {
                 double vAlt = v.getValue();
                 // 0. Stopp-Position weit genug vor das Blockende (Durchrutschweg, Anwender 12.12.2026)
                 double stoppAlt = stopp.getValue();
-                Bremsweg.Fall f0p = probe.rechne(false, 0, stoppAlt, vAlt, vbAlt, verz.getValue(), reak.getValue(),
+                // Halt im ersten Drittel (z. B. +1 statt −1, Anwender 16.12.2026): erst die Stopp-Position an das
+                // andere Ende spiegeln, sonst bleibt kein Platz zum Bremsen und alle anderen Werte helfen nicht
+                double lBlock = block.b.laenge;
+                if (lBlock > 0 && stoppAlt > 0.05 && lBlock - stoppAlt < lBlock / 3) {
+                    still[0] = true;
+                    mStopp.markiere(stoppAlt);
+                    stopp.setValue(Math.max(1, lBlock - stoppAlt));
+                    still[0] = false;
+                }
+                Bremsweg.Fall f0p = probe.rechne(false, 0, stopp.getValue(), vAlt, vbAlt, verz.getValue(), reak.getValue(),
                         weichenGrenze(weichenWahl, null, null));
                 if ((f0p.durchrutschGefahr() || f0p.ueberDasEnde()) && f0p.vorschlagStopp() != null
                         && f0p.vorschlagStopp() > stopp.getValue()) {

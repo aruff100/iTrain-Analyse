@@ -192,6 +192,27 @@ public final class Bremsweg {
             return Math.max(0, Math.min(l, st));
         }
 
+        /**
+         * Positive Stopp-Position im ersten Drittel des Blocks (Anwender 16.12.2026, Arbeitszimmer: stop="1.0"):
+         * positive Werte zählen ab Blockanfang (Handbuch S. 117), der Zug soll also gleich nach der Einfahrt halten.
+         * Vermutlich ist das Vorzeichen vertauscht und −Wert (vor dem Ende) gemeint.
+         */
+        public boolean stoppVomAnfang() {
+            return e.stopp() != null && e.stopp() != 0 && stoppEingetragen() < e.laenge() / 3;
+        }
+
+        /** Text zu {@link #stoppVomAnfang()}: Ursache und Abhilfe. */
+        public String stoppVomAnfangText() {
+            String w = String.format(java.util.Locale.GERMANY, "%.1f", stoppEingetragen());
+            String ein = String.format(java.util.Locale.GERMANY, "%.1f", e.stopp());
+            return Tr.t("Stopp-Position " + (e.stopp() > 0 ? "+" : "") + ein + " cm: der Zug soll schon " + w
+                    + " cm nach dem Blockanfang halten (positive Werte zählen ab Anfang), für das Bremsen bleibt kein "
+                    + "Platz. Vermutlich ist −" + w + " cm gemeint (" + w + " cm vor dem Ende).", "Stop position "
+                    + (e.stopp() > 0 ? "+" : "") + ein + " cm: the train should stop only " + w + " cm after the block "
+                    + "start (positive values count from the start), there is no room for braking. Presumably −" + w
+                    + " cm is meant (" + w + " cm before the end).");
+        }
+
         /** Zuglänge passt nicht zwischen Grenzzeichen und Halt (null, wenn die Zuglänge unbekannt ist). */
         public Boolean zuLangFuerGrenze() {
             Double zl = e.zug() == null ? null : e.zug().laenge();
@@ -269,7 +290,7 @@ public final class Bremsweg {
             Vorpruefung.Art art = null;
             for (Richtung r : richtungen(block)) {
                 Fall f = r.schlechtester();
-                if (f != null && (f.durchrutschGefahr() || f.hinterGrenze())
+                if (f != null && (f.durchrutschGefahr() || f.stoppVomAnfang())
                         && (art == null || Vorpruefung.Art.HINWEIS.ordinal() < art.ordinal())) {
                     art = Vorpruefung.Art.HINWEIS;
                 }
