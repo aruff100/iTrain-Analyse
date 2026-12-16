@@ -12,6 +12,8 @@ name: Installer bauen und veröffentlichen
 #     itrainplus.de/analyse.html den Programm-Download an.
 #   - Tag mit Bindestrich (z. B. "v3.0.0-vorschau1"): Release als Vorabversion (Pre-release),
 #     nicht als „Latest“; verlinkt nur auf der unsichtbaren Seite analyse-vorschau.html.
+#     Endet der Tag auf "-vorschauN", bekommt der Installer die Version 3.0.N (sonst ließe sich die
+#     .msi nicht über die vorige Vorschau installieren); Dateinamen dann z. B. iTrain-Analyse-Windows-3.0.3.msi.
 #   - Manuell über "Run workflow" (workflow_dispatch): nur Artefakte, kein Release.
 #
 # Das JDK für Gradle selbst ist Temurin 21; das Programm wird mit der in
@@ -55,7 +57,10 @@ jobs:
 
       - name: Installer bauen (jpackage)
         shell: bash
-        run: ./gradlew jpackage --no-daemon
+        # Tag v…-vorschauN: Version 3.0.N, damit sich jede Vorschau über die vorige installieren lässt
+        run: |
+          N=$(echo "${GITHUB_REF_NAME}" | sed -n 's/.*-vorschau\([0-9][0-9]*\)$/\1/p')
+          if [ -n "$N" ]; then ./gradlew jpackage --no-daemon -Pvorschau="$N"; else ./gradlew jpackage --no-daemon; fi
 
       - name: Installer als Artefakt hochladen
         uses: actions/upload-artifact@v4

@@ -11,7 +11,13 @@ plugins {
 }
 
 group = "com.example"
-version = "3.0.0"
+// Vorschauversionen (Anwender 16.12.2026): Windows installiert eine .msi nur über eine andere, wenn die Version
+// höher ist; die vierte Stelle zählt dort nicht. Deshalb bekommt Vorschau N die Version 3.0.N (Gradle-Eigenschaft
+// "vorschau", vom Release-Workflow aus dem Tag v…-vorschauN gesetzt). Die fertige Version wird 3.1.0.
+val vorschau: String? = providers.gradleProperty("vorschau").orNull?.takeIf { it.matches(Regex("\\d+")) }
+version = if (vorschau != null) "3.0.$vorschau" else "3.0.0"
+/** Anzeige im Programm (Titelleiste, Über, Berichte): bei Vorschauen mit Zusatz. */
+val anzeigeVersion = if (vorschau != null) "$version (Vorschau $vorschau)" else version.toString()
 
 repositories {
     mavenCentral()
@@ -30,9 +36,9 @@ tasks.withType<JavaCompile> {
 }
 
 tasks.processResources {
-    inputs.property("version", project.version.toString())
+    inputs.property("version", anzeigeVersion)
     filesMatching("**/build-info.properties") {
-        expand("version" to project.version.toString())
+        expand("version" to anzeigeVersion)
     }
     // Bearbeitbare Texte (Uebersetzungen, Hilfe) aus dem Projektordner "texte".
     from("texte") {
