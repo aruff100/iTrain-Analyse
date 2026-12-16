@@ -2058,13 +2058,6 @@ public final class Vorpruefung {
             for (Bremsweg.Richtung r : rl) {
                 Bremsweg.Fall f = r.schlechtester();
                 String richtung = seite(r.nachNext() ? "next" : "prev");
-                if (f.hinterGrenze()) {
-                    double gz = f.e().grenz();
-                    grenze.add(List.of(r.block(), richtung, zahl(gz), zahl(f.e().laenge() - f.stopp()),
-                            f.bremsbeginn() > f.e().laenge() - gz + 0.05 ? zahl(f.bremsbeginn()) : "–",
-                            t("Stopp-Position auf -" + (int) Math.ceil(gz + 1) + " cm oder Grenzzeichen verkleinern",
-                                    "stop position at -" + (int) Math.ceil(gz + 1) + " cm or reduce the clearance")));
-                }
                 if (f.ueberDasEnde()) {
                     ueber.add(List.of(r.block(), richtung, zahl(f.e().laenge() - f.stopp()), zahl(f.durchrutsch()),
                             zahl(f.ueberEnde()), t("Stopp-Position auf -" + f.vorschlagStopp() + " cm",
@@ -2168,47 +2161,41 @@ public final class Vorpruefung {
                             t("Durchrutschweg ± (cm)", "Overrun ± (cm)"), t("über das Ende (cm)", "beyond the end (cm)"),
                             t("Tipp", "Tip")), rutsch));
         }
-        // Richtungen ohne Rechnung (z. B. Stumpfgleis, nur Ausfahrt): Stopp und Grenzzeichen gelten trotzdem
+        // Grenzzeichen am Einfahrende (Handbuch S. 117): nutzbare Länge = Grenzzeichen bis Stopp-Position. Liegt das
+        // Grenzzeichen auf oder hinter der Stopp-Position, passt kein Zug hinter das Grenzzeichen.
         for (Blockplan.Block b : e.plan().bloecke().values()) {
             if (b.laenge <= 0) {
                 continue;
             }
             for (int si = 0; si < 2; si++) {
-                boolean nachNext = si == 1;
-                if (e.richtungen(b.name).stream().anyMatch(x -> x.nachNext() == nachNext)) {
-                    continue;
-                }
                 Double[] p = b.positionen[si];
                 if (p == null || p[0] == null || p[0] <= 0) {
                     continue;
                 }
                 double l = b.laenge;
                 double st = p[2] == null || p[2] == 0 ? l : p[2] > 0 ? p[2] : l + p[2];
-                if (st > l - p[0] + 0.05) {
-                    grenze.add(List.of(b.name, seite(nachNext ? "next" : "prev"), zahl(p[0]), zahl(l - st), "–",
-                            t("Stopp-Position auf -" + (int) Math.ceil(p[0] + 1) + " cm oder Grenzzeichen verkleinern",
-                                    "stop position at -" + (int) Math.ceil(p[0] + 1) + " cm or reduce the clearance")));
+                if (p[0] >= st - 0.05) {
+                    grenze.add(List.of(b.name, seite(si == 1 ? "next" : "prev"), zahl(p[0]), zahl(st),
+                            t("Grenzzeichen verkleinern oder Stopp-Position prüfen",
+                                    "reduce the clearance or check the stop position")));
                 }
             }
         }
         if (!grenze.isEmpty()) {
-            befund(2, Art.FEHLER, t("Stopp-Position hinter dem Grenzzeichen", "Stop position behind the clearance"),
-                    t("Das Grenzzeichen dieser Fahrtrichtung liegt näher am Blockanfang als die Stopp-Position (oder "
-                            + "sogar als der Bremsbeginn). Am Grenzzeichen wird Fahrstufe 0 gesendet: Dort endet die "
-                            + "Bremslinie, die eingetragene Stopp-Position wird nicht erreicht. Die Einstellung passt so "
-                            + "nicht zusammen und muss behoben werden. Stopp-Position vor das Grenzzeichen legen oder das Grenzzeichen "
-                            + "verkleinern.",
-                            "The clearance of this direction lies closer to the block start than the stop position "
-                                    + "(or even the brake start). At the clearance at the latest the speed step is 0; "
-                                    + "the braking line ends there and the entered stop position is not reached; "
-                                    + "the settings do not fit together. Put the stop position before the clearance or "
-                                    + "reduce the clearance."),
-                    "S. 116–117", false,
+            befund(2, Art.FEHLER, t("Grenzzeichen auf oder hinter der Stopp-Position",
+                            "Clearance at or beyond the stop position"),
+                    t("Das Grenzzeichen gibt an, wie viel Platz am Anfang des Blocks in Fahrtrichtung frei bleiben "
+                            + "muss, damit die Weiche davor freigegeben wird. Die nutzbare Länge reicht vom Grenzzeichen "
+                            + "bis zur Stopp-Position. Bei diesen Blöcken ist sie 0: Kein Zug kann so halten, dass die "
+                            + "Weiche davor frei wird.",
+                            "The clearance states how much space must stay free at the start of the block in travel "
+                                    + "direction before the turnout in front is released. The usable length runs from "
+                                    + "the clearance to the stop position. For these blocks it is 0: no train can "
+                                    + "stop so that the turnout in front is released."),
+                    "S. 117", false,
                     new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction"),
-                            t("Grenzzeichen (cm vor dem Ende)", "Clearance (cm before the end)"),
-                            t("Stopp vor dem Ende (cm)", "Stop before the end (cm)"),
-                            t("Bremsbeginn hinter dem Grenzzeichen (cm)", "Brake start behind the clearance (cm)"),
-                            t("Tipp", "Tip")), grenze));
+                            t("Grenzzeichen ab Anfang (cm)", "Clearance from start (cm)"),
+                            t("Stopp ab Anfang (cm)", "Stop from start (cm)"), t("Tipp", "Tip")), grenze));
         }
         if (!ueber.isEmpty()) {
             befund(2, Art.ANMERKUNG, t("Durchrutschweg reicht über das Blockende",

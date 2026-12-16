@@ -8,6 +8,7 @@ import com.example.itrain_analyse.Blockplan.Seite;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -94,15 +95,48 @@ public final class Bremsweg {
         }
     }
 
-    /** Zug mit Hauptlok, Höchstgeschwindigkeit und den Blöcken seiner Routen. */
-    public record Zug(String name, Lok lok, Double limit, Set<String> routenBloecke) {
+    /**
+     * Zug mit Hauptlok, Höchstgeschwindigkeit und den Blöcken seiner Routen; {@code laenge} = Summe der Fahrzeuge
+     * (null, wenn eine Länge fehlt), {@code amBahnsteig} = Zuggattung mit „Zug am Bahnsteig ausrichten“.
+     */
+    public record Zug(String name, Lok lok, Double limit, Set<String> routenBloecke, Double laenge,
+                      boolean amBahnsteig) {
+
+        public Zug(String name, Lok lok, Double limit, Set<String> routenBloecke) {
+            this(name, lok, limit, routenBloecke, null, false);
+        }
+    }
+
+    /**
+     * Bahnsteig einer Blockrichtung (Handbuch S. 121): Anfang ab Blockanfang in Fahrtrichtung, Länge und Ausgang
+     * („Zentriert herum“: positiv ab Bahnsteiganfang, negativ ab Bahnsteigende; ohne Wert die Mitte).
+     */
+    public record Bahnsteig(double anfang, double laenge, Double zentriert) {
+
+        public double ausgang() {
+            if (zentriert == null) {
+                return anfang + laenge / 2;
+            }
+            return zentriert >= 0 ? anfang + zentriert : anfang + laenge + zentriert;
+        }
+
+        public double ende() {
+            return anfang + laenge;
+        }
     }
 
     /** Alle Eingaben einer Rechnung; die Regler der Visuellen Blockprüfung ändern eine Kopie. */
     public record Eingabe(String block, boolean nachNext, double laenge, double ein, Double bremse, Double stopp,
                           double v, String vQuelle, String vorblock, double vb, double letzterMelder, Zug zug,
                           double verzMs, int schritt, double reaktionMs, double offset, double massstab,
-                          double grenz) {
+                          double grenz, Bahnsteig bahnsteig) {
+
+        public Eingabe(String block, boolean nachNext, double laenge, double ein, Double bremse, Double stopp,
+                       double v, String vQuelle, String vorblock, double vb, double letzterMelder, Zug zug,
+                       double verzMs, int schritt, double reaktionMs, double offset, double massstab, double grenz) {
+            this(block, nachNext, laenge, ein, bremse, stopp, v, vQuelle, vorblock, vb, letzterMelder, zug, verzMs,
+                    schritt, reaktionMs, offset, massstab, grenz, null);
+        }
 
         /** Ohne Grenzzeichen (0). */
         public Eingabe(String block, boolean nachNext, double laenge, double ein, Double bremse, Double stopp,
@@ -114,12 +148,12 @@ public final class Bremsweg {
 
         public Eingabe mit(Double bremse, Double stopp, double v, double verzMs, double reaktionMs) {
             return new Eingabe(block, nachNext, laenge, ein, bremse, stopp, v, vQuelle, vorblock, vb, letzterMelder,
-                    zug, verzMs, schritt, reaktionMs, offset, massstab, grenz);
+                    zug, verzMs, schritt, reaktionMs, offset, massstab, grenz, bahnsteig);
         }
 
         public Eingabe mitZug(Zug z, double neuV, double neuVerz, int neuSchritt, double neuReak, double neuOff) {
             return new Eingabe(block, nachNext, laenge, ein, bremse, stopp, neuV, vQuelle, vorblock, vb,
-                    letzterMelder, z, neuVerz, neuSchritt, neuReak, neuOff, massstab, grenz);
+                    letzterMelder, z, neuVerz, neuSchritt, neuReak, neuOff, massstab, grenz, bahnsteig);
         }
     }
 
@@ -140,7 +174,29 @@ public final class Bremsweg {
                        Double platzLetzter, Vorpruefung.Art art, Grund grund, Integer vorschlag,
                        Integer vorschlagBremse, boolean letzterZuKurz, double korrektur, double durchrutsch,
                        double ueberEnde, boolean durchrutschGefahr, Integer vorschlagStopp, boolean hinterGrenze,
-                       double stoppWirksam, int vMaxEinfahrt, int vMaxBremse) {
+                       double stoppWirksam, int vMaxEinfahrt, int vMaxBremse, Double bahnsteigHalt,
+                       boolean laengerAlsBahnsteig) {
+
+        /**
+         * Nutzbare Länge dieser Fahrtrichtung: vom Grenzzeichen am Einfahrende bis zum Halt (Handbuch S. 117).
+         * Ein längerer Zug darf halten, gibt aber die Weiche vor dem Block nicht frei.
+         */
+        public double nutzbar() {
+            return Math.max(0, stoppEingetragen() - e.grenz());
+        }
+
+        /** Eingetragene Stopp-Position ab Einfahrende (ohne Bahnsteig). */
+        public double stoppEingetragen() {
+            double l = e.laenge();
+            double st = e.stopp() == null || e.stopp() == 0 ? l : e.stopp() > 0 ? e.stopp() : l + e.stopp();
+            return Math.max(0, Math.min(l, st));
+        }
+
+        /** Zuglänge passt nicht zwischen Grenzzeichen und Halt (null, wenn die Zuglänge unbekannt ist). */
+        public Boolean zuLangFuerGrenze() {
+            Double zl = e.zug() == null ? null : e.zug().laenge();
+            return zl == null ? null : zl > nutzbar() + 0.05;
+        }
 
         /** Fehlender Platz in cm (positiv = zu kurz), für die Auswahl des ungünstigsten Zuges. */
         public double fehlt() {
@@ -261,6 +317,19 @@ public final class Bremsweg {
                 loks.put(l.getAttribute("name"), lok(l));
             }
         }
+        Map<String, Double> fzLaenge = new HashMap<>();
+        for (String tag : new String[]{"locomotives", "wagons"}) {
+            XmlNode n = ci == null ? null : ci.findChild(tag);
+            if (n != null) {
+                for (XmlNode f : n.getChildren()) {
+                    XmlNode ln = f.findChild("length");
+                    if (f.getAttribute("name") != null && ln != null && zahl(ln.getTextContent(), 0) > 0) {
+                        fzLaenge.put(f.getTagName() + ":" + f.getAttribute("name"), zahl(ln.getTextContent(), 0));
+                    }
+                }
+            }
+        }
+        Set<String> gattungBahnsteig = new HashSet<>();
         Map<String, Double> gattungLimit = new HashMap<>();
         XmlNode types = ci == null ? null : ci.findChild("train-types");
         if (types != null) {
@@ -268,6 +337,14 @@ public final class Bremsweg {
                 XmlNode sl = t.findChild("speed-limit");
                 if (t.getAttribute("name") != null && sl != null) {
                     gattungLimit.put(t.getAttribute("name"), zahl(sl.getAttribute("value"), 0));
+                }
+                XmlNode opt = t.findChild("options");
+                if (t.getAttribute("name") != null && opt != null) {
+                    for (XmlNode o : opt.getChildren()) {
+                        if ("platform_align".equals(o.getTextContent().trim())) {
+                            gattungBahnsteig.add(t.getAttribute("name"));
+                        }
+                    }
                 }
             }
         }
@@ -291,8 +368,12 @@ public final class Bremsweg {
                 }
                 XmlNode comp = t.findChild("composition");
                 Lok haupt = null;
+                Double zl = 0.0;
                 if (comp != null) {
                     for (XmlNode c : comp.getChildren()) {
+                        Double fl = "item".equals(c.getTagName()) ? Double.valueOf(zahl(c.getAttribute("length"), 0))
+                                : fzLaenge.get(c.getTagName() + ":" + c.getAttribute("name"));
+                        zl = zl == null || fl == null || fl <= 0 ? null : zl + fl;
                         if ("locomotive".equals(c.getTagName()) && loks.containsKey(c.getAttribute("name"))
                                 && (haupt == null || "true".equals(c.getAttribute("main")))) {
                             haupt = loks.get(c.getAttribute("name"));
@@ -324,7 +405,8 @@ public final class Bremsweg {
                         rb.addAll(routen.getOrDefault(r.getAttribute("name"), Set.of()));
                     }
                 }
-                zuege.add(new Zug(t.getAttribute("name"), haupt, limit, rb));
+                boolean amBs = tt != null && gattungBahnsteig.contains(tt.getAttribute("name"));
+                zuege.add(new Zug(t.getAttribute("name"), haupt, limit, rb, zl == null || zl <= 0 ? null : zl, amBs));
             }
         }
 
@@ -416,7 +498,8 @@ public final class Bremsweg {
                     Eingabe e = new Eingabe(b.name, nachNext, b.laenge, ein, bremse, stopp, ve,
                             ve < v - 1e-6 ? Tr.tr("Höchstgeschwindigkeit des Zuges") : quelle, vorblock, vb, letzter,
                             z, z.lok().verzoegerungMs(), z.lok().schritt(), z.lok().reaktionMs(), z.lok().offsetVorn(),
-                            massstab, p == null || p[0] == null ? 0 : Math.max(0, p[0]));
+                            massstab, p == null || p[0] == null ? 0 : Math.max(0, p[0]),
+                            bahnsteig(blockKnoten.get(b.name), nachNext));
                     faelle.add(rechne(e, zugName == null ? ausRouten : z.routenBloecke().contains(b.name)));
                 }
                 if (!faelle.isEmpty()) {
@@ -442,13 +525,31 @@ public final class Bremsweg {
             start = e.bremse() > 0 ? e.bremse() : l + e.bremse();
         }
         start = Math.max(0, Math.min(l, start));
-        // Grenzzeichen dieser Fahrtrichtung am Ende in Fahrtrichtung (Anwender 12.12.2026): spätestens dort
-        // Fahrstufe 0. Liegt die Stopp-Position (oder schon der Bremsbeginn) dahinter, ist die Einstellung falsch und
-        // gebremst wird nur bis zum Grenzzeichen.
-        double grenzPos = e.grenz() > 0 ? l - e.grenz() : l;
-        boolean hinterGrenze = e.grenz() > 0 && (st > grenzPos + 0.05 || start > grenzPos + 0.05);
-        double platz = Math.max(0, Math.min(st, grenzPos) - start);
-        double platz0 = Math.max(0, Math.min(st, grenzPos) - e.ein());
+        // Das Grenzzeichen liegt am Einfahrende dieser Fahrtrichtung (Handbuch S. 117: Platz am Anfang des Blocks,
+        // bevor die Weiche davor freigegeben wird). Es begrenzt nur die nutzbare Länge, nicht das Bremsen.
+        // Bahnsteig (Handbuch S. 55, S. 121): Züge mit „Zug am Bahnsteig ausrichten“ halten mit der Zugmitte am
+        // Bahnsteigausgang, ganz am Bahnsteig und nie hinter der Stopp-Position. Der Halt liegt dann früher, der
+        // Bremsweg wird kürzer.
+        Double bsHalt = null;
+        boolean laengerAlsBs = false;
+        Bahnsteig bs = e.bahnsteig();
+        Double zl = e.zug() == null ? null : e.zug().laenge();
+        if (bs != null && bs.laenge() > 0 && e.zug() != null && e.zug().amBahnsteig() && zl != null && zl > 0) {
+            double vorn;
+            if (zl <= bs.laenge()) {
+                vorn = Math.max(bs.anfang() + zl, Math.min(bs.ende(), bs.ausgang() + zl / 2));
+            } else {
+                // Zug länger als der Bahnsteig: Spitze am Bahnsteigende (vermutlich; Handbuch nennt den Fall nicht)
+                vorn = bs.ende();
+                laengerAlsBs = true;
+            }
+            bsHalt = Math.max(0, Math.min(st, vorn));
+            st = bsHalt;
+        }
+        boolean hinterGrenze = false;
+        double grenzPos = l;
+        double platz = Math.max(0, st - start);
+        double platz0 = Math.max(0, st - e.ein());
         Lok lok = e.zug().lok();
         double ms = e.massstab();
         double weg = lok.bremsweg(e.v(), ms, e.verzMs(), e.schritt());
@@ -491,7 +592,6 @@ public final class Bremsweg {
         // Durchrutschweg (Anwender 12.12.2026): iTrain schätzt die Position seit dem letzten Rückmelder; mit 20 %
         // Toleranz hält der Zug irgendwo zwischen Stopp − d und Stopp + d. Ragt das über das Blockende oder ist keine
         // Stopp-Position gesetzt (Halt am Blockende), besteht Durchrutschgefahr.
-        // Am Grenzzeichen ist Fahrstufe 0: dort endet die Bremslinie, auch wenn die Stopp-Position dahinter liegt
         double stW = Math.min(st, grenzPos);
         double korrektur = e.letzterMelder() >= 0 && e.letzterMelder() < stW ? e.letzterMelder() : Math.min(e.ein(), stW);
         double th = toleranzHalt();
@@ -509,7 +609,8 @@ public final class Bremsweg {
         }
         return new Fall(e, st, start, platz, platz0, weg, reak, bedarf, wegVb, reakVb, bedarfStopp, platzLetzter,
                 art, grund, vorschlag, vorschlagBremse, letzterZuKurz, korrektur, durch, ueber, gefahr, vorschlagStopp,
-                hinterGrenze, stW, vMax(lok, e, platz, e.v() * 3 + 50), vMax(lok, e, platz, Math.max(e.vb(), 1) * 3 + 50));
+                hinterGrenze, stW, vMax(lok, e, platz, e.v() * 3 + 50), vMax(lok, e, platz, Math.max(e.vb(), 1) * 3 + 50),
+                bsHalt, laengerAlsBs);
     }
 
     /**
@@ -531,6 +632,23 @@ public final class Bremsweg {
     }
 
     // --- Lesen ---------------------------------------------------------------------------------------------------
+
+    /** Bahnsteig der Fahrtrichtung aus dem Block (ohne Attribut side: kein Bahnsteig, wie in {@link Anlage}). */
+    static Bahnsteig bahnsteig(XmlNode block, boolean nachNext) {
+        XmlNode r = block == null ? null : block.findChild(nachNext ? "next" : "prev");
+        XmlNode pos = r == null ? null : r.findChild("positions");
+        XmlNode pl = pos == null ? null : pos.findChild("platform");
+        if (pl == null || pl.getAttribute("side") == null || pl.getAttribute("side").isEmpty()) {
+            return null;
+        }
+        double len = zahl(pl.getAttribute("length"), 0);
+        if (len <= 0) {
+            return null;
+        }
+        String c = pl.getAttribute("center");
+        return new Bahnsteig(zahl(pl.getAttribute("start"), 0), len,
+                c == null || c.isEmpty() ? null : zahl(c, 0));
+    }
 
     private static Lok lok(XmlNode l) {
         TreeMap<Integer, Double> profil = new TreeMap<>();

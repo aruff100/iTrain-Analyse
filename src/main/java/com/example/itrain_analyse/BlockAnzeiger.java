@@ -174,8 +174,8 @@ public final class BlockAnzeiger {
         g.fillText(Tr.tr("Gesamtlänge") + " " + cm(b.laenge > 0 ? b.laenge : laenge), (x0 + x1) / 2, ym - 6);
 
         // Gleis
-        // Maximale Zuglänge je Fahrtrichtung (Anwender 12.12.2026): von der Einfahrt bis zum wirksamen Halt
-        // (Stopp-Position, höchstens bis zum Grenzzeichen); verschiebt sich mit den Reglern im „Was wäre wenn“
+        // Maximale Zuglänge je Fahrtrichtung: vom Grenzzeichen am Einfahrende bis zum Halt (Handbuch S. 117);
+        // verschiebt sich mit den Reglern im „Was wäre wenn“
         double ymz = 74;
         for (int sz : new int[]{1, 0}) {
             if (nur != -1 && nur != sz) {
@@ -184,19 +184,16 @@ public final class BlockAnzeiger {
             Bremsweg.Fall fz = sz == 1 ? nachNext : nachPrev;
             double stz;
             if (fz != null) {
-                stz = fz.stoppWirksam();
+                stz = fz.stoppEingetragen();
             } else {
                 Double[] pz = b.positionen[sz];
                 Double sp = stoppWert(pz, sz);
                 stz = sp == null || sp == 0 ? laenge : sp > 0 ? sp : laenge + sp;
-                double gzz = grenzWert(b, grenz, sz);
-                if (gzz > 0) {
-                    stz = Math.min(stz, laenge - gzz);
-                }
             }
             stz = Math.max(0, Math.min(laenge, stz));
+            double gzz = Math.min(stz, grenzWert(b, grenz, sz));
             boolean rechts = (sz == 1) != spiegel;
-            double xa = rechts ? x0 : x1;
+            double xa = rechts ? x0 + gzz * mass : x1 - gzz * mass;
             double xz = rechts ? x0 + stz * mass : x1 - stz * mass;
             Color zf = Color.web("#6b4fa8");
             g.setStroke(zf);
@@ -212,7 +209,7 @@ public final class BlockAnzeiger {
             g.setFill(zf);
             g.setFont(Font.font(null, FontWeight.BOLD, 10));
             g.setTextAlign(TextAlignment.CENTER);
-            g.fillText(Tr.tr("max. Zuglänge Fahrt nach „{0}“: {1}", Tr.tr(sz == 1 ? "Nächste" : "Vorherige"), cm(stz)),
+            g.fillText(Tr.tr("max. Zuglänge Fahrt nach „{0}“: {1}", Tr.tr(sz == 1 ? "Nächste" : "Vorherige"), cm(stz - gzz)),
                     (xa + xz) / 2, ymz - 4);
             ymz += 16;
         }
@@ -227,15 +224,15 @@ public final class BlockAnzeiger {
         g.setTextAlign(TextAlignment.LEFT);
         g.fillText(Tr.tr(spiegel ? "Vorherige" : "Nächste"), x1 + 6, yg + 4);
 
-        // Grenzzeichen je Fahrtrichtung am Ende in Fahrtrichtung (Anwender 12.12.2026): das aus <next> (Fahrt nach
-        // „Nächste“) am Ende „Nächste“, das aus <prev> am Ende „Vorherige“; spätestens dort Fahrstufe 0.
+        // Grenzzeichen je Fahrtrichtung am Einfahrende (Handbuch S. 117): das aus <next> (Fahrt nach „Nächste“) am
+        // Ende „Vorherige“, das aus <prev> am Ende „Nächste“. Es begrenzt die nutzbare Länge, nicht das Bremsen.
         for (int s = 0; s < 2; s++) {
             Double[] p = b.positionen[s];
             Double gz = grenz != null && grenz[s] != null ? grenz[s] : p == null ? null : p[0];
             if (gz == null || gz <= 0) {
                 continue;
             }
-            double x = mx(s == 1 ? x1 - gz * mass : x0 + gz * mass);
+            double x = mx(s == 1 ? x0 + gz * mass : x1 - gz * mass);
             grenzzeichen(g, x, yg);
             g.setFill(schrift);
             g.setTextAlign(TextAlignment.CENTER);
@@ -252,7 +249,8 @@ public final class BlockAnzeiger {
             Bremsweg.Fall fz = sz == 1 ? nachNext : nachPrev;
             double stz;
             if (fz != null) {
-                stz = fz.stopp();
+                // Eingetragene Stopp-Position; der Halt am Bahnsteig steht unten in der Fahrtrichtung
+                stz = fz.stoppEingetragen();
             } else if (stoppVor != null && stoppVor[sz] != null) {
                 stz = laenge - stoppVor[sz];
             } else {
@@ -348,7 +346,7 @@ public final class BlockAnzeiger {
         // Strecke in Fahrtrichtung: 0 = Einfahrende; Umrechnung in die x-Lage
         java.util.function.DoubleUnaryOperator xAuf = d -> (s == 1) != spiegel ? x0 + d * mass : x1 - d * mass;
         double st = stopp == null || stopp == 0 ? laenge : stopp > 0 ? stopp : laenge + stopp;
-        // Liegt der Stopp hinter dem Grenzzeichen, endet die Bremslinie am Grenzzeichen (Fahrstufe 0)
+        // Hält der Zug am Bahnsteig, endet die Bremslinie dort
         double stEingetragen = st;
         if (fall != null && fall.stoppWirksam() < st - 0.05) {
             st = fall.stoppWirksam();
@@ -485,11 +483,30 @@ public final class BlockAnzeiger {
                     + (fall.durchrutschGefahr() ? "  –  " + Tr.tr("Stopp 0 ist immer zu knapp") : "");
         }
 
-        // Grenzzeichen dieser Fahrtrichtung: spätestens dort Fahrstufe 0 (Anwender 12.12.2026)
+        // Bahnsteig dieser Fahrtrichtung (Handbuch S. 121) als Streifen über dem Gleis
+        if (fall != null && fall.e().bahnsteig() != null) {
+            Bremsweg.Bahnsteig bs = fall.e().bahnsteig();
+            double xbsA = xAuf.applyAsDouble(Math.min(laenge, bs.anfang()));
+            double xbsB = xAuf.applyAsDouble(Math.min(laenge, bs.ende()));
+            // Unter dem Gleisbalken, Beschriftung links bzw. rechts daneben (oben steht die Geschwindigkeitszeile)
+            double xl = Math.min(xbsA, xbsB);
+            double xr = Math.max(xbsA, xbsB);
+            g.setFill(Color.web("#4a90a4", 0.85));
+            g.fillRect(xl, unten + 1, xr - xl, 3);
+            g.setFill(Color.web("#4a90a4"));
+            g.setFont(Font.font(null, FontWeight.BOLD, 9));
+            // Beschriftung auf der Seite mit mehr Platz (links steht oft „Melder“ oder das Grenzzeichen)
+            boolean rechtsFrei = xr < BREITE - 140;
+            g.setTextAlign(rechtsFrei ? TextAlignment.LEFT : TextAlignment.RIGHT);
+            g.fillText(Tr.tr("Bahnsteig"), rechtsFrei ? xr + 4 : xl - 4, unten + 6);
+        }
+
+        // Grenzzeichen dieser Fahrtrichtung am Einfahrende (Handbuch S. 117): bis dahin muss der Zug ganz im
+        // Block stehen, damit die Weiche davor frei wird. Rot, wenn der gewählte Zug nicht dahinter passt.
         double gzZ = fall != null ? fall.e().grenz() : gzWert;
-        boolean dahinter = fall != null ? fall.hinterGrenze() : gzZ > 0 && stEingetragen > laenge - gzZ + 0.05;
+        boolean dahinter = fall != null && Boolean.TRUE.equals(fall.zuLangFuerGrenze());
         if (gzZ > 0) {
-            double xg = xAuf.applyAsDouble(laenge - gzZ);
+            double xg = xAuf.applyAsDouble(gzZ);
             g.setStroke(Color.web(dahinter ? "#d32f2f" : "#6b4fa8"));
             g.setLineWidth(2);
             g.setLineDashes(4, 3);
@@ -500,11 +517,11 @@ public final class BlockAnzeiger {
             g.setFont(Font.font(null, FontWeight.BOLD, 9));
             boolean nachRechts = xg > BREITE / 2;
             g.setTextAlign(nachRechts ? TextAlignment.RIGHT : TextAlignment.LEFT);
-            g.fillText(dahinter ? Tr.tr("Grenzzeichen – Stopp liegt dahinter!") : Tr.tr("Grenzzeichen (Fahrstufe 0)"),
+            g.fillText(dahinter ? Tr.tr("Grenzzeichen – Zug passt nicht dahinter") : Tr.tr("Grenzzeichen"),
                     nachRechts ? xg - 4 : xg + 4, unten + 14);
         }
 
-        // Eingetragener Stopp, der hinter dem Grenzzeichen liegt: grau gestrichelt
+        // Eingetragener Stopp, wenn der Zug früher am Bahnsteig hält: grau gestrichelt
         boolean verkuerzt = stEingetragen > st + 0.05;
         if (verkuerzt) {
             double xe2 = xAuf.applyAsDouble(stEingetragen);
@@ -534,7 +551,7 @@ public final class BlockAnzeiger {
         g.setTextAlign(rechtsBuendig ? TextAlignment.RIGHT : TextAlignment.LEFT);
         g.setFill(Color.web("#d64545"));
         g.setFont(Font.font(11));
-        g.fillText(verkuerzt ? Tr.tr("Halt am Grenzzeichen {0} vor dem Ende (eingetragener Stopp {1} wird nicht erreicht)",
+        g.fillText(verkuerzt ? Tr.tr("Halt am Bahnsteig {0} vor dem Ende (Stopp-Position {1})",
                 cm(laenge - st), cm(laenge - stEingetragen)) : (stopp == null || stopp == 0 || laenge - st < 0.05 ? Tr.tr("Stopp am Blockende")
                 : Tr.tr("Stopp-Position {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 30, BREITE - 24);
         if (rutschText != null) {
