@@ -30,7 +30,7 @@ import java.util.Locale;
 public final class BlockAnzeiger {
 
     public static final double BREITE = 960;
-    public static final double HOEHE = 718;
+    public static final double HOEHE = 790;
     /** Höhe, wenn nur eine Fahrtrichtung gezeichnet wird (Fenster „Was wäre wenn“ offen). */
     public static final double HOEHE_EINE = 460;
     private static final double RAND = 70;
@@ -135,10 +135,10 @@ public final class BlockAnzeiger {
         // Anwender 15.12.2026: Blockangabe und jede Fahrtrichtung in einem eigenen Feld mit 3D-Rahmen
         feld3d(g, 6, 6, BREITE - 12, 188, dunkel);
         if (nur != 0) {
-            feld3d(g, 6, 200, BREITE - 12, (nur == -1 ? 452 : HOEHE_EINE - 6) - 200, dunkel);
+            feld3d(g, 6, 200, BREITE - 12, (nur == -1 ? 488 : HOEHE_EINE - 6) - 200, dunkel);
         }
         if (nur == -1) {
-            feld3d(g, 6, 460, BREITE - 12, HOEHE - 6 - 460, dunkel);
+            feld3d(g, 6, 496, BREITE - 12, HOEHE - 6 - 496, dunkel);
         } else if (nur == 0) {
             feld3d(g, 6, 200, BREITE - 12, HOEHE_EINE - 6 - 200, dunkel);
         }
@@ -313,15 +313,15 @@ public final class BlockAnzeiger {
                     ausfahrt != null && ausfahrt[1], grenzWert(b, grenz, 1));
         }
         if (nur != 1) {
-            richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 264 : 524, x0, x1, mass, laenge, schrift,
+            richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 264 : 560, x0, x1, mass, laenge, schrift,
                     nachPrev, ausfahrt != null && ausfahrt[0], grenzWert(b, grenz, 0));
         }
         // „Was wäre wenn“ unten mittig in jedem Richtungsfeld, wo kein Vergleich gezeichnet wurde (Stumpfgleis)
         for (int sk : new int[]{1, 0}) {
             int sKnopf = sk;
             if (KNOEPFE.stream().noneMatch(k -> k.s() == sKnopf && k.art() == 1) && (nur == -1 || nur == sk)) {
-                double unterkante = sk == 1 || nur == 0 ? 452 : HOEHE - 6;
-                KNOEPFE.add(new Knopf(sk, 1, 0, BREITE / 2, unterkante - 18, null));
+                double unterkante = sk == 1 || nur == 0 ? 488 : HOEHE - 6;
+                KNOEPFE.add(new Knopf(sk, 1, 0, BREITE - 16, unterkante - 18, null));
             }
         }
     }
@@ -508,14 +508,18 @@ public final class BlockAnzeiger {
             // Unter dem Gleisbalken, Beschriftung links bzw. rechts daneben (oben steht die Geschwindigkeitszeile)
             double xl = Math.min(xbsA, xbsB);
             double xr = Math.max(xbsA, xbsB);
-            g.setFill(Color.web("#4a90a4", 0.85));
-            g.fillRect(xl, unten + 1, xr - xl, 3);
-            g.setFill(Color.web("#4a90a4"));
-            g.setFont(Font.font(null, FontWeight.BOLD, 9));
+            // Anwender 16.12.2026: deutlich dicker und kräftig blau, damit man ihn erkennt
+            g.setFill(Color.web("#1565c0"));
+            g.fillRect(xl, unten - 1, xr - xl, 8);
+            g.setStroke(Color.web("#0d47a1"));
+            g.setLineWidth(1);
+            g.strokeRect(xl, unten - 1, xr - xl, 8);
+            g.setFill(Color.web(Einstellungen.dunkel() ? "#64a8f0" : "#1565c0"));
+            g.setFont(Font.font(null, FontWeight.BOLD, 11));
             // Beschriftung auf der Seite mit mehr Platz (links steht oft „Melder“ oder das Grenzzeichen)
             boolean rechtsFrei = xr < BREITE - 140;
             g.setTextAlign(rechtsFrei ? TextAlignment.LEFT : TextAlignment.RIGHT);
-            g.fillText(Tr.tr("Bahnsteig"), rechtsFrei ? xr + 4 : xl - 4, unten + 6);
+            g.fillText(Tr.tr("Bahnsteig"), rechtsFrei ? xr + 4 : xl - 4, unten + 7);
         }
 
         // Grenzzeichen dieser Fahrtrichtung am Einfahrende (Handbuch S. 117). Wichtig ist (Anwender 16.12.2026), dass
@@ -783,8 +787,8 @@ public final class BlockAnzeiger {
                 g.fillText(nachLinks ? Tr.tr("Balken kürzer = besser →") : Tr.tr("Balken länger = schlechter →"),
                         BREITE - RAND, yh);
                 g.setTextAlign(TextAlignment.LEFT);
-                // Anwender 16.12.2026: „Was wäre wenn“ in dieser Zeile, mittig
-                KNOEPFE.add(new Knopf(sRichtung, 1, 0, BREITE / 2, yh - 4, null));
+                // Anwender 16.12.2026: „Was wäre wenn“ unter dieser Zeile, rechtsbündig
+                KNOEPFE.add(new Knopf(sRichtung, 1, 0, BREITE - 16, yh + 17, null));
             }
         }
     }

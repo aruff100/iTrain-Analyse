@@ -802,7 +802,7 @@ final class BlockpruefungFenster {
                     kb.setOnAction(e -> richtungOeffnen(idx));
                     kb.setFont(Font.font(11));
                     kb.setPadding(new Insets(2, 10, 2, 10));
-                    kb.widthProperty().addListener((o, a, w) -> kb.setLayoutX(k.x() - w.doubleValue() / 2));
+                    kb.widthProperty().addListener((o, a, w) -> kb.setLayoutX(k.x() - w.doubleValue()));
                     kb.heightProperty().addListener((o, a, h) -> kb.setLayoutY(k.y() - h.doubleValue() / 2));
                 } else {
                     kb = Oberflaeche.farbe(new Button(Tr.t("Details", "Details")), Oberflaeche.BLAU);
@@ -830,6 +830,7 @@ final class BlockpruefungFenster {
                 kb.setFocusTraversable(false);
                 ueber.getChildren().add(kb);
             }
+            Oberflaeche.pastellAlle(ueber);
         }
 
         /**
@@ -1829,6 +1830,14 @@ final class BlockpruefungFenster {
          * Textfeld, die Änderungen für iTrain und der Knopf „Änderungen anzeigen (PDF)“.
          */
         void reglerAufbauen() {
+            reglerAufbauenInnen();
+            // Beim zweiten Aufruf entstehen die Knöpfe neu, nachdem die Szene schon gefärbt wurde: sonst grau
+            // (Anwender 16.12.2026)
+            Oberflaeche.pastellAlle(inhalt);
+            javafx.application.Platform.runLater(() -> Oberflaeche.pastellAlle(inhalt));
+        }
+
+        private void reglerAufbauenInnen() {
             inhalt.getChildren().clear();
             Label h = new Label(Tr.t("Was wäre wenn", "What if"));
             h.setFont(Font.font(null, FontWeight.BOLD, 14));
