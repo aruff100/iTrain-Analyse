@@ -56,6 +56,14 @@ public final class BlockplanLeser {
                 }
             }
         }
+        // Rückmelder vom Typ Taster (button) zeichnet iTrain ohne Gleisstück (Anwender 16.12.2026)
+        java.util.Set<String> taster = new java.util.HashSet<>();
+        melderDaten.forEach((n, d) -> {
+            if ("button".equals(d[2])) {
+                taster.add(n);
+            }
+        });
+        TASTER.set(taster);
         XmlNode blocks = ci.findChild("blocks");
         Map<String, List<String[]>> roh = new LinkedHashMap<>();
         if (blocks != null) {
@@ -273,6 +281,18 @@ public final class BlockplanLeser {
         plan.verbindungen.add(new Verbindung(a, b, List.copyOf(weichen), List.copyOf(lagen)));
     }
 
+    /** Namen der Rückmelder vom Typ „button“ (Taster): im Gleisbild ohne Gleisstück. */
+    private static final ThreadLocal<java.util.Set<String>> TASTER = ThreadLocal.withInitial(java.util.HashSet::new);
+
+    /** Rückmelde-Element eines Tasters: kein Gleis, nur Anzeige. */
+    private static boolean tasterElement(XmlNode item) {
+        if (!"feedback-item".equals(item.getTagName())) {
+            return false;
+        }
+        XmlNode f = item.findChild("feedback");
+        return f != null && TASTER.get().contains(f.getAttribute("name"));
+    }
+
     /** Abgänge der Drehscheiben: Name → Schritte, letzter Wert = Anzahl Schritte je Umdrehung. */
     private static final ThreadLocal<Map<String, List<Integer>>> DS_ABGAENGE = ThreadLocal.withInitial(HashMap::new);
 
@@ -433,8 +453,9 @@ public final class BlockplanLeser {
 
     /**
      * Drehscheibe: Kreis mit Durchmesser = Höhe des Bereichs, Stummel bis an den Rand des Bereichs.
-     * Winkel je Abgang = Schritt · 360°/Schritte − offset · 3,75°, im Uhrzeigersinn ab Osten. Abgeleitet aus
-     * Kurpfalz_860_V6 (48 Schritte, offset 8) und Singen-Seetal (30 Schritte, offset 28).
+     * Winkel je Abgang (im Uhrzeigersinn ab Osten) = 270° + (Schritt + offset) · 360°/Schritte: Schritt 0 liegt
+     * oben, offset dreht in ganzen Schritten. Geprüft an Arbeitszimmer (24 Schritte, offset 1, Anwender
+     * 16.12.2026), Kurpfalz_860_V6 (48, offset 8) und Singen-Seetal (30, offset 28) gegen die Gleisenden am Rand.
      */
     private static Blockplan.Drehscheibe drehscheibe(XmlNode item, int x, int y, String block) {
         XmlNode t = item.findChild("turntable");
@@ -451,7 +472,7 @@ public final class BlockplanLeser {
             int max = ab.get(ab.size() - 1);
             double offset = zahl(item.getAttribute("offset"));
             for (int i = 0; i < ab.size() - 1; i++) {
-                winkel.add(ab.get(i) * 360.0 / max - offset * 3.75);
+                winkel.add(270.0 + (ab.get(i) + offset) * 360.0 / max);
             }
         }
         return new Blockplan.Drehscheibe(t.getAttribute("name"), x + (w - 1) / 2.0, y + (h - 1) / 2.0, r, stummel, winkel,
@@ -682,7 +703,7 @@ public final class BlockplanLeser {
             int[] d = schritt(richtung);
             int[] f = item.getAttribute("follow") != null ? schritt(item.getAttribute("follow")) : d;
             int size = (int) Math.max(1, zahl(item.getAttribute("size")));
-            boolean gleis = !KEIN_GLEIS.contains(tag);
+            boolean gleis = !KEIN_GLEIS.contains(tag) && !tasterElement(item);
             if (!gleis) {
                 s.bruch();
             }

@@ -226,11 +226,45 @@ public final class BlockplanAnsicht {
             List<double[]> stummel = new ArrayList<>();
             if (mitEnden) {
                 double[] rand = randWinkel(ds.enden(), ds.winkel(), ds.x(), ds.y());
+                // Passen Anzahl Enden und Abgänge nicht zusammen, jedes Ende an den nächsten Abgang (höchstens
+                // 25° daneben) anschließen; Abgänge ohne Gleisende bekommen einen kurzen Stummel (Anwender
+                // 16.12.2026, Arbeitszimmer: 6 Abgänge, 5 erkannte Gleisenden).
+                java.util.Set<Integer> belegt = new java.util.HashSet<>();
+                if (rand == null) {
+                    rand = new double[ds.enden().size()];
+                    for (int i = 0; i < ds.enden().size(); i++) {
+                        double[] e = ds.enden().get(i);
+                        double ew = Math.toDegrees(Math.atan2(e[1] - ds.y(), e[0] - ds.x()));
+                        int best = -1;
+                        double bestDiff = 25;
+                        for (int j = 0; j < ds.winkel().size(); j++) {
+                            double diff = Math.abs(norm(ew - ds.winkel().get(j) + 180) - 180);
+                            if (diff < bestDiff && !belegt.contains(j)) {
+                                bestDiff = diff;
+                                best = j;
+                            }
+                        }
+                        if (best >= 0) {
+                            belegt.add(best);
+                            rand[i] = Math.toRadians(ds.winkel().get(best));
+                        } else {
+                            rand[i] = Math.toRadians(ew);
+                        }
+                    }
+                    double l = r + Math.max(0.6, Math.min(1.2, ds.stummel())) * ZELLE;
+                    for (int j = 0; j < ds.winkel().size(); j++) {
+                        if (!belegt.contains(j)) {
+                            double a = Math.toRadians(ds.winkel().get(j));
+                            stummel.add(new double[]{cx + Math.cos(a) * r, cy + Math.sin(a) * r, cx + Math.cos(a) * l,
+                                    cy + Math.sin(a) * l});
+                        }
+                    }
+                }
                 for (int i = 0; i < ds.enden().size(); i++) {
                     double[] e = ds.enden().get(i);
                     double ex = px(e[0]);
                     double ey = px(e[1]);
-                    double a = rand != null ? rand[i] : Math.atan2(ey - cy, ex - cx);
+                    double a = rand[i];
                     double rx = cx + Math.cos(a) * r;
                     double ry = cy + Math.sin(a) * r;
                     // Wie in iTrain: das Gleis läuft in seiner Richtung weiter und biegt im Bogen in den
