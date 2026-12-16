@@ -89,6 +89,13 @@ public class AnalyseApplication extends Application {
     private Button anleitung;
     private Button andereKnopf;
     private Button neuLadenKnopf;
+    private final java.util.Map<Path, Integer> einlesenZaehler = new java.util.HashMap<>();
+
+    /** „Neu einlesen (n)“ für die gewählte Layout-Datei. */
+    private void zaehlerZeigen() {
+        Integer n = layout == null || layout.getValue() == null ? null : einlesenZaehler.get(layout.getValue());
+        neuLadenKnopf.setText(I18n.t("knopf.neuEinlesen") + (n == null ? "" : "  (" + n + ")"));
+    }
     private MenuItem ansichtAktualisieren;
     private MenuItem ansichtPrompt;
     private MenuItem ansichtSignale;
@@ -209,10 +216,23 @@ public class AnalyseApplication extends Application {
         layout.setMaxWidth(Double.MAX_VALUE);
         layout.setCellFactory(lv -> new LayoutZelle());
         layout.setButtonCell(new LayoutZelle());
+        layout.valueProperty().addListener((o, alt, neu) -> {
+            if (neuLadenKnopf != null) {
+                zaehlerZeigen();
+            }
+        });
         andereKnopf = Oberflaeche.farbe(new Button(I18n.t("knopf.andere")), Oberflaeche.LILA);
         andereKnopf.setOnAction(e -> layoutWaehlen());
         neuLadenKnopf = Oberflaeche.farbe(new Button(I18n.t("knopf.neuEinlesen")), Oberflaeche.LILA);
-        neuLadenKnopf.setOnAction(e -> layoutsLaden());
+        neuLadenKnopf.setOnAction(e -> {
+            // Zähler je Layout-Datei (Anwender 16.12.2026): zeigt, wie oft dieselbe Datei schon neu eingelesen und
+            // geprüft wurde; gilt für diese Sitzung
+            if (layout.getValue() != null) {
+                einlesenZaehler.merge(layout.getValue(), 1, Integer::sum);
+            }
+            layoutsLaden();
+            zaehlerZeigen();
+        });
         gruppe = new ComboBox<>();
         alsXml = new CheckBox(I18n.t("feld.alsXml"));
         direkt = new CheckBox(I18n.t("feld.direkt"));
@@ -479,17 +499,16 @@ public class AnalyseApplication extends Application {
     private javafx.scene.Node startSeite() {
         Label titel = ueberschrift(I18n.t("start.titel"), 20);
         Label einl = absatz(I18n.t("start.einleitung"));
-        // Oben die Visuelle Blockprüfung, durch einen 3D-Strich von den Prüfungen mit Text getrennt
-        // (Anwender 12.12.2026)
+        // Reihenfolge (Anwender 16.12.2026): Anfänger, Fortgeschritten, Visuelle Blockprüfung, dann KI
         VBox v = new VBox(14, titel, einl, Oberflaeche.linie3d(),
-                startKnopf("▦  " + I18n.t("bereich.block"), I18n.t("start.block"), Oberflaeche.TUERKIS,
-                        () -> bereichWechseln(Bereich.BLOCK)),
-                Oberflaeche.linie3d(),
                 startKnopf(I18n.t("bereich.anfaenger"), I18n.t("start.anfaenger"), Oberflaeche.GRUEN,
                         this::anfaengerWaehlen),
                 Oberflaeche.linie3d(),
                 startKnopf(I18n.t("bereich.fortgeschritten"), I18n.t("start.fortgeschritten"), Oberflaeche.BLAU,
                         () -> bereichWechseln(Bereich.FORTGESCHRITTEN)),
+                Oberflaeche.linie3d(),
+                startKnopf("▦  " + I18n.t("bereich.block"), I18n.t("start.block"), Oberflaeche.TUERKIS,
+                        () -> bereichWechseln(Bereich.BLOCK)),
                 Oberflaeche.linie3d(),
                 startKnopf(I18n.t("bereich.ki"), I18n.t("start.ki"), Oberflaeche.LILA,
                         () -> bereichWechseln(Bereich.KI)));

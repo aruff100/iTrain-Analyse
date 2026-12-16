@@ -73,6 +73,14 @@ public final class BlockplanAnsicht {
         neuZeichnen();   // sonst bleibt die erste Zeichnung (rote Umrandung) bis zum nächsten Zoom stehen
     }
 
+    /** Blöcke mit übernommenen Änderungen: grüner Haken über dem Kasten (Anwender 16.12.2026). */
+    private java.util.function.Predicate<String> bearbeitet = n -> false;
+
+    public void setBearbeitet(java.util.function.Predicate<String> bearbeitet) {
+        this.bearbeitet = bearbeitet == null ? n -> false : bearbeitet;
+        neuZeichnen();
+    }
+
     public void setDefekt(java.util.function.Predicate<String> defekt) {
         this.defekt = defekt == null ? n -> false : defekt;
         neuZeichnen();
@@ -809,6 +817,20 @@ public final class BlockplanAnsicht {
             flaeche.getChildren().add(rot);
         }
         flaeche.getChildren().addAll(r, t);
+        if (bearbeitet.test(b.name)) {
+            double hx = x + w / 2;
+            double hy = y - 10;
+            javafx.scene.shape.Circle kreis = new javafx.scene.shape.Circle(hx, hy, 8, Color.web("#2e9d4f"));
+            kreis.setStroke(Color.WHITE);
+            kreis.setStrokeWidth(1.2);
+            javafx.scene.shape.Polyline haken = new javafx.scene.shape.Polyline(hx - 4, hy, hx - 1, hy + 3, hx + 4, hy - 3);
+            haken.setStroke(Color.WHITE);
+            haken.setStrokeWidth(2);
+            kreis.setMouseTransparent(true);
+            haken.setMouseTransparent(true);
+            Tooltip.install(kreis, new Tooltip(Tr.tr("Änderungen für Schreiben übernommen")));
+            flaeche.getChildren().addAll(kreis, haken);
+        }
         kaesten.merge(b.name, new double[]{x, y, w, h}, (alt, neu) -> {
             double x0 = Math.min(alt[0], neu[0]);
             double y0 = Math.min(alt[1], neu[1]);

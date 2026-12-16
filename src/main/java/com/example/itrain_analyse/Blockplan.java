@@ -251,6 +251,13 @@ public final class Blockplan {
         return linksOhneBlock;
     }
 
+    /** Gezeichnete Bahnsteige (platform-item) je Gleisbild: {x, y, Breite, Höhe} in Rasterzellen. */
+    final Map<String, List<double[]>> bahnsteige = new LinkedHashMap<>();
+
+    public List<double[]> bahnsteige(String gleisbild) {
+        return bahnsteige.getOrDefault(gleisbild, List.of());
+    }
+
     public List<double[]> schiebebuehnen(String gleisbild) {
         return schiebebuehnen.getOrDefault(gleisbild, List.of());
     }

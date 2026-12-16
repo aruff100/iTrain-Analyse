@@ -2203,6 +2203,50 @@ public final class Vorpruefung {
                 }
             }
         }
+        // Bahnsteig im Gleisbild gezeichnet, aber im Block nicht eingetragen (Anwender 16.12.2026, Arbeitszimmer:
+        // Bahnsteig zwischen BM008 und BM006): Blöcke mit einer Zelle direkt am gezeichneten Bahnsteig
+        List<List<String>> bsFehlt = new ArrayList<>();
+        java.util.Set<String> bsGesehen = new java.util.HashSet<>();
+        for (String gb : e.plan().gleisbilder()) {
+            for (double[] r : e.plan().bahnsteige(gb)) {
+                for (Blockplan.Block b : e.plan().bloecke().values()) {
+                    Blockplan.Lage lage = b.lagen.get(gb);
+                    if (lage == null || BlockplanAnsicht.unveraenderlich(b) || bsGesehen.contains(b.name)) {
+                        continue;
+                    }
+                    boolean daneben = lage.zellen().stream().anyMatch(z -> z[0] >= r[0] - 1 && z[0] <= r[0] + r[2]
+                            && z[1] >= r[1] - 1 && z[1] <= r[1] + r[3]);
+                    if (!daneben) {
+                        continue;
+                    }
+                    XmlNode bk = e.blockKnoten().get(b.name);
+                    if (Bremsweg.bahnsteig(bk, true) == null && Bremsweg.bahnsteig(bk, false) == null) {
+                        bsGesehen.add(b.name);
+                        boolean bahnhof = bk != null && "station".equals(bk.getAttribute("type"));
+                        bsFehlt.add(List.of(b.name, gb, bahnhof ? t("Bahnhof", "station") : t("kein Bahnhof", "no station"),
+                                bahnhof ? t("Bahnsteig je Richtung eintragen (Seite, Anfang, Länge)",
+                                        "enter the platform per direction (side, start, length)")
+                                        : t("Typ „Bahnhof“ wählen, dann Bahnsteig eintragen",
+                                        "choose type “Station”, then enter the platform")));
+                    }
+                }
+            }
+        }
+        if (!bsFehlt.isEmpty()) {
+            befund(2, Art.HINWEIS, t("Bahnsteig im Gleisbild gezeichnet, aber nicht im Block eingetragen",
+                            "Platform drawn in the track plan but not entered in the block"),
+                    t("Neben diesen Blöcken ist im Gleisbild ein Bahnsteig gezeichnet. Im Blockeditor ist aber kein "
+                            + "Bahnsteig eingetragen. Die Zeichnung ist nur Dekoration; iTrain richtet Züge nur an "
+                            + "einem im Block eingetragenen Bahnsteig aus (Option „Zug am Bahnsteig ausrichten“ der "
+                            + "Zuggattung). Die Rubrik „Bahnsteig“ erscheint nur bei Blöcken vom Typ „Bahnhof“.",
+                            "A platform is drawn next to these blocks in the track plan, but no platform is entered "
+                                    + "in the block editor. The drawing is decoration only; iTrain aligns trains only at "
+                                    + "a platform entered in the block (train type option “Align train at platform”). "
+                                    + "The “Platform” section only appears for blocks of type “Station”."),
+                    "S. 55, S. 121", true,
+                    new Tabelle(List.of(t("Block", "Block"), t("Gleisbild", "Track plan"), t("Typ", "Type"),
+                            t("Tipp", "Tip")), bsFehlt));
+        }
         if (!vomAnfang.isEmpty()) {
             befund(2, Art.FEHLER, t("Stopp-Position am Blockanfang (vermutlich Vorzeichen vertauscht)",
                             "Stop position at the block start (sign probably swapped)"),

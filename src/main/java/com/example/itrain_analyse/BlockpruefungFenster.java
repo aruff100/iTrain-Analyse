@@ -347,6 +347,7 @@ final class BlockpruefungFenster {
         for (int i = 0; i < bilder.size(); i++) {
             BlockplanAnsicht an = new BlockplanAnsicht(plan, bilder.get(i), i == 0, this::farbe, () -> gewaehlt, ev);
             an.setDefekt(defekt::contains);
+            an.setBearbeitet(n -> uebernahmen.values().stream().anyMatch(u -> u.block().equals(n)));
             an.setRichtungsFarbe(this::richtungsFarbe);
             ansichten.add(an);
             tabs.getTabs().add(new Tab(bilder.get(i), an.getView()));
@@ -354,6 +355,7 @@ final class BlockpruefungFenster {
         if (bilder.isEmpty()) {
             BlockplanAnsicht an = new BlockplanAnsicht(plan, "", true, this::farbe, () -> gewaehlt, ev);
             an.setDefekt(defekt::contains);
+            an.setBearbeitet(n -> uebernahmen.values().stream().anyMatch(u -> u.block().equals(n)));
             an.setRichtungsFarbe(this::richtungsFarbe);
             ansichten.add(an);
             tabs.getTabs().add(new Tab(Tr.t("Blöcke", "Blocks"), an.getView()));
@@ -462,7 +464,9 @@ final class BlockpruefungFenster {
         farbenText.setWrapText(true);
         farbenText.setMinHeight(Region.USE_PREF_SIZE);
         farbenText.setStyle("-fx-font-size: 11px;");
-        Button schliessen = Oberflaeche.farbe(new Button(I18n.t("knopf.fertig")), Oberflaeche.ROSA);
+        // Anwender 16.12.2026: „Zurück zur visuellen Blockprüfung“ statt „Fertig“
+        Button schliessen = Oberflaeche.farbe(new Button("←  " + Tr.t("Zurück zur visuellen Blockprüfung",
+                "Back to the visual block check")), Oberflaeche.ROSA);
         schliessen.setOnAction(e -> {
             if (schliessenErlaubt()) {
                 stage.close();
@@ -688,18 +692,21 @@ final class BlockpruefungFenster {
             text.setEditable(false);
             text.setWrapText(true);
             text.setPrefRowCount(8);
-            canvas.setOnMouseClicked(e -> klickInGrafik(e.getY()));
-            canvas.setStyle("-fx-cursor: hand;");
-            javafx.scene.control.Tooltip.install(canvas, new javafx.scene.control.Tooltip(Tr.t("Klick in „Fahrt nach Nächste“ oder „Fahrt nach Vorherige“ öffnet "
-                    + "„Was wäre wenn“ für diese Richtung.", "Click into “Travel to Next” or “Travel to Previous” opens "
-                    + "“What if” for this direction.")));
-            Button was = Oberflaeche.farbe(new Button("⚙  " + Tr.t("Was wäre wenn", "What if")), Oberflaeche.ORANGE);
-            was.setOnAction(e -> {
-                if (waswaere == null) {
-                    waswaere = new WasWaereWenn(this);
-                }
-                waswaere.zeigen();
-            });
+            // Anwender 16.12.2026: je Fahrtrichtung ein Knopf „Was wäre wenn“ im Bereich dieser Richtung; der Knopf
+            // für die ganze Seite entfällt, das Blockfenster zeigt weiter beide Richtungen
+            javafx.scene.layout.Pane ueber = new javafx.scene.layout.Pane();
+            ueber.setPickOnBounds(false);
+            double[] kopfY = {206, 466};
+            for (int i = 0; i < 2; i++) {
+                int idx = i;
+                Button w = Oberflaeche.farbe(new Button("⚙  " + Tr.t("Was wäre wenn", "What if")), Oberflaeche.ORANGE);
+                w.setOnAction(e -> richtungOeffnen(idx));
+                w.setLayoutX(BlockAnzeiger.BREITE - 150);
+                w.setLayoutY(kopfY[i]);
+                ueber.getChildren().add(w);
+            }
+            javafx.scene.layout.StackPane grafik = new javafx.scene.layout.StackPane(canvas, ueber);
+            grafik.setAlignment(Pos.TOP_LEFT);
             // Anwender 16.12.2026: „Zurück zur Verkehrsleitung“ statt „Fertig“
             Button zu = Oberflaeche.farbe(new Button("←  " + Tr.t("Zurück zur Verkehrsleitung",
                     "Back to traffic control")), Oberflaeche.ROSA);
@@ -707,7 +714,7 @@ final class BlockpruefungFenster {
             Region l = new Region();
             HBox.setHgrow(l, Priority.ALWAYS);
             // Geschrieben wird gesammelt aus der Verkehrsleitung (Anwender 15.12.2026); hier steht, was übernommen ist
-            HBox knoepfe = new HBox(8, l, zu, was);
+            HBox knoepfe = new HBox(8, l, zu);
             // Zug wählen, der in diesem Block halten soll (Anwender 15.12.2026)
             javafx.scene.control.ComboBox<String> zugBox = zugAuswahl(zug);
             zugBox.setOnAction(e -> {
@@ -729,7 +736,7 @@ final class BlockpruefungFenster {
             uebernommenText.setMinHeight(Region.USE_PREF_SIZE);
             uebernommenText.setMaxWidth(Double.MAX_VALUE);
             uebernommenAnzeigen();
-            VBox root = new VBox(6, titel, zugZeile, new ScrollPane(canvas), text, uebernommenText, knoepfe);
+            VBox root = new VBox(6, titel, zugZeile, new ScrollPane(grafik), text, uebernommenText, knoepfe);
             VBox.setVgrow(text, Priority.ALWAYS);
             root.setPadding(new Insets(10));
             Scene sc = new Scene(root, BlockAnzeiger.BREITE + 40, BlockAnzeiger.HOEHE + 295);
@@ -789,18 +796,8 @@ final class BlockpruefungFenster {
             return a;
         }
 
-        /** Klick in einen Richtungsabschnitt der Grafik öffnet „Was wäre wenn“ für diese Richtung. */
-        void klickInGrafik(double y) {
-            int idx;
-            if (nur == 1) {
-                idx = 0;
-            } else if (nur == 0) {
-                idx = 1;
-            } else if (y < 200) {
-                return;
-            } else {
-                idx = y < 402 ? 0 : 1;
-            }
+        /** „Was wäre wenn“ für eine Fahrtrichtung (0 = nach „Nächste“, 1 = nach „Vorherige“). */
+        void richtungOeffnen(int idx) {
             if (waswaere == null) {
                 waswaere = new WasWaereWenn(this);
             }
@@ -813,6 +810,8 @@ final class BlockpruefungFenster {
          * auf die dort gewählte Richtung; -1 zeigt wieder beide.
          */
         void setNur(int neu) {
+            // Anwender 16.12.2026: das Blockfenster bleibt vollständig, auch bei offenem „Was wäre wenn“
+            neu = -1;
             if (neu == nur) {
                 return;
             }
@@ -1043,6 +1042,7 @@ final class BlockpruefungFenster {
         }
         f.uebernommenAnzeigen();
         schreibKnopfText();
+        ansichten.forEach(BlockplanAnsicht::neuZeichnen);
         status(Tr.t("Für Schreiben übernommen: Block ", "Taken over for writing: block ") + f.name + ", " + l.size()
                 + Tr.t(" Änderungen", " changes") + (vonHand.isEmpty() ? "" : ", " + vonHand.size()
                 + Tr.t(" von Hand in iTrain", " by hand in iTrain")) + Tr.t(". Insgesamt ", ". In total ")
@@ -1056,6 +1056,7 @@ final class BlockpruefungFenster {
         uebernahmen.values().removeIf(u -> u.block().equals(f.name));
         f.uebernommenAnzeigen();
         schreibKnopfText();
+        ansichten.forEach(BlockplanAnsicht::neuZeichnen);
     }
 
     private int anzahlUebernommen() {
@@ -1216,6 +1217,7 @@ final class BlockpruefungFenster {
                 uebernahmen.clear();
                 betroffen.forEach(BlockFenster::uebernommenAnzeigen);
                 schreibKnopfText();
+                ansichten.forEach(BlockplanAnsicht::neuZeichnen);
                 status(Tr.t("Geschrieben: ", "Written: ") + er.protokoll().size() + Tr.t(" Änderungen in ",
                         " changes to ") + datei.getFileName() + Tr.t("; Sicherung: ", "; backup: ") + er.sicherung());
                 javafx.scene.control.Alert ok = new javafx.scene.control.Alert(

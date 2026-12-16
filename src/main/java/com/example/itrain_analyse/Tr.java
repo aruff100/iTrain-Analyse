@@ -108,6 +108,7 @@ final class Tr {
                 "Halt am Bahnsteig {0} vor dem Ende (Stopp-Position {1})",
                 "Stop at the platform {0} before the end (stop position {1})",
                 "Bahnsteig", "Platform",
+                "Änderungen für Schreiben übernommen", "Changes taken over for writing",
                 "Stopp-Position {0} nach dem Anfang!", "Stop position {0} after the start!",
                 "Stopp-Position {0} nach dem Anfang – kein Platz zum Bremsen, vermutlich −{0} gemeint",
                 "Stop position {0} after the start – no room to brake, presumably −{0} meant",

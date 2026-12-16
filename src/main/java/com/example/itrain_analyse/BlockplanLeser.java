@@ -343,6 +343,8 @@ public final class BlockplanLeser {
             plan.drehscheiben.put(titel, scheiben);
             List<double[]> buehnen = new ArrayList<>();
             plan.schiebebuehnen.put(titel, buehnen);
+            List<double[]> bsFlaechen = new ArrayList<>();
+            plan.bahnsteige.put(titel, bsFlaechen);
             // Schiebebühnen stehen meist in der Ebene <other> (Walter: „Zugmagazin“), mit eigenem <grid>
             XmlNode andere = sb.findChild("other");
             if (andere != null) {
@@ -352,6 +354,9 @@ public final class BlockplanLeser {
                     if ("grid".equals(e.getTagName())) {
                         gx = zahl(e.getAttribute("gridX"));
                         gy = zahl(e.getAttribute("gridY"));
+                    } else if ("platform-item".equals(e.getTagName())) {
+                        bsFlaechen.add(new double[]{gx, gy, Math.max(1, zahl(e.getAttribute("gridWidth"))),
+                                Math.max(1, zahl(e.getAttribute("gridHeight")))});
                     } else if ("shift-table-item".equals(e.getTagName())) {
                         buehnen.add(new double[]{gx, gy, Math.max(1, zahl(e.getAttribute("gridWidth"))),
                                 Math.max(1, zahl(e.getAttribute("gridHeight")))});
@@ -380,6 +385,10 @@ public final class BlockplanLeser {
                             Math.max(1, zahl(e.getAttribute("gridHeight")))});
                     freiStrang.bruch();
                     continue;
+                }
+                if ("platform-item".equals(tag)) {
+                    bsFlaechen.add(new double[]{lauf.x, lauf.y, Math.max(1, zahl(e.getAttribute("gridWidth"))),
+                            Math.max(1, zahl(e.getAttribute("gridHeight")))});
                 }
                 if (tag.endsWith("-item")) {
                     // einzelne benannte Gleisstücke ohne Block = Anzeigen (z. B. Gleisnummern), kein Gleis
