@@ -656,8 +656,8 @@ final class BlockpruefungFenster {
             }
             if (z.isEmpty()) {
                 uebernommenText.setText(Tr.t("Für Schreiben übernommen: noch nichts (in „Was wäre wenn“ mit "
-                        + "„Änderungen für Schreiben übernehmen“).", "Taken over for writing: nothing yet (in “What if” "
-                        + "with “Use changes for writing”)."));
+                        + "„Änderungen für Fahrtrichtung … übernehmen“).", "Taken over for writing: nothing yet (in “What if” "
+                        + "with “Use changes for direction …”)."));
                 uebernommenText.setStyle("-fx-font-size: 11px; -fx-text-fill: "
                         + (Einstellungen.dunkel() ? "#a8a8a8" : "#666666") + ";");
             } else {
@@ -700,7 +700,9 @@ final class BlockpruefungFenster {
                 }
                 waswaere.zeigen();
             });
-            Button zu = Oberflaeche.farbe(new Button(I18n.t("knopf.fertig")), Oberflaeche.ROSA);
+            // Anwender 16.12.2026: „Zurück zur Verkehrsleitung“ statt „Fertig“
+            Button zu = Oberflaeche.farbe(new Button("←  " + Tr.t("Zurück zur Verkehrsleitung",
+                    "Back to traffic control")), Oberflaeche.ROSA);
             zu.setOnAction(e -> stage.close());
             Region l = new Region();
             HBox.setHgrow(l, Priority.ALWAYS);
@@ -1118,9 +1120,9 @@ final class BlockpruefungFenster {
         if (l.isEmpty() && vonHand.isEmpty()) {
             info.setHeaderText(Tr.t("Keine Änderungen", "No changes"));
             info.setContentText(Tr.t("Es sind noch keine Änderungen für Schreiben übernommen. Block anklicken, in "
-                    + "„Was wäre wenn“ einstellen und „Änderungen für Schreiben übernehmen“ drücken; das geht für "
+                    + "„Was wäre wenn“ einstellen und „Änderungen für Fahrtrichtung … übernehmen“ drücken; das geht für "
                     + "beliebig viele Blöcke und beide Fahrtrichtungen.", "No changes have been taken over for "
-                    + "writing yet. Click a block, set it in “What if” and press “Use changes for writing”; this works "
+                    + "writing yet. Click a block, set it in “What if” and press “Use changes for direction …”; this works "
                     + "for any number of blocks and both directions."));
             info.showAndWait();
             return false;
@@ -1573,8 +1575,7 @@ final class BlockpruefungFenster {
                 reglerAufbauen();
                 block.aktualisieren();
             });
-            Button uebernehmenA = Oberflaeche.farbe(new Button("✔  " + Tr.t("Änderungen für Schreiben übernehmen",
-                    "Use changes for writing")), Oberflaeche.GELB);
+            Button uebernehmenA = Oberflaeche.farbe(new Button("✔  " + richtungKnopf(nachNext)), Oberflaeche.GELB);
             uebernehmenA.setMaxWidth(Double.MAX_VALUE);
             uebernehmenA.setFont(Font.font(null, FontWeight.BOLD, 14));
             uebernehmenA.setPadding(new Insets(8, 12, 8, 12));
@@ -1582,7 +1583,7 @@ final class BlockpruefungFenster {
             inhalt.getChildren().addAll(feld(FELD_GELB, abschnitt(Tr.t("1. Blockparameter", "1. Block parameters")),
                     hervor(FELD_GELB_SATT, lStopp, skala(new MarkRegler(stopp))),
                     hervor(FELD_GELB_SATT, lGrenz, skala(new MarkRegler(grenz))), lInfo),
-                    Oberflaeche.linie3d(), uebernehmenA, new HBox(8, zurueck));
+                    Oberflaeche.linie3d(), uebernehmenA, new HBox(8, zurueck, zurBlockuebersicht()));
             Runnable rechnen = () -> {
                 double sv = stopp.getValue();
                 double gz = grenz.getValue();
@@ -1614,6 +1615,23 @@ final class BlockpruefungFenster {
             stopp.valueProperty().addListener((o, a, n) -> rechnen.run());
             grenz.valueProperty().addListener((o, a, n) -> rechnen.run());
             rechnen.run();
+        }
+
+        /**
+         * Knopf „Änderungen für Fahrtrichtung „…“ übernehmen“ (Anwender 16.12.2026); übernimmt die Werte dieser
+         * Fahrtrichtung in die Schreibliste der Verkehrsleitung.
+         */
+        private String richtungKnopf(boolean nachNext) {
+            return Tr.t("Änderungen für Fahrtrichtung „" + (nachNext ? "Nächste" : "Vorherige") + "“ übernehmen",
+                    "Use changes for direction “" + (nachNext ? "Next" : "Previous") + "”");
+        }
+
+        /** „Zurück zur Blockübersicht“: schließt „Was wäre wenn“, das Blockfenster bleibt offen. */
+        private Button zurBlockuebersicht() {
+            Button b = Oberflaeche.farbe(new Button("←  " + Tr.t("Zurück zur Blockübersicht", "Back to block view")),
+                    Oberflaeche.ROSA);
+            b.setOnAction(e -> stage.close());
+            return b;
         }
 
         /** Warum in dieser Richtung nicht gerechnet wird. */
@@ -1859,8 +1877,7 @@ final class BlockpruefungFenster {
                     Oberflaeche.TUERKIS);
             pdf.setMaxWidth(Double.MAX_VALUE);
             // Anwender 15.12.2026: großer durchgehender Knopf; erst damit gehen die Änderungen in die Schreibliste
-            Button uebernehmen = Oberflaeche.farbe(new Button("✔  " + Tr.t("Änderungen für Schreiben übernehmen",
-                    "Use changes for writing")), Oberflaeche.GELB);
+            Button uebernehmen = Oberflaeche.farbe(new Button("✔  " + richtungKnopf(nachNext)), Oberflaeche.GELB);
             uebernehmen.setMaxWidth(Double.MAX_VALUE);
             uebernehmen.setFont(Font.font(null, FontWeight.BOLD, 14));
             uebernehmen.setPadding(new Insets(8, 12, 8, 12));
@@ -1942,7 +1959,7 @@ final class BlockpruefungFenster {
                     lVerz, skala(mVerz), lBesch, lReak, skala(mReak), lokZeile, lOffset, offsetFehler),
                     // Anwender 15.12.2026: „Ergebnis“ und „In iTrain ändern“ entfallen (stehen im PDF und in der
                     // Schreibliste); mehr Platz für die Regler
-                    Oberflaeche.linie3d(), lEmpf, uebernehmen, pdf, new HBox(8, empfehlung, aktual, zurueck));
+                    Oberflaeche.linie3d(), lEmpf, uebernehmen, pdf, new HBox(8, empfehlung, aktual, zurueck, zurBlockuebersicht()));
 
             boolean[] still = {false};
             // Rechnung mit beliebigen Werten (für die Regler und für „Empfehlungen“)
