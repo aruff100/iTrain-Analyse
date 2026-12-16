@@ -807,7 +807,13 @@ final class BlockpruefungFenster {
             Region l = new Region();
             HBox.setHgrow(l, Priority.ALWAYS);
             // Geschrieben wird gesammelt aus der Verkehrsleitung (Anwender 15.12.2026); hier steht, was übernommen ist
-            HBox knoepfe = new HBox(8, l, zu);
+            Button zuMit = Oberflaeche.farbe(new Button("✔  " + Tr.t("Änderungen übernehmen und zurück zur "
+                    + "Verkehrsleitung", "Use changes and back to traffic control")), Oberflaeche.GELB);
+            zuMit.setOnAction(e -> {
+                allesUebernehmen();
+                stage.close();
+            });
+            HBox knoepfe = new HBox(8, l, zuMit, zu);
             // Zug wählen, der in diesem Block halten soll (Anwender 15.12.2026)
             javafx.scene.control.ComboBox<String> zugBox = zugAuswahl(zug);
             zugBox.setOnAction(e -> {
@@ -852,6 +858,22 @@ final class BlockpruefungFenster {
         }
 
         final Label titel = new Label();
+        /** Zuletzt in „Was wäre wenn“ eingestellte Änderungen je Fahrtrichtung, noch nicht übernommen. */
+        final Map<String, Uebernahme> ausstehend = new LinkedHashMap<>();
+
+        /** Übernimmt alle in „Was wäre wenn“ eingestellten Änderungen dieses Blocks (Anwender 16.12.2026). */
+        int allesUebernehmen() {
+            int n = 0;
+            for (Uebernahme u : ausstehend.values()) {
+                if (u.l().isEmpty() && u.vonHand().isEmpty()) {
+                    continue;   // nichts eingestellt: frühere Übernahmen bleiben, wie sie sind
+                }
+                uebernehmen(this, u.richtung(), u.l(), u.vonHand());
+                n += u.l().size();
+            }
+            ausstehend.clear();
+            return n;
+        }
         /** Beim Öffnen „funktioniert so nicht“: wird es durch Änderungen gut, steht „so funktioniert es“. */
         boolean warDefekt;
 
@@ -1854,6 +1876,8 @@ final class BlockpruefungFenster {
                 }
                 aendern.setText(l2.isEmpty() ? Tr.t("nichts (Werte der Datei)", "nothing (values of the file)")
                         : Tr.t("Im Block ", "In block ") + block.name + ", " + seite + ":\n" + String.join("\n", l2));
+                block.ausstehend.put("aus" + s, new Uebernahme(block.name, "aus" + s, ausfahrtAuftraege(block, s),
+                        List.of()));
                 block.aktualisieren();
             };
             stopp.valueProperty().addListener((o, a, n) -> rechnen.run());
@@ -2324,6 +2348,9 @@ final class BlockpruefungFenster {
                 letzteAuftraege = schreibauftraege(basis, f, n, vorblock, vorHe, v.getValue(), grenzDatei,
                         grenz.getValue(), weichenWahl, vorSignalF, vorEnde, vonHand);
                 letzteVonHand = vonHand;
+                // Für „Änderungen übernehmen und zurück zur Verkehrsleitung“ im Blockfenster (Anwender 16.12.2026)
+                block.ausstehend.put(nachNext ? "next" : "prev", new Uebernahme(block.name, nachNext ? "next" : "prev",
+                        new ArrayList<>(letzteAuftraege), new ArrayList<>(vonHand)));
                 letzteWeichen = weichenWahl;
                 letzteVorblock = vorblock;
                 letzteVorAlt = vorHe;
