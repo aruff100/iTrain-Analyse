@@ -168,7 +168,9 @@ final class BlockpruefungFenster {
         if (b == null || "turnout".equals(b.typ) || BlockplanAnsicht.unveraenderlich(b)) {
             return null;
         }
-        if (blockFehler.contains(block) || richtungsFehler.contains(block + "|" + s)) {
+        // Ein Fehler der Kurzprüfung zu dieser Fahrtrichtung gilt für den Stand der Datei; mit übernommenen
+        // Änderungen zählt die neue Rechnung
+        if (blockFehler.contains(block) || richtungsFehler.contains(block + "|" + s) && !uebernommen(block, s)) {
             return DREIECK_FEHLER;
         }
         Bremsweg.Richtung r = erg.richtungen(block).stream().filter(x -> x.nachNext() == nachNext).findFirst()
@@ -787,13 +789,9 @@ final class BlockpruefungFenster {
         }
 
         void zeigen(int nr) {
-            Label titel = new Label(name + (b.laenge <= 0 ? "" : String.format(Locale.GERMANY, "  –  %.1f cm",
-                    b.laenge)) + (defekt.contains(name) ? "  –  " + Tr.t("funktioniert so nicht", "does not work like this")
-                    : ""));
+            warDefekt = defekt.contains(name);
             titel.setFont(Font.font(null, FontWeight.BOLD, 14));
-            if (defekt.contains(name)) {
-                titel.setTextFill(Color.web("#c62828"));
-            }
+            titelAktualisieren();
             text.setEditable(false);
             text.setWrapText(true);
             text.setPrefRowCount(8);
@@ -853,6 +851,37 @@ final class BlockpruefungFenster {
             stage.show();
         }
 
+        final Label titel = new Label();
+        /** Beim Öffnen „funktioniert so nicht“: wird es durch Änderungen gut, steht „so funktioniert es“. */
+        boolean warDefekt;
+
+        /** Überschrift nach dem aktuellen Stand (Regler, übernommene Änderungen). */
+        void titelAktualisieren() {
+            boolean schlecht = blockFehler.contains(name);
+            for (int i = 0; i < 2; i++) {
+                int sIdx = i == 0 ? 1 : 0;
+                Bremsweg.Fall f = aktuell[i];
+                if (f != null) {
+                    schlecht |= schwere(f) >= 3 || f.stoppVomAnfang();
+                    schlecht |= richtungsFehler.contains(name + "|" + sIdx) && !uebernommen(name, sIdx)
+                            && f == original[i];
+                } else if (DREIECK_FEHLER.equals(richtungsFarbe(name, sIdx))) {
+                    schlecht = true;
+                }
+            }
+            String basis = name + (b.laenge <= 0 ? "" : String.format(Locale.GERMANY, "  –  %.1f cm", b.laenge));
+            if (schlecht) {
+                titel.setText(basis + "  –  " + Tr.t("funktioniert so nicht", "does not work like this"));
+                titel.setTextFill(Color.web("#c62828"));
+            } else if (warDefekt) {
+                titel.setText(basis + "  –  " + Tr.t("so funktioniert es", "this works"));
+                titel.setTextFill(Color.web("#2e7d32"));
+            } else {
+                titel.setText(basis);
+                titel.setTextFill(Einstellungen.dunkel() ? Color.web("#e0e0e0") : Color.web("#1a1a1a"));
+            }
+        }
+
         /** Knöpfe über der Grafik („Was wäre wenn“ je Richtung, „Details“ je Balken), nach jedem Zeichnen neu. */
         final javafx.scene.layout.Pane ueber = new javafx.scene.layout.Pane();
 
@@ -860,6 +889,7 @@ final class BlockpruefungFenster {
         void aktualisieren() {
             BlockAnzeiger.zeichnen(canvas.getGraphicsContext2D(), b, aktuell[0], aktuell[1], grenz, nur, ausfahrt(),
                     gespiegelt(), stoppVor);
+            titelAktualisieren();
             ueber.getChildren().clear();
             for (BlockAnzeiger.Knopf k : new ArrayList<>(BlockAnzeiger.KNOEPFE)) {
                 int idx = k.s() == 1 ? 0 : 1;
@@ -1022,6 +1052,17 @@ final class BlockpruefungFenster {
     private void uebernahmenGeaendert() {
         wurzelGeaendert = null;
         ergGeaendert.clear();
+        // Verkehrsleitung und Überschriften der Blockfenster nach dem neuen Stand (Anwender 16.12.2026: nach dem
+        // Einstellen muss „so funktioniert es“ kommen, nicht weiter „funktioniert so nicht“)
+        erg = ergebnis(zugWahl);
+        defekteBloecke();
+        new ArrayList<>(offen.values()).forEach(BlockFenster::titelAktualisieren);
+    }
+
+    /** Für diese Fahrtrichtung (s wie positionen: 1 = nach „Nächste“) sind Änderungen übernommen. */
+    private boolean uebernommen(String block, int s) {
+        return uebernahmen.containsKey(block + "|" + (s == 1 ? "next" : "prev"))
+                || uebernahmen.containsKey(block + "|aus" + s);
     }
 
     /** Namen aller gerechneten Züge (aus der Rechnung „alle Züge“), alphabetisch. */
