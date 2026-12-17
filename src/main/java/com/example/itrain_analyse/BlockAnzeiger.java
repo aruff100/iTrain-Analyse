@@ -409,9 +409,10 @@ public final class BlockAnzeiger {
                     + "Stopp-Position ohne Bedeutung.", "Stopping not allowed in this direction (block option): no stop, "
                     + "braking distance and stop position do not apply.");
         } else if (b.optionen.contains("hidden")) {
-            hinweis += "  " + Tr.t("Versteckt: iTrain senkt hier die Massesimulation stark, der Bremsweg ist "
-                    + "kürzer als gerechnet – auf der Anlage nachmessen.", "Hidden: iTrain lowers the inertia simulation "
-                    + "considerably here, the braking distance is shorter than calculated – measure on the layout.");
+            // Anwender 17.12.2026: an Andres Anlage (iTrain 6.0.5) ohne messbare Wirkung auf Anfahren und Bremsen
+            hinweis += "  " + Tr.t("Versteckt: laut Handbuch senkt iTrain hier die Massesimulation; ob das wirkt, "
+                    + "auf der Anlage nachmessen.", "Hidden: according to the manual iTrain lowers the inertia simulation "
+                    + "here; measure on the layout whether it has an effect.");
         }
         g.setFill(schrift);
         g.setTextAlign(TextAlignment.LEFT);
