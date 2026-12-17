@@ -454,6 +454,10 @@ public final class Bremsweg {
                 if (!nachNext && "single".equals(b.richtung)) {
                     continue;
                 }
+                // Halten in dieser Richtung nicht erlaubt: kein Halt, also keine Rechnung (Anwender 17.12.2026)
+                if (b.keinHalt[nachNext ? 1 : 0]) {
+                    continue;
+                }
                 Seite einfahrt = nachNext ? Seite.PREV : Seite.NEXT;
                 Seite ausfahrt = einfahrt.andere();
                 // Vorblöcke an der Einfahrseite; der ungünstigste (schnellste) zählt

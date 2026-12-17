@@ -33,6 +33,15 @@ import javafx.stage.Window;
  */
 final class MessDialog {
 
+    /**
+     * Was das Blockfenster mitgibt: Zeichnung der Fahrtrichtung, aktuelle Rechnung, Bahnsteig dieser Richtung und
+     * das Übernehmen einer neuen Stopp-Position (Wert wie in iTrain).
+     */
+    record Zusatz(java.util.function.Consumer<javafx.scene.canvas.GraphicsContext> zeichner,
+                  java.util.function.Supplier<Bremsweg.Fall> fall, Bremsweg.Bahnsteig bahnsteig,
+                  java.util.function.Consumer<Double> stoppUebernehmen) {
+    }
+
     static final String HOST = "xtcRechner";
     static final String PORT = "xtcPort";
 
@@ -57,18 +66,19 @@ final class MessDialog {
             Oberflaeche.ROSA);
     private XtcMessung lauf;
     private Bremsmessung letzte;
-    /** Zeichnet die Fahrtrichtung wie im Blockfenster (für das Handy); null = kein Bild. */
-    private final java.util.function.Consumer<javafx.scene.canvas.GraphicsContext> zeichner;
+    private final Zusatz zusatz;
+    private final Button stoppKnopf = Oberflaeche.farbe(new Button(), Oberflaeche.GELB);
     /** Vorige gültige Messung, falls eine laufende abbricht (die laufende liegt live in der Ablage). */
     private Bremsmessung vorher;
     private volatile byte[] bildCache;
     private volatile long bildZeit;
+    private volatile byte[] zoomCache;
+    private volatile long zoomZeit;
     private long letzteAnzeige;
 
     private MessDialog(Window owner, String block, double laenge, boolean nachNext, String zugVorschlag,
-                       Runnable nachMessung,
-                       java.util.function.Consumer<javafx.scene.canvas.GraphicsContext> zeichner) {
-        this.zeichner = zeichner;
+                       Runnable nachMessung, Zusatz zusatz) {
+        this.zusatz = zusatz == null ? new Zusatz(null, () -> null, null, null) : zusatz;
         this.block = block;
         this.laenge = laenge;
         this.nachNext = nachNext;
@@ -141,7 +151,10 @@ final class MessDialog {
         HBox zeileMess = new HBox(8, new Label(Tr.t("Gemessen: Zugspitze", "Measured: train front")), gemessenFeld,
                 new Label(Tr.t("cm vor dem Blockende", "cm before the block end")), uebernehmen);
         zeileMess.setAlignment(Pos.CENTER_LEFT);
-        messBereich.getChildren().addAll(sollText, zeileMess);
+        stoppKnopf.setOnAction(e -> stoppUebernehmen());
+        stoppKnopf.setVisible(false);
+        stoppKnopf.setManaged(false);
+        messBereich.getChildren().addAll(sollText, zeileMess, stoppKnopf);
         messBereich.setVisible(false);
         messBereich.setManaged(false);
 
@@ -156,7 +169,7 @@ final class MessDialog {
         adresse.setMaxWidth(190);
         try {
             String url = MessWeb.starte();
-            MessWeb.verbinden(this::zustand, this::gemessen, this::bild);
+            MessWeb.verbinden(this::zustand, this::gemessen, this::bild, this::zoom, this::stoppUebernehmen);
             qr.setImage(qrBild(url, 180));
             adresse.setText(Tr.t("Auf dem Handy mitlesen und eintragen: ", "Follow and enter on the phone: ") + url);
         } catch (java.io.IOException ex) {
@@ -181,7 +194,7 @@ final class MessDialog {
             if (lauf != null) {
                 lauf.stoppe();
             }
-            MessWeb.verbinden(() -> null, v -> { }, null);
+            MessWeb.verbinden(() -> null, v -> { }, null, null, () -> { });
         });
         letzte = Bremsmessung.zu(block, nachNext ? 1 : 0);
         if (letzte != null) {
@@ -196,9 +209,8 @@ final class MessDialog {
     }
 
     static void zeige(Window owner, String block, double laenge, boolean nachNext, String zugVorschlag,
-                      Runnable nachMessung,
-                      java.util.function.Consumer<javafx.scene.canvas.GraphicsContext> zeichner) {
-        new MessDialog(owner, block, laenge, nachNext, zugVorschlag, nachMessung, zeichner).stage.show();
+                      Runnable nachMessung, Zusatz zusatz) {
+        new MessDialog(owner, block, laenge, nachNext, zugVorschlag, nachMessung, zusatz).stage.show();
     }
 
     /**
@@ -206,7 +218,7 @@ final class MessDialog {
      * Dreieck, Balken, Treppe). Wird auf dem JavaFX-Thread gezeichnet; höchstens alle 400 ms neu.
      */
     private byte[] bild() {
-        if (zeichner == null) {
+        if (zusatz.zeichner() == null) {
             return null;
         }
         if (bildCache != null && System.currentTimeMillis() - bildZeit < 400) {
@@ -217,8 +229,12 @@ final class MessDialog {
             try {
                 javafx.scene.canvas.Canvas c = new javafx.scene.canvas.Canvas(BlockAnzeiger.BREITE,
                         BlockAnzeiger.HOEHE_EINE);
-                zeichner.accept(c.getGraphicsContext2D());
-                javafx.scene.image.WritableImage img = c.snapshot(null, null);
+                zusatz.zeichner().accept(c.getGraphicsContext2D());
+                // Nur die Fahrtrichtung, ohne Blockangaben oben (Handy, Anwender 17.12.2026)
+                javafx.scene.SnapshotParameters sp = new javafx.scene.SnapshotParameters();
+                sp.setViewport(new javafx.geometry.Rectangle2D(0, 196, BlockAnzeiger.BREITE,
+                        BlockAnzeiger.HOEHE_EINE - 196));
+                javafx.scene.image.WritableImage img = c.snapshot(sp, null);
                 f.complete(png(img));
             } catch (RuntimeException ex) {
                 f.complete(null);
@@ -234,6 +250,49 @@ final class MessDialog {
         } catch (Exception ex) {
             return bildCache;
         }
+    }
+
+    /** Vergrößertes Bremsen für das Handy (Geschwindigkeit über Position); höchstens alle 400 ms neu. */
+    private byte[] zoom() {
+        if (zoomCache != null && System.currentTimeMillis() - zoomZeit < 400) {
+            return zoomCache;
+        }
+        java.util.concurrent.CompletableFuture<byte[]> f = new java.util.concurrent.CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                XtcMessung l = lauf;
+                Bremsmessung m = l != null && l.messung() != null ? l.messung() : letzte;
+                javafx.scene.canvas.Canvas c = new javafx.scene.canvas.Canvas(900, 520);
+                MessZoom.zeichnen(c.getGraphicsContext2D(), 900, 520, m, zusatz.fall().get(), laenge);
+                f.complete(png(c.snapshot(null, null)));
+            } catch (RuntimeException ex) {
+                f.complete(null);
+            }
+        });
+        try {
+            byte[] b = f.get(3, java.util.concurrent.TimeUnit.SECONDS);
+            if (b != null) {
+                zoomCache = b;
+                zoomZeit = System.currentTimeMillis();
+            }
+            return b;
+        } catch (Exception ex) {
+            return zoomCache;
+        }
+    }
+
+    /** Neue Stopp-Position aus der Messung übernehmen (in die Änderungen des Blockfensters). */
+    private void stoppUebernehmen() {
+        Bremsmessung b = letzte;
+        Double neu = b == null ? null : b.neueStoppPosition();
+        if (neu == null || zusatz.stoppUebernehmen() == null) {
+            return;
+        }
+        zusatz.stoppUebernehmen().accept(neu);
+        stoppKnopf.setText("✔ " + Tr.t("Stopp-Position ", "Stop position ") + Bremsmessung.z(neu)
+                + Tr.t(" cm vorgemerkt – im Blockfenster „Änderungen übernehmen“, dann erneut fahren und messen",
+                " cm noted – press “Apply changes” in the block window, then drive and measure again"));
+        stoppKnopf.setDisable(true);
     }
 
     private static byte[] png(javafx.scene.image.WritableImage img) {
@@ -317,6 +376,7 @@ final class MessDialog {
         bewertung.clear();
         vorher = Bremsmessung.zu(block, nachNext ? 1 : 0);
         lauf = new XtcMessung(zug, block, nachNext, laenge, m -> Platform.runLater(() -> anzeigen(m)));
+        lauf.bahnsteig = zusatz.bahnsteig();
         lauf.starte(host.getText(), portZahl());
         start.setDisable(true);
         abbrechen.setDisable(false);
@@ -360,9 +420,17 @@ final class MessDialog {
         Bremsmessung b = letzte;
         bewertung.setText(String.join("\n\n", b.bewertung()));
         if (b.abbruch == null && b.halt != null) {
-            sollText.setText(Tr.t("iTrain rechnet: Die Zugspitze steht ", "iTrain calculates: the front of the train "
-                    + "stands ") + Bremsmessung.z(b.haltVorEnde()) + Tr.t(" cm vor dem Blockende. Miss jetzt auf der "
-                    + "Anlage nach.", " cm before the block end. Now measure on the layout."));
+            sollText.setText(b.haltText() + "\n" + Tr.t("iTrain rechnet: Die Zugspitze steht ", "iTrain calculates: "
+                    + "the front of the train stands ") + Bremsmessung.z(b.haltVorEnde()) + Tr.t(" cm vor dem "
+                    + "Blockende. Miss jetzt auf der Anlage nach.", " cm before the block end. Now measure on the layout."));
+            Double neu = b.neueStoppPosition();
+            boolean zeigen = neu != null && zusatz.stoppUebernehmen() != null;
+            if (zeigen && !stoppKnopf.isDisabled()) {
+                stoppKnopf.setText(Tr.t("Stopp-Position übernehmen: ", "Apply stop position: ") + Bremsmessung.z(neu)
+                        + " cm");
+            }
+            stoppKnopf.setVisible(zeigen);
+            stoppKnopf.setManaged(zeigen);
             messBereich.setVisible(true);
             messBereich.setManaged(true);
             if (b.gemessenVorEnde != null) {
@@ -377,6 +445,7 @@ final class MessDialog {
             return;
         }
         b.gemessenVorEnde = v;
+        stoppKnopf.setDisable(false);
         gemessenFeld.setText(Bremsmessung.z(v));
         bewertungZeigen();
         nachMessung.run();
@@ -427,8 +496,16 @@ final class MessDialog {
         } else {
             phase = m.meldung();
         }
+        Double neu = b == null ? null : b.neueStoppPosition();
+        String stoppNeu = neu == null || zusatz.stoppUebernehmen() == null ? "" : stoppKnopf.isDisabled()
+                ? stoppKnopf.getText() : Tr.t("Stopp-Position übernehmen: ", "Apply stop position: ") + Bremsmessung.z(neu)
+                + " cm";
+        if (fertig) {
+            soll = b.haltText() + " " + soll;
+        }
         return new MessWeb.Zustand(Tr.t("Block ", "Block ") + block, text, t, soll, fertig,
-                b != null && b.gemessenVorEnde != null, b == null ? List.of() : b.bewertung(), phase, stufe, stufen);
+                b != null && b.gemessenVorEnde != null, b == null ? List.of() : b.bewertung(), phase, stufe, stufen,
+                stoppNeu);
     }
 
     /** QR-Code als Bild (schwarz auf weiß, mit Rand), wie in iTrain-Logistik. */

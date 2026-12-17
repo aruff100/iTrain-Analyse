@@ -43,9 +43,14 @@ public final class XtcMessung {
     private double ist;
     private double soll;
     private Double pos;
+    /** Zuglänge laut iTrain (cm), aus der ersten Antwort; gekoppelte Züge zählen mit. */
+    private Double zugLaenge;
     private long t0;
     private long tPos = -1000;
     private final List<Double> schritte = new ArrayList<>();
+
+    /** Bahnsteig dieser Fahrtrichtung oder null; damit erkennt die Messung einen Halt am Bahnsteig. */
+    public Bremsweg.Bahnsteig bahnsteig;
 
     public XtcMessung(String zug, String block, boolean nachNext, double laenge, Consumer<XtcMessung> aufAenderung) {
         this.zug = zug;
@@ -181,6 +186,12 @@ public final class XtcMessung {
         }
         // Erste Antwort mit dem ganzen Zustand: der Block darin ist keine Einfahrt
         boolean zustand = zeile.contains("<train name=");
+        if (zustand) {
+            Matcher lm = Pattern.compile("<train name=\"[^\"]*\" length=\"([\\d.]+)\"").matcher(zeile);
+            if (lm.find()) {
+                zugLaenge = zahl(lm.group(1));
+            }
+        }
         Matcher m = TEIL.matcher(zeile);
         boolean geaendert = false;
         while (m.find() && stand != Stand.FERTIG) {
@@ -250,6 +261,8 @@ public final class XtcMessung {
             }
             messung = new Bremsmessung(zug, block, nachNext, laenge, stopp);
             messung.einfahrt = ist;
+            messung.zugLaenge = zugLaenge;
+            messung.bahnsteig = bahnsteig;
             t0 = t;
             // iTrain schickt die erste Position im neuen Block kurz vor der Blockmeldung
             if (pos == null || t - tPos > 100) {

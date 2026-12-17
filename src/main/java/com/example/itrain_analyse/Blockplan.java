@@ -168,6 +168,10 @@ public final class Blockplan {
         public final Double[][] positionen = new Double[2][];
         public String polaritaet = "";
         public String beschreibung = "";
+        /** Blockoptionen aus &lt;options&gt; (z. B. hidden, short, electrified; Anwender 17.12.2026). */
+        public final Set<String> optionen = new LinkedHashSet<>();
+        /** Halten in dieser Fahrtrichtung nicht erlaubt (nostop="true" an &lt;prev&gt;/&lt;next&gt;); Index 0 = prev, 1 = next. */
+        public final boolean[] keinHalt = new boolean[2];
         /** Lage je Gleisbild-Titel. */
         public final Map<String, Lage> lagen = new LinkedHashMap<>();
 

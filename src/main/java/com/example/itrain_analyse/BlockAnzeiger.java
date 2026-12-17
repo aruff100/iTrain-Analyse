@@ -310,11 +310,11 @@ public final class BlockAnzeiger {
         // Bremsweg und Stopp je Fahrtrichtung, jeweils durch eine 3D-Linie von der Blockangabe getrennt
         if (nur != 0) {
             richtung(g, b, 1, Tr.tr(spiegel ? "← Fahrt nach „Nächste“" : "Fahrt nach „Nächste“ →"), 264, x0, x1, mass, laenge, schrift, nachNext,
-                    ausfahrt != null && ausfahrt[1], grenzWert(b, grenz, 1));
+                    ausfahrt != null && ausfahrt[1] || b.keinHalt[1], grenzWert(b, grenz, 1));
         }
         if (nur != 1) {
             richtung(g, b, 0, Tr.tr(spiegel ? "Fahrt nach „Vorherige“ →" : "← Fahrt nach „Vorherige“"), nur == 0 ? 264 : 590, x0, x1, mass, laenge, schrift,
-                    nachPrev, ausfahrt != null && ausfahrt[0], grenzWert(b, grenz, 0));
+                    nachPrev, ausfahrt != null && ausfahrt[0] || b.keinHalt[0], grenzWert(b, grenz, 0));
         }
         // „Was wäre wenn“ unten mittig in jedem Richtungsfeld, wo kein Vergleich gezeichnet wurde (Stumpfgleis)
         for (int sk : new int[]{1, 0}) {
@@ -402,6 +402,16 @@ public final class BlockAnzeiger {
         if (nurAusfahrt) {
             hinweis = Tr.tr("Nur Ausfahrt (Stumpfgleis): Bremsweg ohne Bedeutung; Stopp-Position und Grenzzeichen gelten "
                     + "(z. B. Halt vor rotem Signal).");
+        }
+        // Anwender 17.12.2026: Blockoptionen „nicht halten“ und „Versteckt“
+        if (b.keinHalt[s]) {
+            hinweis = Tr.t("Halten in dieser Richtung nicht erlaubt (Blockoption): kein Halt, Bremsweg und "
+                    + "Stopp-Position ohne Bedeutung.", "Stopping not allowed in this direction (block option): no stop, "
+                    + "braking distance and stop position do not apply.");
+        } else if (b.optionen.contains("hidden")) {
+            hinweis += "  " + Tr.t("Versteckt: iTrain senkt hier die Massesimulation stark, der Bremsweg ist "
+                    + "kürzer als gerechnet – auf der Anlage nachmessen.", "Hidden: iTrain lowers the inertia simulation "
+                    + "considerably here, the braking distance is shorter than calculated – measure on the layout.");
         }
         g.setFill(schrift);
         g.setTextAlign(TextAlignment.LEFT);

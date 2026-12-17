@@ -60,4 +60,25 @@ class XtcMessungTest {
         assertEquals(55.0, m.stoppAbEinfahrt, 0.01);
         assertTrue(m.bremsStufen().size() > 30);
     }
+
+    @Test
+    void br221HaltAmBahnsteigErkannt() throws Exception {
+        // Gleis 3: Bahnsteig 10 cm, 41 cm lang, Mitte 20,5 cm ab Bahnsteiganfang; BR 221_N 11 cm lang
+        XtcMessung x = new XtcMessung("BR 221_N", "Gleis 3", true, 61, null);
+        x.bahnsteig = new Bremsweg.Bahnsteig(10, 41, 20.5);
+        Bremsmessung m = abspielen("br221.log", x).messung();
+        assertEquals(11.0, m.zugLaenge, 0.01);
+        assertEquals(36.0, m.bahnsteigHalt(), 0.01);
+        assertEquals(Bremsmessung.HaltArt.BAHNSTEIG, m.haltArt());
+        m.gemessenVorEnde = 23.0;
+        assertNull(m.neueStoppPosition(), "am Bahnsteig wirkt die Stopp-Position nicht");
+    }
+
+    @Test
+    void neueStoppPositionAnDerStoppPosition() throws Exception {
+        Bremsmessung m = new Bremsmessung("Z", "B", true, 61, 55.0);
+        m.halt = 55.0;
+        m.gemessenVorEnde = 3.5;   // iTrain: 6 cm vor dem Ende, gemessen 3,5 → 2,5 cm zu weit
+        assertEquals(-8.5, m.neueStoppPosition(), 0.01);
+    }
 }

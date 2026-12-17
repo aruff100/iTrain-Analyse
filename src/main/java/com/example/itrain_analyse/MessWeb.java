@@ -20,7 +20,7 @@ final class MessWeb {
 
     /** Zustand für die Seite: Überschrift, Meldung, Tempo, Position, Sollwert, Bewertung; fertig = gehalten. */
     record Zustand(String titel, String meldung, String tempo, String soll, boolean fertig, boolean gemessen,
-                   List<String> bewertung, String phase, String stufe, List<String> stufen) {
+                   List<String> bewertung, String phase, String stufe, List<String> stufen, String stoppNeu) {
     }
 
     static final int PORT_VORGABE = 8095;
@@ -29,14 +29,19 @@ final class MessWeb {
     private static volatile Supplier<Zustand> zustand = () -> null;
     private static volatile Consumer<Double> gemessen = v -> { };
     private static volatile Supplier<byte[]> bild = () -> null;
+    private static volatile Supplier<byte[]> zoom = () -> null;
+    private static volatile Runnable stopp = () -> { };
 
     private MessWeb() {
     }
 
-    static synchronized void verbinden(Supplier<Zustand> z, Consumer<Double> g, Supplier<byte[]> b) {
+    static synchronized void verbinden(Supplier<Zustand> z, Consumer<Double> g, Supplier<byte[]> b,
+                                       Supplier<byte[]> zm, Runnable st) {
         zustand = z;
         gemessen = g;
         bild = b == null ? () -> null : b;
+        zoom = zm == null ? () -> null : zm;
+        stopp = st == null ? () -> { } : st;
     }
 
     /** Startet den Server (Vorgabeport, sonst ein freier); liefert die Adresse für den QR-Code. */
@@ -85,8 +90,11 @@ final class MessWeb {
     private static void anfrage(HttpExchange ex) throws IOException {
         String pfad = ex.getRequestURI().getPath();
         try {
-            if (pfad.equals("/bild.png")) {
-                byte[] b = bild.get();
+            if (pfad.equals("/stopp")) {
+                javafx.application.Platform.runLater(stopp);
+                senden(ex, 200, "text/plain", "ok");
+            } else if (pfad.equals("/bild.png") || pfad.equals("/zoom.png")) {
+                byte[] b = pfad.equals("/zoom.png") ? zoom.get() : bild.get();
                 if (b == null) {
                     senden(ex, 404, "text/plain", "");
                 } else {
@@ -145,11 +153,11 @@ final class MessWeb {
                 .append(",\"eingabe\":").append(q(Tr.t("Abstand Zugspitze – Blockende (cm)",
                         "Distance train front – block end (cm)")))
                 .append(",\"knopf\":").append(q(Tr.t("Übernehmen", "Apply")))
+                .append(",\"stoppNeu\":").append(q(z.stoppNeu()))
                 .append(",\"phase\":").append(q(z.phase())).append(",\"stufe\":").append(q(z.stufe()))
-                .append(",\"quer\":").append(q(Tr.t("Bitte das Handy quer halten", "Please hold the phone in landscape")))
-                .append(",\"querText\":").append(q(Tr.t("Die Anzeige zeigt den Block wie im Programm und braucht die "
-                        + "ganze Breite.", "The display shows the block as in the program and needs the full width.")))
-                .append(",\"vollbild\":").append(q(Tr.t("Vollbild", "Full screen")))
+                .append(",\"hz\":").append(q(Tr.t("Bremsen vergrößert – mit zwei Fingern zoomen",
+                        "Braking enlarged – pinch to zoom")))
+                .append(",\"hb\":").append(q(Tr.t("Fahrtrichtung wie im Blockfenster", "Direction as in the block window")))
                 .append(",\"stufen\":[");
         for (int i = 0; i < z.stufen().size(); i++) {
             sb.append(i > 0 ? "," : "").append(q(z.stufen().get(i)));
@@ -183,66 +191,60 @@ final class MessWeb {
         return sb.append('"').toString();
     }
 
+    /**
+     * Handy-Seite hochkant (Anwender 17.12.2026: läuft so in jedem Browser, auch mit großen Adress- und Bedienleisten):
+     * oben Phase und Stufen, darunter das vergrößerte Bremsen, dann die Fahrtrichtung wie im Blockfenster und das
+     * Nachmessen. Die Seite lässt sich scrollen und mit zwei Fingern zoomen.
+     */
     private static final String SEITE = """
             <!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
             <title>%TITEL%</title>
             <style>
-            html,body{margin:0;height:100%;background:#fbfbfb;font-family:system-ui,sans-serif;color:#1a1a1a;overflow:hidden}
-            #quer{position:fixed;inset:0;background:#1f2933;color:#fff;display:none;flex-direction:column;
-              align-items:center;justify-content:center;text-align:center;padding:24px;z-index:9}
-            #quer .s{font-size:64px;animation:dreh 2s infinite}
-            @keyframes dreh{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
-            #quer h2{margin:16px 0 8px} #quer p{opacity:.8;max-width:320px}
-            @media (orientation:portrait){#quer{display:flex}}
-            #buehne{position:relative;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
-            #bild{max-width:100vw;max-height:100vh;display:block}
-            #info{position:absolute;top:6px;left:6px;right:6px;background:rgba(20,26,34,.82);color:#fff;border-radius:10px;
-              padding:8px 12px}
+            body{margin:0;background:#fbfbfb;font-family:system-ui,sans-serif;color:#1a1a1a}
+            #kopf{position:sticky;top:0;z-index:2;background:#1f2933;color:#fff;padding:8px 12px}
             #phase{font-size:15px;font-weight:600}
-            #stufe{font-size:30px;font-weight:800;color:#ffb27a;white-space:nowrap}
-            #stufen{font:11px ui-monospace,monospace;line-height:1.3;opacity:.9;white-space:pre}
-            #mess{display:none;margin-top:6px;border-top:1px solid #fff4;padding-top:6px;font-size:14px}
-            #mess input{font-size:18px;width:90px;padding:4px} #mess button{font-size:16px;padding:6px 14px;border:0;
-              border-radius:8px;background:#d6efc7;color:#1a1a1a} #bew{font-size:12px;margin-top:4px;opacity:.9}
-            #voll{position:absolute;right:8px;bottom:8px;font-size:13px;padding:6px 10px;border:0;border-radius:8px;
-              background:#cfe2f7}
+            #stufe{font-size:28px;font-weight:800;color:#ffb27a}
+            #stufen{font:11px ui-monospace,monospace;line-height:1.3;opacity:.9;white-space:pre;overflow-x:auto}
+            img{width:100%;display:block}
+            .k{background:#fff;margin:8px;border-radius:10px;padding:10px;box-shadow:0 1px 3px #0002}
+            #mess{display:none} input{font-size:20px;width:110px;padding:6px}
+            button{font-size:17px;padding:8px 14px;border:0;border-radius:8px;background:#d6efc7;color:#1a1a1a;margin:4px 0}
+            #stoppK{background:#fbe8a6;display:none}
+            #bew{font-size:13px} #bew li{margin:4px 0}
+            .h{font-size:12px;color:#5f6670;margin:8px 10px 2px}
             </style></head><body>
-            <div id="quer"><div class="s">📱</div><h2 id="querT"></h2><p id="querP"></p></div>
-            <div id="buehne"><img id="bild" alt="">
-              <div id="info">
-                <div style="display:flex;gap:14px;align-items:flex-start">
-                  <div style="flex:1"><div id="phase"></div><div id="stufen"></div></div><div id="stufe"></div>
-                </div>
-                <div id="mess"><div id="soll"></div>
-                  <label id="eingabe" for="wert"></label> <input id="wert" inputmode="decimal">
-                  <button id="knopf" onclick="senden()"></button><div id="bew"></div></div>
-              </div>
-              <button id="voll" onclick="vollbild()"></button>
-            </div>
+            <div id="kopf"><div id="phase"></div><div id="stufe"></div><div id="stufen"></div></div>
+            <div class="k" id="mess"><div id="soll"></div>
+              <label id="eingabe" for="wert"></label><br><input id="wert" inputmode="decimal">
+              <button id="knopf" onclick="senden()"></button><br><button id="stoppK" onclick="stopp()"></button></div>
+            <div class="h" id="hz"></div><img id="zoom" alt="">
+            <div class="h" id="hb"></div><img id="bild" alt="">
+            <div class="k" id="bewK" style="display:none"><ul id="bew"></ul></div>
             <script>
             function el(i){return document.getElementById(i)}
-            let n=0,laed=false;
-            function bild(){ if(laed)return; laed=true; const i=new Image();
-              i.onload=()=>{el('bild').src=i.src;laed=false}; i.onerror=()=>{laed=false}; i.src='/bild.png?n='+(n++); }
+            let n=0;const laedt={};
+            function lade(id,url){ if(laedt[id])return; laedt[id]=1; const i=new Image();
+              i.onload=()=>{el(id).src=i.src;laedt[id]=0}; i.onerror=()=>{laedt[id]=0}; i.src=url+'?n='+(n++); }
             async function holen(){
               try{
                 const z=await (await fetch('/zustand',{cache:'no-store'})).json();
-                el('querT').textContent=z.quer||''; el('querP').textContent=z.querText||'';
-                el('voll').textContent=z.vollbild||'';
                 el('phase').textContent=(z.titel?z.titel+' – ':'')+(z.phase||z.meldung||'');
-                el('stufe').textContent=z.stufe||z.tempo||'';
-                const st=z.stufen||[]; el('stufen').textContent=st.slice(z.fertig?-2:-5).join('\\n');
+                el('stufe').textContent=z.stufe||'';
+                el('stufen').textContent=(z.stufen||[]).slice(-5).join('\\n');
                 el('soll').textContent=z.soll||''; el('eingabe').textContent=z.eingabe||''; el('knopf').textContent=z.knopf||'';
                 el('mess').style.display=z.fertig?'block':'none';
-                el('bew').textContent=(z.bewertung||[]).join(' ');
+                el('stoppK').textContent=z.stoppNeu||''; el('stoppK').style.display=z.stoppNeu?'inline-block':'none';
+                el('hz').textContent=z.hz||''; el('hb').textContent=z.hb||'';
+                const l=el('bew'); l.innerHTML='';
+                (z.bewertung||[]).forEach(t=>{const li=document.createElement('li');li.textContent=t;l.appendChild(li)});
+                el('bewK').style.display=(z.bewertung||[]).length?'block':'none';
               }catch(e){}
-              bild();
+              lade('zoom','/zoom.png'); lade('bild','/bild.png');
             }
-            async function vollbild(){ try{ await document.documentElement.requestFullscreen();
-              await screen.orientation.lock('landscape'); }catch(e){} }
             async function senden(){ const w=el('wert').value; if(!w)return;
               await fetch('/gemessen?wert='+encodeURIComponent(w),{cache:'no-store'}); holen(); }
+            async function stopp(){ await fetch('/stopp',{cache:'no-store'}); holen(); }
             setInterval(holen,700); holen();
             </script></body></html>
             """;

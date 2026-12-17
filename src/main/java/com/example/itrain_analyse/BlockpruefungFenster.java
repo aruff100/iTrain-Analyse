@@ -179,7 +179,7 @@ final class BlockpruefungFenster {
             int sw = schwere(r.schlechtester());
             return sw >= 3 ? DREIECK_FEHLER : sw >= 1 ? DREIECK_AENDERN : DREIECK_OK;
         }
-        if (!nachNext && "single".equals(b.richtung)) {
+        if (!nachNext && "single".equals(b.richtung) || b.keinHalt[s]) {
             return null;
         }
         // Stumpfgleis, nur Ausfahrt: Stopp-Position und Grenzzeichen gelten trotzdem
@@ -979,11 +979,28 @@ final class BlockpruefungFenster {
                     kb = Oberflaeche.farbe(new Button("📏  " + Tr.t("Auf der Anlage nachmessen", "Measure on the layout")),
                             Oberflaeche.GRUEN);
                     int sK = k.s();
+                    int iK = sK == 1 ? 0 : 1;
+                    String seiteK = sK == 1 ? "next" : "prev";
                     kb.setOnAction(e -> MessDialog.zeige(stage, name, b.laenge, sK == 1, zug, () -> {
                         aktualisieren();
                         text.setText(befundeText(this, false));
-                    }, g -> BlockAnzeiger.zeichnen(g, b, aktuell[0], aktuell[1], grenz, sK, ausfahrt(), gespiegelt(),
-                            stoppVor)));
+                    }, new MessDialog.Zusatz(
+                            g -> BlockAnzeiger.zeichnen(g, b, aktuell[0], aktuell[1], grenz, sK, ausfahrt(), gespiegelt(),
+                                    stoppVor),
+                            () -> aktuell[iK],
+                            aktuell[iK] == null ? null : aktuell[iK].e().bahnsteig(),
+                            neu -> {
+                                // Anwender 17.12.2026: Stopp-Position aus der Messung, wie eine Übernahme aus
+                                // „Was wäre wenn“ vorgemerkt
+                                String richt = sK == 1 ? Tr.t("„Nächste“", "“Next”") : Tr.t("„Vorherige“", "“Previous”");
+                                ausstehend.put("mess" + sK, new Uebernahme(name, seiteK, new ArrayList<>(List.of(
+                                        new TcdSchreiber.Aenderung(TcdSchreiber.Art.BLOCK_POSITION, name, seiteK, "stop",
+                                                neu, Tr.t("Block ", "Block ") + name + Tr.t(", Richtung ", ", direction ")
+                                                + richt + ": " + Tr.t("Stopp-Position ", "stop position ") + cm(neu)
+                                                + Tr.t(" (aus Messung)", " (from measurement)")))), new ArrayList<>()));
+                                aktualisieren();
+                                text.setText(befundeText(this, false));
+                            })));
                     kb.setFont(Font.font(11));
                     kb.setPadding(new Insets(2, 10, 2, 10));
                     Button www = wwwKnopf.get(idx);

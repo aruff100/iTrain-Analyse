@@ -98,6 +98,16 @@ public final class BlockplanLeser {
                         block.positionen[s == Seite.PREV ? 0 : 1] = new Double[]{wert(pos, "clearance"),
                                 wert(pos, "brake"), wert(pos, "stop")};
                     }
+                    // Anwender 17.12.2026: „nicht halten“ je Fahrtrichtung
+                    block.keinHalt[s == Seite.PREV ? 0 : 1] = sx != null && "true".equals(sx.getAttribute("nostop"));
+                }
+                XmlNode opts = b.findChild("options");
+                if (opts != null) {
+                    for (XmlNode o : opts.getChildren()) {
+                        if ("option".equals(o.getTagName()) && o.getTextContent() != null) {
+                            block.optionen.add(o.getTextContent().trim());
+                        }
+                    }
                 }
                 XmlNode desc = b.findChild("description");
                 block.beschreibung = desc == null ? "" : nz(desc.getTextContent());

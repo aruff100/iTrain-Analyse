@@ -59,6 +59,79 @@ public final class Bremsmessung {
     public Double gemessenVorEnde;
     /** Abbruchgrund, null = in Ordnung. */
     public String abbruch;
+    /** Zuglänge laut iTrain (cm), gekoppelte Züge eingeschlossen; null = unbekannt. */
+    public Double zugLaenge;
+    /** Bahnsteig dieser Fahrtrichtung oder null. */
+    public Bremsweg.Bahnsteig bahnsteig;
+
+    /** Wo iTrain hält. */
+    public enum HaltArt { STOPP, BAHNSTEIG, ANDERS }
+
+    /**
+     * Erwartete Zugspitze beim Halt am Bahnsteig (cm ab Einfahrende): Zugmitte auf der Bahnsteigmitte, aber nicht
+     * über das Bahnsteigende und nicht mit dem Zugende vor den Bahnsteiganfang; längere Züge halten am Bahnsteigende.
+     * Wie {@link Bremsweg} und an Andres Anlage bestätigt (Gleis 3: BR 221_N 36,0/35,8 cm, SVT137 44,3/44,6 cm).
+     */
+    public Double bahnsteigHalt() {
+        if (bahnsteig == null || zugLaenge == null || zugLaenge <= 0) {
+            return null;
+        }
+        if (zugLaenge > bahnsteig.laenge()) {
+            return bahnsteig.ende();
+        }
+        return Math.max(bahnsteig.anfang() + zugLaenge, Math.min(bahnsteig.ende(), bahnsteig.ausgang() + zugLaenge / 2));
+    }
+
+    /** Hielt iTrain an der Stopp-Position oder am Bahnsteig ausgerichtet? Toleranz 3 cm. */
+    public HaltArt haltArt() {
+        if (halt == null) {
+            return HaltArt.ANDERS;
+        }
+        Double bs = bahnsteigHalt();
+        double dStopp = stoppAbEinfahrt == null ? Double.MAX_VALUE : Math.abs(halt - stoppAbEinfahrt);
+        double dBs = bs == null ? Double.MAX_VALUE : Math.abs(halt - bs);
+        if (Math.min(dStopp, dBs) > 3) {
+            return HaltArt.ANDERS;
+        }
+        return dBs < dStopp ? HaltArt.BAHNSTEIG : HaltArt.STOPP;
+    }
+
+    /** Satz zur Art des Halts. */
+    public String haltText() {
+        if (halt == null) {
+            return "";
+        }
+        Double bs = bahnsteigHalt();
+        return switch (haltArt()) {
+            case BAHNSTEIG -> Tr.t("iTrain hat am Bahnsteig ausgerichtet gehalten (Zugmitte auf Bahnsteigmitte, Zuglänge ",
+                    "iTrain stopped aligned at the platform (train centre on platform centre, train length ")
+                    + z(zugLaenge) + Tr.t(" cm): erwartet ", " cm): expected ") + z(bs) + Tr.t(" cm, gemeldet ",
+                    " cm, reported ") + z(halt) + Tr.t(" cm ab Blockanfang.", " cm from the block start.");
+            case STOPP -> Tr.t("iTrain hat an der Stopp-Position gehalten (", "iTrain stopped at the stop position (")
+                    + z(stoppAbEinfahrt) + Tr.t(" cm ab Blockanfang, gemeldet ", " cm from the block start, reported ")
+                    + z(halt) + " cm).";
+            case ANDERS -> (bs == null ? Tr.t("iTrain hat nicht an der Stopp-Position", "iTrain did not stop at the stop "
+                    + "position") : Tr.t("iTrain hat weder an der Stopp-Position", "iTrain stopped neither at the stop position"))
+                    + (stoppAbEinfahrt == null ? "" : " (" + z(stoppAbEinfahrt) + " cm)")
+                    + (bs == null ? "" : Tr.t(" noch am Bahnsteig (", " nor at the platform (") + z(bs) + " cm)")
+                    + Tr.t(" gehalten, sondern bei ", bs == null ? " but at " : " but at ") + z(halt) + Tr.t(" cm. Vermutlich hält der Zug "
+                    + "wegen einer Wartezeit oder eines Signals früher.", " cm. The train probably stops earlier because "
+                    + "of a waiting time or a signal.");
+        };
+    }
+
+    /**
+     * Neue Stopp-Position (Wert wie in iTrain: negativ vom Blockende), damit der Zug trotz der gemessenen Abweichung
+     * an der gewünschten Stelle hält; null, wenn nicht sinnvoll (Halt am Bahnsteig, keine Messung, unter 1 cm).
+     */
+    public Double neueStoppPosition() {
+        Double a = abweichung();
+        if (a == null || Math.abs(a) < 1.0 || stoppAbEinfahrt == null || haltArt() != HaltArt.STOPP) {
+            return null;
+        }
+        double neu = Math.max(1, Math.min(blockLaenge, stoppAbEinfahrt - a));
+        return -(Math.round((blockLaenge - neu) * 10) / 10.0);
+    }
 
     public Bremsmessung(String zug, String block, boolean nachNext, double blockLaenge, Double stoppAbEinfahrt) {
         this.zug = zug;
@@ -183,6 +256,9 @@ public final class Bremsmessung {
         }
         double g = groessterSprung();
         double k = kleinsterSprung();
+        if (halt != null) {
+            r.add(haltText());
+        }
         r.add(Tr.t("Einfahrt mit ", "Entry at ") + z(einfahrt) + " km/h, " + st.size()
                 + Tr.t(" Bremsstufen, Takt etwa ", " braking steps, interval about ") + Math.round(takt()) + " ms"
                 + (halt == null ? "" : Tr.t(", Halt laut iTrain ", ", stop according to iTrain ") + z(haltVorEnde())
@@ -215,16 +291,30 @@ public final class Bremsmessung {
             if (Math.abs(a) < 1.0) {
                 r.add(Tr.t("Nachgemessen: Der Zug steht da, wo iTrain rechnet (Abweichung ", "Measured: the train stands "
                         + "where iTrain calculates (deviation ") + z(Math.abs(a)) + " cm).");
-            } else if (a > 0) {
-                r.add(Tr.t("Nachgemessen: Der Zug steht ", "Measured: the train stands ") + z(a) + Tr.t(" cm weiter "
-                        + "vorn als gerechnet. Bremst der Decoder selbst nach, Bremsverzögerung (CV 4) verkleinern, "
-                        + "damit iTrains Massesimulation das Bremsen übernimmt; sonst Geschwindigkeitstabelle prüfen.",
-                        " cm further ahead than calculated. If the decoder brakes on its own, reduce the deceleration "
-                        + "(CV 4) so that iTrain's inertia simulation does the braking; otherwise check the speed table."));
             } else {
-                r.add(Tr.t("Nachgemessen: Der Zug steht ", "Measured: the train stands ") + z(-a) + Tr.t(" cm früher "
-                        + "als gerechnet. Geschwindigkeitstabelle (zu hohe Werte) oder Reaktionszeit der Lok prüfen.",
-                        " cm earlier than calculated. Check the speed table (values too high) or the reaction delay."));
+                r.add(Tr.t("Nachgemessen: Der Zug steht ", "Measured: the train stands ") + z(Math.abs(a))
+                        + (a > 0 ? Tr.t(" cm weiter vorn als gerechnet.", " cm further ahead than calculated.")
+                        : Tr.t(" cm früher als gerechnet.", " cm earlier than calculated.")));
+                Double neu = neueStoppPosition();
+                if (neu != null) {
+                    r.add(Tr.t("Schnelle Abhilfe nur für diesen Block: Stopp-Position auf ", "Quick fix for this block only: "
+                            + "set the stop position to ") + z(neu) + Tr.t(" cm setzen (Knopf „Übernehmen“), dann erneut "
+                            + "fahren und messen.", " cm (button “Apply”), then drive and measure again."));
+                } else if (haltArt() == HaltArt.BAHNSTEIG) {
+                    r.add(Tr.t("Der Zug hält am Bahnsteig: Die Stopp-Position wirkt hier nicht. Abhilfe über die Lok.",
+                            "The train stops at the platform: the stop position has no effect here. Fix it at the loco."));
+                }
+                r.add(a > 0 ? Tr.t("Richtige Abhilfe für alle Blöcke: Ist die Abweichung bei jedem Tempo gleich, den "
+                        + "Melder-Offset der Lok korrigieren; wächst sie mit dem Tempo, Geschwindigkeitstabelle oder "
+                        + "Reaktionszeit prüfen; rollt der Zug nach, die Bremsverzögerung im Decoder (CV 4) verkleinern.",
+                        "Proper fix for all blocks: if the deviation is the same at every speed, correct the loco's "
+                        + "feedback offset; if it grows with speed, check speed table or reaction delay; if the train "
+                        + "rolls on, reduce the decoder deceleration (CV 4).")
+                        : Tr.t("Richtige Abhilfe für alle Blöcke: Ist die Abweichung bei jedem Tempo gleich, den "
+                        + "Melder-Offset der Lok korrigieren; wächst sie mit dem Tempo, Geschwindigkeitstabelle (zu hohe "
+                        + "Werte) oder Reaktionszeit prüfen.", "Proper fix for all blocks: if the deviation is the same "
+                        + "at every speed, correct the loco's feedback offset; if it grows with speed, check the speed "
+                        + "table (values too high) or the reaction delay."));
             }
         }
         return r;
