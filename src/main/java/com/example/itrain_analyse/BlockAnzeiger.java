@@ -635,35 +635,36 @@ public final class BlockAnzeiger {
         double vb = Math.min(f.e().vb(), f.e().v());
         double bedarf = i == 0 ? f.bedarfStopp() : f.bedarf();
         StringBuilder sb = new StringBuilder();
+        // Anwender 17.12.2026: ein Vorgang mit zwei Abschnitten, nicht zwei Fälle
+        sb.append(Tr.t("Ein Halt in diesem Block läuft in zwei Abschnitten ab", "A stop in this block runs in two "
+                + "sections")).append("\n");
+        sb.append(Tr.t("1. Einfahrt: Muss der Zug hier halten, verlässt er den Block davor höchstens mit „Halt "
+                + "erwarten“ (hier ", "1. Entry: if the train has to stop here, it leaves the block before at most at "
+                + "“expect stop” (here ")).append(zahl0(f.e().v())).append(" km/h, ").append(f.e().vQuelle())
+                .append(").\n");
+        sb.append(Tr.t("2. Im Block senkt iTrain das Tempo auf „Bremse“ (hier ", "2. In the block iTrain lowers the "
+                + "speed to “Brake” (here ")).append(zahl0(vb)).append(Tr.t(" km/h) und hält den Zug aus diesem Tempo "
+                + "an der Stopp-Position an.", " km/h) and stops the train from this speed at the stop position."))
+                .append("\n");
+        sb.append(Tr.t("Beide Balken gehören zu diesem einen Vorgang; der grüne ist immer der letzte Teil des blauen. "
+                + "Gleich lang sind sie, wenn „Halt erwarten“ und „Bremse“ gleich sind.", "Both bars belong to this one "
+                + "process; the green one is always the last part of the blue one. They are equal when “expect stop” "
+                + "and “Brake” are equal.")).append("\n\n");
         if (i == 0) {
-            sb.append(Tr.t("Was der grüne Balken zeigt", "What the green bar shows")).append("\n");
-            sb.append(Tr.t("Muss ein Zug halten, bremst iTrain in zwei Schritten: Zuerst senkt es das Tempo auf die "
-                    + "Bremsgeschwindigkeit („Bremse“, hier ", "If a train has to stop, iTrain brakes in two steps: "
-                    + "first it lowers the speed to the brake speed (“Brake”, here ")).append(zahl0(vb))
-                    .append(Tr.t(" km/h). Dann hält es den Zug aus diesem Tempo an der Stopp-Position an. Der grüne Balken "
-                    + "ist der Weg dieses letzten Schritts, vom Bremstempo bis zum Stillstand.", " km/h). Then it stops "
-                    + "the train from this speed at the stop position. The green bar is the distance of this last step, "
-                    + "from the brake speed to standstill.")).append("\n\n");
-            sb.append(Tr.t("Warum er wichtig ist", "Why it matters")).append("\n");
-            sb.append(Tr.t("Diesen Weg braucht der Zug immer. Passt er nicht zwischen Bremsbeginn und Stopp-Position, "
-                    + "hält der Zug zu spät; der Block wird rot.", "The train always needs this distance. If it does "
-                    + "not fit between the start of braking and the stop position, the train stops too late; the block "
-                    + "turns red.")).append("\n\n");
+            sb.append(Tr.t("Der grüne Balken", "The green bar")).append("\n");
+            sb.append(Tr.t("ist nur Abschnitt 2, vom Bremstempo bis zum Stillstand. Diesen Weg braucht der Zug immer. "
+                    + "Passt er nicht zwischen Bremsbeginn und Stopp-Position, hält der Zug zu spät (Fehler, rot).",
+                    "is section 2 only, from the brake speed to standstill. The train always needs this distance. If "
+                    + "it does not fit between the start of braking and the stop position, the train stops too late "
+                    + "(error, red).")).append("\n\n");
         } else {
-            sb.append(Tr.t("Was der blaue Balken zeigt", "What the blue bar shows")).append("\n");
-            sb.append(Tr.t("Zeigt das Signal am Blockende Halt, fährt der Zug mit „Halt erwarten“ ein (hier ",
-                    "If the signal at the block end shows stop, the train enters at “expect stop” (here "))
-                    .append(zahl0(f.e().v())).append(" km/h, ").append(f.e().vQuelle()).append(Tr.t("). Der blaue "
-                    + "Balken ist der ganze Weg von diesem Tempo bis zum Stillstand, wenn nur die Massesimulation der Lok "
-                    + "bremst – also so sanft, wie die Lok eingestellt ist.", "). The blue bar is the whole distance "
-                    + "from this speed to standstill if only the loco's inertia simulation brakes – as gently as the "
-                    + "loco is set up.")).append("\n\n");
-            sb.append(Tr.t("Warum er wichtig ist", "Why it matters")).append("\n");
-            sb.append(Tr.t("Passt er nicht in den Block, muss iTrain stärker bremsen als eingestellt. Der Zug hält "
-                    + "trotzdem rechtzeitig, kann dabei aber ruckeln (nur Anmerkung). Er enthält den grünen Weg als "
-                    + "letzten Teil.", "If it does not fit into the block, iTrain has to brake harder than set. The "
-                    + "train still stops in time but may jerk (note only). It contains the green distance as its last "
-                    + "part.")).append("\n\n");
+            sb.append(Tr.t("Der blaue Balken", "The blue bar")).append("\n");
+            sb.append(Tr.t("ist der ganze Weg ab der Einfahrt bis zum Stillstand, wenn nur die Massesimulation der Lok "
+                    + "bremst – so sanft, wie die Lok eingestellt ist. Passt er nicht, muss iTrain stärker bremsen; der "
+                    + "Zug hält rechtzeitig, kann dabei aber ruckeln (Anmerkung, orange).", "is the whole distance from "
+                    + "the entry to standstill if only the loco's inertia simulation brakes – as gently as the loco is "
+                    + "set up. If it does not fit, iTrain has to brake harder; the train still stops in time but may "
+                    + "jerk (note, orange).")).append("\n\n");
         }
         sb.append(Tr.t("Rechnung", "Calculation")).append("  (").append(Tr.tr("Zug {0}, Lok {1}", f.e().zug().name(),
                 f.e().zug().lok().name())).append(")\n");
@@ -690,6 +691,10 @@ public final class BlockAnzeiger {
                     vMax)).append(Tr.t(" – bis zu diesem Tempo passt der Balken noch in den Block.",
                     " – up to this speed the bar still fits into the block."));
         }
+        sb.append("\n\n").append(Tr.t("Nicht berücksichtigt: Erfährt iTrain erst nach der Einfahrt, dass der Zug "
+                + "halten muss, fährt er schneller als mit „Halt erwarten“ ein; dann sind beide Balken zu günstig.",
+                "Not covered: if iTrain only learns after the entry that the train has to stop, it enters faster than "
+                + "“expect stop”; then both bars are too favourable."));
         return sb.toString();
     }
 
