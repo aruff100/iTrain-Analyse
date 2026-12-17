@@ -699,7 +699,7 @@ public final class BlockAnzeiger {
                     : Color.web(dk ? "#ff6b6b" : "#c62828");
             double ty = zeileY[i];
             // Farbfeld als Legende: welcher Teil des Balkens gemeint ist
-            g.setFill(fuellung[i]);
+            g.setFill(i == 0 ? fuellung[0] : Color.web("#5b9bd5", 0.38));
             g.fillRect(links, ty - 10, 14, 10);
             g.setStroke(kante[i]);
             g.strokeRect(links, ty - 10, 14, 10);
@@ -719,13 +719,16 @@ public final class BlockAnzeiger {
         g.setStroke(Color.web("#b8bec6"));
         g.setLineWidth(1);
         g.setLineDashes(2, 2);
-        g.strokeRect(RAND, yy - 2, BREITE - 2 * RAND, h + 4);
+        g.strokeRect(RAND, yy - 2, BREITE - 2 * RAND, h + 10);
         g.setLineDashes((double[]) null);
-        // Längerer Teil zuerst, damit der kürzere (meist grün) darauf sichtbar bleibt
-        int[] folge = bedarf[1] >= bedarf[0] ? new int[]{1, 0} : new int[]{0, 1};
+        // Anwender 17.12.2026: beide Teile sauber sichtbar, auch wenn sie gleich lang sind – grün unten, darüber
+        // blau halbdurchsichtig und um 6 px nach oben versetzt; wo sich beide decken, mischen sich die Farben
+        double versatzGruen = 6;
         double xaMin = xs;
         boolean gekuerzt = false;
-        for (int i : folge) {
+        for (int i : new int[]{0, 1}) {
+            double yi = i == 0 ? yy + versatzGruen : yy;
+            double alpha = i == 0 ? 1.0 : 0.55;
             double lang = bedarf[i] * mass;
             double xa = xs - richtung * lang;
             double xaK = Math.max(links, Math.min(rechts, xa));
@@ -735,21 +738,26 @@ public final class BlockAnzeiger {
             if (zuKurz[i]) {
                 // fehlender Teil vor dem Bremsbeginn
                 boolean rot = i == 0 && hinweis;
-                g.setFill(Color.web(rot ? "#f2a7a7" : "#f8cf8f"));
-                g.fillRect(Math.min(xb, xaK), yy, Math.abs(xaK - xb), h);
+                g.setFill(Color.web(rot ? "#f2a7a7" : "#f8cf8f", alpha));
+                g.fillRect(Math.min(xb, xaK), yi, Math.abs(xaK - xb), h);
                 g.setStroke(Color.web(rot ? "#d64545" : "#c47a2c"));
                 g.setLineDashes(3, 3);
-                g.strokeRect(Math.min(xb, xaK), yy, Math.abs(xaK - xb), h);
+                g.strokeRect(Math.min(xb, xaK), yi, Math.abs(xaK - xb), h);
                 g.setLineDashes((double[]) null);
-                schraffur(g, Math.min(xg, xs), yy, Math.abs(xs - xg), h, Color.web(rot ? "#d64545" : "#e08a1e"));
+                schraffur(g, Math.min(xg, xs), yi, Math.abs(xs - xg), h, Color.web(rot ? "#d64545" : "#e08a1e", alpha),
+                        i == 0);
             } else {
-                g.setFill(fuellung[i]);
-                g.fillRect(Math.min(xg, xs), yy, Math.abs(xs - xg), h);
+                // Blau kräftiger, damit es halbdurchsichtig noch als Blau erkennbar ist
+                g.setFill(i == 0 ? fuellung[0] : Color.web("#5b9bd5", 0.38));
+                g.fillRect(Math.min(xg, xs), yi, Math.abs(xs - xg), h);
             }
             g.setStroke(kante[i]);
-            g.strokeRect(Math.min(xaK, xs), yy, Math.abs(xs - xaK), h);
+            g.setLineWidth(i == 1 ? 1.5 : 1);
+            g.strokeRect(Math.min(xaK, xs), yi, Math.abs(xs - xaK), h);
+            g.setLineWidth(1);
             xaMin = richtung > 0 ? Math.min(xaMin, xaK) : Math.max(xaMin, xaK);
         }
+        h += versatzGruen;
         if (gekuerzt) {
             // Bruchzeichen: der fehlende Teil ist länger als der Platz bis zum Fensterrand
             g.setStroke(Color.web("#c47a2c"));
@@ -853,11 +861,18 @@ public final class BlockAnzeiger {
 
     /** Diagonal schraffierte Fläche (Farbe auf Weiß). */
     static void schraffur(GraphicsContext g, double x, double y, double w, double h, Color c) {
+        schraffur(g, x, y, w, h, c, true);
+    }
+
+    /** Wie oben; {@code weiss} = false lässt den Untergrund durchscheinen. */
+    static void schraffur(GraphicsContext g, double x, double y, double w, double h, Color c, boolean weiss) {
         if (w <= 0 || h <= 0) {
             return;
         }
-        g.setFill(Color.WHITE);
-        g.fillRect(x, y, w, h);
+        if (weiss) {
+            g.setFill(Color.WHITE);
+            g.fillRect(x, y, w, h);
+        }
         g.save();
         g.beginPath();
         g.rect(x, y, w, h);
