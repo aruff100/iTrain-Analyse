@@ -978,10 +978,12 @@ final class BlockpruefungFenster {
                     // „Was wäre wenn“
                     kb = Oberflaeche.farbe(new Button("📏  " + Tr.t("Auf der Anlage nachmessen", "Measure on the layout")),
                             Oberflaeche.GRUEN);
-                    kb.setOnAction(e -> MessDialog.zeige(stage, name, b.laenge, k.s() == 1, zug, () -> {
+                    int sK = k.s();
+                    kb.setOnAction(e -> MessDialog.zeige(stage, name, b.laenge, sK == 1, zug, () -> {
                         aktualisieren();
                         text.setText(befundeText(this, false));
-                    }));
+                    }, g -> BlockAnzeiger.zeichnen(g, b, aktuell[0], aktuell[1], grenz, sK, ausfahrt(), gespiegelt(),
+                            stoppVor)));
                     kb.setFont(Font.font(11));
                     kb.setPadding(new Insets(2, 10, 2, 10));
                     Button www = wwwKnopf.get(idx);

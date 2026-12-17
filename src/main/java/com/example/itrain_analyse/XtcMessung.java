@@ -76,6 +76,10 @@ public final class XtcMessung {
         return pos;
     }
 
+    public double soll() {
+        return soll;
+    }
+
     // ------------------------------------------------------------------ Netz
 
     /** Begrüßung von iTrain lesen: Version oder null, wenn XML TrainControl nicht antwortet. */

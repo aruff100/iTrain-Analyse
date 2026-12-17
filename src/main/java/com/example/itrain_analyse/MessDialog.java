@@ -57,9 +57,18 @@ final class MessDialog {
             Oberflaeche.ROSA);
     private XtcMessung lauf;
     private Bremsmessung letzte;
+    /** Zeichnet die Fahrtrichtung wie im Blockfenster (für das Handy); null = kein Bild. */
+    private final java.util.function.Consumer<javafx.scene.canvas.GraphicsContext> zeichner;
+    /** Vorige gültige Messung, falls eine laufende abbricht (die laufende liegt live in der Ablage). */
+    private Bremsmessung vorher;
+    private volatile byte[] bildCache;
+    private volatile long bildZeit;
+    private long letzteAnzeige;
 
     private MessDialog(Window owner, String block, double laenge, boolean nachNext, String zugVorschlag,
-                       Runnable nachMessung) {
+                       Runnable nachMessung,
+                       java.util.function.Consumer<javafx.scene.canvas.GraphicsContext> zeichner) {
+        this.zeichner = zeichner;
         this.block = block;
         this.laenge = laenge;
         this.nachNext = nachNext;
@@ -147,7 +156,7 @@ final class MessDialog {
         adresse.setMaxWidth(190);
         try {
             String url = MessWeb.starte();
-            MessWeb.verbinden(this::zustand, this::gemessen);
+            MessWeb.verbinden(this::zustand, this::gemessen, this::bild);
             qr.setImage(qrBild(url, 180));
             adresse.setText(Tr.t("Auf dem Handy mitlesen und eintragen: ", "Follow and enter on the phone: ") + url);
         } catch (java.io.IOException ex) {
@@ -172,7 +181,7 @@ final class MessDialog {
             if (lauf != null) {
                 lauf.stoppe();
             }
-            MessWeb.verbinden(() -> null, v -> { });
+            MessWeb.verbinden(() -> null, v -> { }, null);
         });
         letzte = Bremsmessung.zu(block, nachNext ? 1 : 0);
         if (letzte != null) {
@@ -183,7 +192,66 @@ final class MessDialog {
 
     static void zeige(Window owner, String block, double laenge, boolean nachNext, String zugVorschlag,
                       Runnable nachMessung) {
-        new MessDialog(owner, block, laenge, nachNext, zugVorschlag, nachMessung).stage.show();
+        zeige(owner, block, laenge, nachNext, zugVorschlag, nachMessung, null);
+    }
+
+    static void zeige(Window owner, String block, double laenge, boolean nachNext, String zugVorschlag,
+                      Runnable nachMessung,
+                      java.util.function.Consumer<javafx.scene.canvas.GraphicsContext> zeichner) {
+        new MessDialog(owner, block, laenge, nachNext, zugVorschlag, nachMessung, zeichner).stage.show();
+    }
+
+    /**
+     * Bild der Fahrtrichtung für das Handy (Anwender 17.12.2026: dieselben Informationen wie im Blockfenster –
+     * Dreieck, Balken, Treppe). Wird auf dem JavaFX-Thread gezeichnet; höchstens alle 400 ms neu.
+     */
+    private byte[] bild() {
+        if (zeichner == null) {
+            return null;
+        }
+        if (bildCache != null && System.currentTimeMillis() - bildZeit < 400) {
+            return bildCache;
+        }
+        java.util.concurrent.CompletableFuture<byte[]> f = new java.util.concurrent.CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                javafx.scene.canvas.Canvas c = new javafx.scene.canvas.Canvas(BlockAnzeiger.BREITE,
+                        BlockAnzeiger.HOEHE_EINE);
+                zeichner.accept(c.getGraphicsContext2D());
+                javafx.scene.image.WritableImage img = c.snapshot(null, null);
+                f.complete(png(img));
+            } catch (RuntimeException ex) {
+                f.complete(null);
+            }
+        });
+        try {
+            byte[] b = f.get(3, java.util.concurrent.TimeUnit.SECONDS);
+            if (b != null) {
+                bildCache = b;
+                bildZeit = System.currentTimeMillis();
+            }
+            return b;
+        } catch (Exception ex) {
+            return bildCache;
+        }
+    }
+
+    private static byte[] png(javafx.scene.image.WritableImage img) {
+        int w = (int) img.getWidth();
+        int h = (int) img.getHeight();
+        java.awt.image.BufferedImage bi = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        int[] zeile = new int[w];
+        javafx.scene.image.PixelReader r = img.getPixelReader();
+        for (int y = 0; y < h; y++) {
+            r.getPixels(0, y, w, 1, javafx.scene.image.PixelFormat.getIntArgbInstance(), zeile, 0, w);
+            bi.setRGB(0, y, w, 1, zeile, 0, w);
+        }
+        try (java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream()) {
+            javax.imageio.ImageIO.write(bi, "png", o);
+            return o.toByteArray();
+        } catch (java.io.IOException ex) {
+            return null;
+        }
     }
 
     private int portZahl() {
@@ -247,6 +315,7 @@ final class MessDialog {
         messBereich.setVisible(false);
         messBereich.setManaged(false);
         bewertung.clear();
+        vorher = Bremsmessung.zu(block, nachNext ? 1 : 0);
         lauf = new XtcMessung(zug, block, nachNext, laenge, m -> Platform.runLater(() -> anzeigen(m)));
         lauf.starte(host.getText(), portZahl());
         start.setDisable(true);
@@ -259,6 +328,15 @@ final class MessDialog {
         }
         meldung.setText(m.meldung());
         tempo.setText(m.stand() == XtcMessung.Stand.AUFZEICHNEN ? Bremsmessung.z(m.ist()) + " km/h" : "");
+        if (m.stand() == XtcMessung.Stand.AUFZEICHNEN && m.messung() != null) {
+            // Treppe wächst live im Blockfenster und auf dem Handy (Blockfenster höchstens alle 300 ms neu)
+            Bremsmessung.ablegen(m.messung());
+            long jetzt = System.currentTimeMillis();
+            if (jetzt - letzteAnzeige > 300) {
+                letzteAnzeige = jetzt;
+                nachMessung.run();
+            }
+        }
         if (m.stand() == XtcMessung.Stand.FERTIG) {
             start.setDisable(false);
             abbrechen.setDisable(true);
@@ -267,8 +345,12 @@ final class MessDialog {
                 letzte = b;
                 if (b.abbruch == null) {
                     Bremsmessung.ablegen(b);
-                    nachMessung.run();
+                } else if (vorher != null) {
+                    Bremsmessung.ablegen(vorher);
+                } else {
+                    Bremsmessung.loeschen(block, nachNext ? 1 : 0);
                 }
+                nachMessung.run();
                 bewertungZeigen();
             }
         }
@@ -309,8 +391,44 @@ final class MessDialog {
         String t = m != null && m.stand() == XtcMessung.Stand.AUFZEICHNEN ? Bremsmessung.z(m.ist()) + " km/h" : "";
         String soll = fertig ? Tr.t("iTrain rechnet: Zugspitze ", "iTrain calculates: train front ")
                 + Bremsmessung.z(b.haltVorEnde()) + Tr.t(" cm vor dem Blockende", " cm before the block end") : "";
+        // Anwender 17.12.2026: auf dem Handy Phase, aktuelle Stufe und die Stufen der Reihe nach
+        String phase;
+        String stufe = "";
+        List<String> stufen = new java.util.ArrayList<>();
+        Bremsmessung lm = m != null && m.messung() != null ? m.messung() : b;
+        if (lm != null) {
+            List<Bremsmessung.Punkt> p = lm.punkteKopie();
+            int nr = 0;
+            for (int i = 1; i < p.size(); i++) {
+                if (Math.abs(p.get(i).v() - p.get(i - 1).v()) > 0.05) {
+                    nr++;
+                    stufen.add(String.format(java.util.Locale.GERMANY, "%2d: %5.1f → %5.1f km/h  (%+.1f)  %4.1f cm  %4d ms",
+                            nr, p.get(i - 1).v(), p.get(i).v(), p.get(i).v() - p.get(i - 1).v(), p.get(i).pos(),
+                            p.get(i).t() - p.get(i - 1).t()));
+                }
+            }
+            if (stufen.size() > 8) {
+                stufen = new java.util.ArrayList<>(stufen.subList(stufen.size() - 8, stufen.size()));
+            }
+            if (m != null && m.stand() == XtcMessung.Stand.AUFZEICHNEN) {
+                stufe = Tr.t("Stufe ", "Step ") + nr + ": " + Bremsmessung.z(m.ist()) + " km/h";
+            }
+        }
+        if (m == null) {
+            phase = Tr.t("Messung im Programm starten.", "Start the measurement in the program.");
+        } else if (m.stand() == XtcMessung.Stand.WARTEN) {
+            phase = Tr.t("Warten auf die Einfahrt …", "Waiting for the entry …");
+        } else if (m.stand() == XtcMessung.Stand.AUFZEICHNEN) {
+            phase = m.soll() <= 0.05 ? Tr.t("Halt eingeleitet – iTrain bremst auf 0", "Stop initiated – iTrain brakes to 0")
+                    : m.soll() < m.ist() - 0.05 ? Tr.t("Bremsen auf ", "Braking to ") + Bremsmessung.z(m.soll()) + " km/h"
+                    : Tr.t("Einfahrt, Soll ", "Entry, target ") + Bremsmessung.z(m.soll()) + " km/h";
+        } else if (fertig) {
+            phase = Tr.t("Gehalten – jetzt nachmessen", "Stopped – now measure");
+        } else {
+            phase = m.meldung();
+        }
         return new MessWeb.Zustand(Tr.t("Block ", "Block ") + block, text, t, soll, fertig,
-                b != null && b.gemessenVorEnde != null, b == null ? List.of() : b.bewertung());
+                b != null && b.gemessenVorEnde != null, b == null ? List.of() : b.bewertung(), phase, stufe, stufen);
     }
 
     /** QR-Code als Bild (schwarz auf weiß, mit Rand), wie in iTrain-Logistik. */
