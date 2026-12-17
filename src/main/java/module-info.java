@@ -15,6 +15,8 @@ module com.example.itrain_analyse {
     // PDFBox braucht commons-logging; als echtes Modul (mit module-info) wird es nur aufgeloest,
     // wenn es hier ausdruecklich verlangt wird - sonst NoClassDefFoundError LogFactory.
     requires org.apache.commons.logging;
+    // Handy-Seite für das Nachmessen des Bremswegs (QR-Code, Anwender 17.12.2026).
+    requires jdk.httpserver;
 
     exports com.example.itrain_analyse;
 }

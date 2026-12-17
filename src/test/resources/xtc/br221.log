@@ -1,0 +1,822 @@
+0.001 <application name="iTrain" version="6.0.5-b311"/>
+0.001 <clock day="saturday" hours="7" minutes="1"/>
+0.001 <train name="BR 221_N" length="11.0"><limit speed="143.6"/><speed direction="backward" desired="20.0" actual="19.5"/><type name="Personen"/><route name="Au&#223;en rechts herum~2" state="active"/><info type="wait">Geplanter Halt 84 s</info><control>automatic</control><wait period="84000" passed="0"/><block name="Gleis 3" length="61.0" type="station" direction="next" brake="0.0" stop="-6.0"><speed restricted="30.0" max="30.0"/></block><position>19.8</position></train>
+0.001 <signal current="stop"/>
+0.001 <train name="BR 221_N"><functions count="0"/></train>
+0.163 <position>20.9</position>
+0.470 <position>21.9</position>
+0.780 <position>23.0</position>
+1.088 <position>24.0</position>
+1.395 <position>25.1</position>
+1.704 <position>26.1</position>
+2.012 <position>27.2</position>
+2.321 <position>28.2</position>
+2.629 <position>29.3</position>
+2.937 <position>30.3</position>
+3.245 <position>31.4</position>
+3.555 <position>32.4</position>
+3.863 <position>33.4</position>
+3.863 <speed desired="0.0" actual="19.5"/>
+3.872 <position>33.5</position>
+3.872 <speed actual="17.5"/>
+4.027 <position>34.0</position>
+4.027 <speed actual="15.5"/>
+4.181 <position>34.4</position>
+4.181 <speed actual="13.5"/>
+4.334 <position>34.7</position>
+4.334 <speed actual="11.5"/>
+4.488 <position>35.0</position>
+4.488 <speed actual="9.5"/>
+4.643 <position>35.3</position>
+4.643 <speed actual="7.6"/>
+4.795 <position>35.5</position>
+4.796 <speed actual="5.6"/>
+4.950 <position>35.6</position>
+4.950 <speed actual="3.5"/>
+5.104 <position>35.7</position>
+5.105 <speed actual="1.3"/>
+5.260 <position>35.8</position>
+5.260 <speed actual="0.0"/>
+5.281 <control>semi</control>
+6.269 <wait period="84000" passed="1009"/>
+7.270 <wait period="84000" passed="2010"/>
+8.272 <wait period="84000" passed="3013"/>
+9.274 <wait period="84000" passed="4015"/>
+10.260 <wait period="84000" passed="5001"/>
+11.264 <wait period="84000" passed="6004"/>
+12.264 <wait period="84000" passed="7005"/>
+13.268 <wait period="84000" passed="8008"/>
+14.269 <wait period="84000" passed="9010"/>
+15.269 <wait period="84000" passed="10010"/>
+16.270 <wait period="84000" passed="11011"/>
+17.274 <wait period="84000" passed="12015"/>
+18.203 <type/>
+18.259 <wait period="84000" passed="13000"/>
+19.261 <wait period="84000" passed="14001"/>
+19.796 <route state="finishing"/>
+20.144 <info/>
+20.144 <wait/>
+20.144 <route/>
+20.792 <route state="active"/>
+20.792 <info>Einrichten Route</info>
+20.792 <info>Route gestartet</info>
+20.792 <info>Route gestartet</info>
+20.817 <signal current="go" expected="stop"/>
+20.817 <info type="destination">Gleis 3</info>
+20.925 <signal current="go" expected="go"/>
+20.925 <signal current="go" expected="go"/>
+21.327 <control>automatic</control>
+22.435 <speed desired="30.0" actual="0.0"/>
+22.553 <speed actual="1.3"/>
+22.660 <position>35.8</position>
+22.660 <speed actual="2.4"/>
+22.767 <position>35.8</position>
+22.768 <speed actual="3.5"/>
+22.875 <position>35.9</position>
+22.875 <speed actual="4.6"/>
+22.982 <position>36.0</position>
+22.982 <speed actual="5.6"/>
+23.090 <position>36.1</position>
+23.090 <speed actual="6.6"/>
+23.198 <position>36.2</position>
+23.198 <speed actual="7.6"/>
+23.306 <position>36.4</position>
+23.306 <speed actual="8.5"/>
+23.416 <position>36.5</position>
+23.416 <speed actual="9.5"/>
+23.523 <position>36.7</position>
+23.523 <speed actual="10.5"/>
+23.631 <position>36.9</position>
+23.631 <speed actual="11.5"/>
+23.738 <position>37.1</position>
+23.738 <speed actual="12.5"/>
+23.845 <position>37.3</position>
+23.845 <speed actual="13.5"/>
+23.953 <position>37.6</position>
+23.953 <speed actual="14.5"/>
+24.061 <position>37.9</position>
+24.061 <speed actual="15.5"/>
+24.169 <position>38.2</position>
+24.169 <speed actual="16.5"/>
+24.277 <position>38.5</position>
+24.277 <speed actual="17.5"/>
+24.385 <position>38.8</position>
+24.385 <speed actual="18.5"/>
+24.492 <position>39.1</position>
+24.492 <speed actual="19.5"/>
+24.602 <position>39.5</position>
+24.602 <speed actual="21.3"/>
+24.709 <position>39.9</position>
+24.709 <speed actual="23.0"/>
+24.817 <position>40.3</position>
+24.817 <speed actual="24.7"/>
+24.926 <position>40.8</position>
+24.926 <speed actual="26.4"/>
+25.034 <position>41.3</position>
+25.034 <speed actual="28.1"/>
+25.141 <position>41.8</position>
+25.141 <speed actual="29.8"/>
+25.348 <position>42.9</position>
+25.549 <position>43.9</position>
+25.749 <position>45.0</position>
+25.950 <position>46.0</position>
+26.152 <position>47.1</position>
+26.353 <position>48.1</position>
+26.555 <position>49.2</position>
+26.756 <position>50.2</position>
+26.958 <position>51.2</position>
+27.159 <position>52.3</position>
+27.361 <position>53.3</position>
+27.562 <position>54.4</position>
+27.763 <position>55.4</position>
+27.965 <position>56.5</position>
+28.166 <position>57.5</position>
+28.368 <position>58.5</position>
+28.569 <position>59.6</position>
+28.771 <position>60.6</position>
+28.971 <position>61.7</position>
+29.172 <position>62.7</position>
+29.374 <position>63.7</position>
+29.575 <position>64.8</position>
+29.776 <position>65.8</position>
+29.978 <position>66.9</position>
+30.179 <position>67.9</position>
+30.380 <position>69.0</position>
+30.581 <position>70.0</position>
+30.643 <position>62.0</position>
+30.781 <position>63.1</position>
+30.983 <position>64.1</position>
+31.183 <position>65.1</position>
+31.385 <position>66.2</position>
+31.585 <position>67.2</position>
+31.786 <position>68.3</position>
+31.986 <position>69.3</position>
+32.189 <position>70.3</position>
+32.387 <position>71.4</position>
+32.586 <position>72.4</position>
+32.788 <position>73.4</position>
+32.973 <position>1.0</position>
+32.973 <block name="Strecke r au&#223;en" length="86.0" type="free" direction="next" stop="60.0"><speed restricted="50.0" max="100.0"/></block>
+32.973 <signal current="go" expected="go"/>
+32.988 <position>2.1</position>
+32.988 <speed desired="100.0" actual="29.8"/>
+32.997 <position>2.1</position>
+32.997 <speed actual="31.5"/>
+33.106 <position>2.7</position>
+33.106 <speed actual="33.3"/>
+33.214 <position>3.3</position>
+33.214 <speed actual="35.0"/>
+33.323 <position>4.0</position>
+33.323 <speed actual="36.7"/>
+33.431 <position>4.7</position>
+33.431 <speed actual="36.8"/>
+33.540 <position>5.4</position>
+33.540 <speed actual="36.9"/>
+33.648 <position>6.1</position>
+33.648 <speed actual="37.1"/>
+33.756 <position>6.8</position>
+33.756 <speed actual="37.2"/>
+33.865 <position>7.5</position>
+33.865 <speed actual="37.3"/>
+33.973 <position>8.2</position>
+33.973 <speed actual="37.4"/>
+34.082 <position>8.9</position>
+34.082 <speed actual="37.6"/>
+34.191 <position>9.6</position>
+34.191 <speed actual="37.7"/>
+34.298 <position>10.3</position>
+34.298 <speed actual="37.8"/>
+34.406 <position>11.0</position>
+34.406 <speed actual="37.9"/>
+34.515 <position>11.7</position>
+34.515 <speed actual="39.1"/>
+34.623 <position>12.4</position>
+34.623 <speed actual="40.3"/>
+34.731 <position>13.2</position>
+34.731 <speed actual="41.5"/>
+34.840 <position>14.0</position>
+34.840 <speed actual="42.7"/>
+34.947 <position>14.8</position>
+34.947 <speed actual="43.9"/>
+35.057 <position>15.6</position>
+35.057 <speed actual="45.1"/>
+35.165 <position>16.5</position>
+35.165 <speed actual="46.3"/>
+35.273 <position>17.3</position>
+35.273 <speed actual="47.5"/>
+35.381 <position>18.2</position>
+35.381 <speed actual="48.7"/>
+35.490 <position>19.1</position>
+35.490 <speed actual="49.9"/>
+35.598 <position>20.1</position>
+35.598 <speed actual="50.7"/>
+35.707 <position>21.0</position>
+35.707 <speed actual="51.4"/>
+35.815 <position>22.0</position>
+35.815 <speed actual="52.1"/>
+35.924 <position>23.0</position>
+35.924 <speed actual="52.9"/>
+36.032 <position>24.0</position>
+36.032 <speed actual="53.6"/>
+36.140 <position>25.0</position>
+36.140 <speed actual="54.4"/>
+36.248 <position>26.0</position>
+36.248 <speed actual="55.1"/>
+36.357 <position>27.0</position>
+36.357 <speed actual="55.8"/>
+36.465 <position>28.1</position>
+36.465 <speed actual="56.6"/>
+36.574 <position>29.2</position>
+36.574 <speed actual="57.3"/>
+36.682 <position>30.2</position>
+36.682 <speed actual="59.1"/>
+36.782 <position>31.3</position>
+36.791 <position>31.4</position>
+36.791 <speed actual="60.9"/>
+36.889 <position>32.4</position>
+36.899 <position>32.5</position>
+36.899 <speed actual="62.7"/>
+36.997 <position>33.6</position>
+37.006 <position>33.7</position>
+37.006 <speed actual="64.5"/>
+37.106 <position>34.8</position>
+37.115 <position>34.9</position>
+37.115 <speed actual="66.3"/>
+37.216 <position>36.0</position>
+37.225 <position>36.1</position>
+37.225 <speed actual="68.1"/>
+37.323 <position>37.3</position>
+37.332 <position>37.4</position>
+37.332 <speed actual="69.9"/>
+37.415 <position>38.4</position>
+37.440 <position>38.7</position>
+37.440 <speed actual="71.7"/>
+37.524 <position>39.8</position>
+37.549 <position>40.1</position>
+37.549 <speed actual="73.5"/>
+37.631 <position>41.1</position>
+37.655 <position>41.4</position>
+37.655 <speed actual="75.3"/>
+37.739 <position>42.5</position>
+37.763 <position>42.8</position>
+37.763 <speed actual="77.3"/>
+37.847 <position>44.0</position>
+37.871 <position>44.3</position>
+37.871 <speed actual="79.2"/>
+37.954 <position>45.4</position>
+37.979 <position>45.8</position>
+37.979 <speed actual="81.2"/>
+38.064 <position>47.0</position>
+38.087 <position>47.3</position>
+38.087 <speed actual="83.1"/>
+38.170 <position>48.5</position>
+38.195 <position>48.9</position>
+38.195 <speed actual="85.1"/>
+38.264 <position>49.9</position>
+38.303 <position>50.5</position>
+38.303 <speed actual="87.0"/>
+38.372 <position>51.5</position>
+38.412 <position>52.1</position>
+38.412 <speed actual="89.0"/>
+38.479 <position>53.1</position>
+38.520 <position>53.8</position>
+38.520 <speed actual="91.0"/>
+38.587 <position>54.8</position>
+38.627 <position>55.5</position>
+38.627 <speed actual="92.9"/>
+38.695 <position>56.6</position>
+38.735 <position>57.2</position>
+38.735 <speed actual="94.9"/>
+38.803 <position>58.3</position>
+38.843 <position>59.0</position>
+38.843 <speed actual="96.6"/>
+38.910 <position>60.1</position>
+38.951 <position>60.8</position>
+38.951 <speed actual="98.3"/>
+39.019 <position>62.0</position>
+39.059 <position>62.6</position>
+39.059 <speed actual="100.0"/>
+39.127 <position>63.8</position>
+39.188 <position>64.9</position>
+39.250 <position>65.9</position>
+39.311 <position>67.0</position>
+39.373 <position>68.1</position>
+39.435 <position>69.2</position>
+39.496 <position>70.2</position>
+39.558 <position>71.3</position>
+39.620 <position>72.4</position>
+39.681 <position>73.4</position>
+39.743 <position>74.5</position>
+39.804 <position>75.6</position>
+39.867 <position>76.7</position>
+39.928 <position>77.7</position>
+39.989 <position>78.8</position>
+40.051 <position>79.9</position>
+40.112 <position>80.9</position>
+40.173 <position>82.0</position>
+40.235 <position>83.1</position>
+40.298 <position>84.1</position>
+40.359 <position>85.2</position>
+40.421 <position>86.3</position>
+40.482 <position>87.3</position>
+40.545 <position>88.4</position>
+40.591 <position>87.0</position>
+40.591 <signal current="stop"/>
+40.606 <position>88.1</position>
+40.669 <position>89.2</position>
+40.730 <position>90.3</position>
+40.791 <position>91.3</position>
+40.852 <position>92.4</position>
+40.914 <position>93.5</position>
+40.976 <position>94.5</position>
+41.038 <position>95.6</position>
+41.100 <position>96.7</position>
+41.161 <position>97.7</position>
+41.176 <position>1.0</position>
+41.176 <block name="Strecke oben au&#223;en rechts" length="74.0" type="free" direction="prev" stop="70.0"><speed restricted="50.0" max="100.0"/></block>
+41.176 <signal current="go" expected="stop"/>
+41.223 <position>2.1</position>
+41.284 <position>3.2</position>
+41.315 <signal current="go" expected="restricted"/>
+41.346 <position>4.2</position>
+41.408 <position>5.3</position>
+41.470 <position>6.4</position>
+41.532 <position>7.5</position>
+41.594 <position>8.5</position>
+41.655 <position>9.6</position>
+41.717 <position>10.7</position>
+41.778 <position>11.7</position>
+41.840 <position>12.8</position>
+41.902 <position>13.9</position>
+41.963 <position>15.0</position>
+42.025 <position>16.0</position>
+42.086 <position>17.1</position>
+42.148 <position>18.2</position>
+42.209 <position>19.2</position>
+42.271 <position>20.3</position>
+42.333 <position>21.4</position>
+42.394 <position>22.4</position>
+42.457 <position>23.5</position>
+42.519 <position>24.6</position>
+42.580 <position>25.7</position>
+42.642 <position>26.7</position>
+42.704 <position>27.8</position>
+42.765 <position>28.9</position>
+42.826 <position>29.9</position>
+42.889 <position>31.0</position>
+42.950 <position>32.1</position>
+43.010 <position>33.1</position>
+43.072 <position>34.2</position>
+43.135 <position>35.3</position>
+43.196 <position>36.4</position>
+43.257 <position>37.4</position>
+43.319 <position>38.5</position>
+43.380 <position>39.6</position>
+43.442 <position>40.6</position>
+43.504 <position>41.7</position>
+43.564 <position>42.7</position>
+43.626 <position>43.8</position>
+43.689 <position>44.9</position>
+43.751 <position>46.0</position>
+43.812 <position>47.1</position>
+43.874 <position>48.1</position>
+43.935 <position>49.2</position>
+43.997 <position>50.3</position>
+44.059 <position>51.3</position>
+44.120 <position>52.4</position>
+44.182 <position>53.5</position>
+44.243 <position>54.5</position>
+44.305 <position>55.6</position>
+44.368 <position>56.7</position>
+44.428 <position>57.7</position>
+44.490 <position>58.8</position>
+44.552 <position>59.9</position>
+44.614 <position>61.0</position>
+44.676 <position>62.0</position>
+44.737 <position>63.1</position>
+44.799 <position>64.2</position>
+44.861 <position>65.3</position>
+44.923 <position>1.0</position>
+44.923 <block name="Streck o au&#223;en links" length="66.0" type="free" direction="prev" stop="60.0"><speed restricted="50.0" max="100.0"/></block>
+44.923 <signal current="restricted" expected="stop"/>
+44.985 <position>2.1</position>
+44.985 <speed desired="20.0" actual="100.0"/>
+44.995 <position>2.3</position>
+44.996 <speed actual="96.6"/>
+45.062 <position>3.4</position>
+45.062 <speed desired="40.0" actual="96.6"/>
+45.062 <signal current="restricted" expected="restricted"/>
+45.124 <position>4.4</position>
+45.180 <position>5.4</position>
+45.180 <speed actual="94.9"/>
+45.247 <position>6.5</position>
+45.287 <position>7.1</position>
+45.287 <speed actual="92.9"/>
+45.354 <position>8.2</position>
+45.394 <position>8.9</position>
+45.395 <speed actual="91.0"/>
+45.463 <position>10.0</position>
+45.502 <position>10.6</position>
+45.502 <speed actual="89.0"/>
+45.571 <position>11.6</position>
+45.610 <position>12.2</position>
+45.610 <speed actual="87.0"/>
+45.679 <position>13.3</position>
+45.717 <position>13.9</position>
+45.717 <speed actual="85.1"/>
+45.785 <position>14.9</position>
+45.785 <clock day="saturday" hours="7" minutes="2"/>
+45.825 <position>15.5</position>
+45.825 <speed actual="83.1"/>
+45.909 <position>16.7</position>
+45.934 <position>17.0</position>
+45.934 <speed actual="81.2"/>
+46.018 <position>18.2</position>
+46.042 <position>18.6</position>
+46.042 <speed actual="79.2"/>
+46.126 <position>19.7</position>
+46.146 <position>20.0</position>
+46.146 <speed actual="77.3"/>
+46.233 <position>21.1</position>
+46.257 <position>21.5</position>
+46.257 <speed actual="75.3"/>
+46.341 <position>22.6</position>
+46.365 <position>22.9</position>
+46.365 <speed actual="73.5"/>
+46.450 <position>24.0</position>
+46.474 <position>24.3</position>
+46.474 <speed actual="71.7"/>
+46.557 <position>25.3</position>
+46.581 <position>25.6</position>
+46.581 <speed actual="69.9"/>
+46.667 <position>26.6</position>
+46.690 <position>26.9</position>
+46.690 <speed actual="68.1"/>
+46.789 <position>28.1</position>
+46.798 <position>28.2</position>
+46.798 <speed actual="66.3"/>
+46.897 <position>29.3</position>
+46.907 <position>29.5</position>
+46.907 <speed actual="64.5"/>
+47.005 <position>30.6</position>
+47.014 <position>30.7</position>
+47.014 <speed actual="62.7"/>
+47.114 <position>31.7</position>
+47.123 <position>31.8</position>
+47.123 <speed actual="60.9"/>
+47.222 <position>32.9</position>
+47.230 <position>33.0</position>
+47.230 <speed actual="59.1"/>
+47.331 <position>34.0</position>
+47.339 <position>34.1</position>
+47.340 <speed actual="57.3"/>
+47.449 <position>35.2</position>
+47.449 <speed actual="56.6"/>
+47.556 <position>36.3</position>
+47.556 <speed actual="55.8"/>
+47.666 <position>37.3</position>
+47.666 <speed actual="55.1"/>
+47.774 <position>38.3</position>
+47.774 <speed actual="54.4"/>
+47.882 <position>39.4</position>
+47.882 <speed actual="53.6"/>
+47.990 <position>40.4</position>
+47.991 <speed actual="52.9"/>
+48.098 <position>41.4</position>
+48.098 <speed actual="52.1"/>
+48.208 <position>42.4</position>
+48.208 <speed actual="51.4"/>
+48.315 <position>43.3</position>
+48.315 <speed actual="50.7"/>
+48.424 <position>44.3</position>
+48.424 <speed actual="49.9"/>
+48.532 <position>45.2</position>
+48.532 <speed actual="48.7"/>
+48.641 <position>46.1</position>
+48.641 <speed actual="47.5"/>
+48.749 <position>47.0</position>
+48.749 <speed actual="46.3"/>
+48.857 <position>47.9</position>
+48.857 <speed actual="45.1"/>
+48.966 <position>48.7</position>
+48.966 <speed actual="43.9"/>
+49.074 <position>49.6</position>
+49.074 <speed actual="42.7"/>
+49.080 <position>67.0</position>
+49.080 <signal current="stop"/>
+49.176 <position>67.8</position>
+49.176 <speed actual="41.5"/>
+49.288 <position>68.6</position>
+49.288 <speed actual="40.3"/>
+49.434 <position>69.6</position>
+49.588 <position>70.7</position>
+49.743 <position>71.8</position>
+49.897 <position>72.8</position>
+50.050 <position>73.9</position>
+50.205 <position>75.0</position>
+50.360 <position>76.1</position>
+50.513 <position>77.2</position>
+50.667 <position>78.2</position>
+50.822 <position>79.3</position>
+50.976 <position>80.4</position>
+51.129 <position>81.5</position>
+51.283 <position>82.6</position>
+51.283 <position>1.0</position>
+51.283 <block name="Strecke l au&#223;en" length="18.0" type="free" direction="next" brake="0.0" stop="-2.0"><speed restricted="50.0" max="70.0"/></block>
+51.283 <signal current="restricted" expected="stop"/>
+51.436 <position>2.1</position>
+51.591 <position>3.2</position>
+51.591 <speed desired="20.0" actual="40.3"/>
+51.599 <position>3.2</position>
+51.599 <speed actual="37.9"/>
+51.760 <position>4.3</position>
+51.785 <position>4.5</position>
+51.785 <speed actual="37.7"/>
+51.945 <position>5.5</position>
+51.970 <position>5.7</position>
+51.970 <speed actual="37.4"/>
+52.130 <position>6.7</position>
+52.154 <position>6.9</position>
+52.154 <speed actual="37.2"/>
+52.315 <position>7.9</position>
+52.341 <position>8.1</position>
+52.341 <speed actual="36.9"/>
+52.501 <position>9.1</position>
+52.525 <position>9.3</position>
+52.526 <speed actual="36.7"/>
+52.685 <position>10.3</position>
+52.709 <position>10.4</position>
+52.709 <speed actual="33.3"/>
+52.886 <position>11.4</position>
+52.895 <speed actual="29.8"/>
+52.895 <position>11.5</position>
+53.081 <position>12.5</position>
+53.081 <speed actual="26.4"/>
+53.264 <position>13.3</position>
+53.264 <speed actual="23.0"/>
+53.449 <position>14.0</position>
+53.449 <speed actual="19.5"/>
+53.749 <position>15.0</position>
+54.056 <position>16.1</position>
+54.349 <position>19.0</position>
+54.364 <position>20.1</position>
+54.672 <position>21.1</position>
+54.981 <position>22.1</position>
+55.290 <position>23.2</position>
+55.601 <position>24.2</position>
+55.909 <position>25.3</position>
+56.218 <position>26.3</position>
+56.526 <position>27.4</position>
+56.836 <position>28.4</position>
+57.144 <position>29.5</position>
+57.453 <position>30.5</position>
+57.762 <position>31.6</position>
+58.071 <position>32.6</position>
+58.380 <position>33.7</position>
+58.689 <position>34.7</position>
+58.998 <position>35.8</position>
+59.306 <position>36.8</position>
+59.615 <position>37.9</position>
+59.924 <position>38.9</position>
+60.217 <position>1.0</position>
+60.217 <wait period="66000" passed="0"/>
+60.217 <block name="Gleis 3" length="61.0" type="station" direction="next" brake="0.0" stop="-6.0"><speed restricted="30.0" max="30.0"/></block>
+60.217 <signal current="stop"/>
+60.231 <position>2.1</position>
+60.247 <info type="wait">Geplanter Halt 66 s</info>
+60.539 <position>3.1</position>
+60.849 <position>4.1</position>
+61.157 <position>5.2</position>
+61.466 <position>6.2</position>
+61.774 <position>7.3</position>
+62.082 <position>8.3</position>
+62.389 <position>9.4</position>
+62.698 <position>10.4</position>
+63.006 <position>11.5</position>
+63.314 <position>12.5</position>
+63.622 <position>13.6</position>
+63.933 <position>14.6</position>
+64.241 <position>15.7</position>
+64.552 <position>16.7</position>
+64.858 <position>17.8</position>
+65.167 <position>18.8</position>
+65.475 <position>19.8</position>
+65.784 <position>20.9</position>
+66.092 <position>21.9</position>
+66.401 <position>23.0</position>
+66.710 <position>24.0</position>
+67.019 <position>25.1</position>
+67.329 <position>26.1</position>
+67.637 <position>27.2</position>
+67.946 <position>28.2</position>
+68.254 <position>29.3</position>
+68.563 <position>30.3</position>
+68.873 <position>31.4</position>
+69.182 <position>32.4</position>
+69.492 <position>33.5</position>
+69.492 <speed desired="0.0" actual="19.5"/>
+69.500 <position>33.5</position>
+69.500 <speed actual="17.5"/>
+69.653 <position>34.0</position>
+69.653 <speed actual="15.5"/>
+69.806 <position>34.4</position>
+69.806 <speed actual="13.5"/>
+69.961 <position>34.7</position>
+69.961 <speed actual="11.5"/>
+70.116 <position>35.1</position>
+70.116 <speed actual="9.5"/>
+70.269 <position>35.3</position>
+70.269 <speed actual="7.6"/>
+70.425 <position>35.5</position>
+70.425 <speed actual="5.6"/>
+70.578 <position>35.7</position>
+70.578 <speed actual="3.5"/>
+70.732 <position>35.8</position>
+70.732 <speed actual="1.3"/>
+70.887 <position>35.8</position>
+70.887 <speed actual="0.0"/>
+70.909 <control>semi</control>
+71.897 <wait period="66000" passed="1011"/>
+72.898 <wait period="66000" passed="2012"/>
+73.889 <wait period="66000" passed="3003"/>
+74.895 <wait period="66000" passed="4009"/>
+75.899 <wait period="66000" passed="5013"/>
+76.901 <wait period="66000" passed="6015"/>
+77.901 <wait period="66000" passed="7015"/>
+78.888 <wait period="66000" passed="8001"/>
+79.889 <wait period="66000" passed="9003"/>
+80.891 <wait period="66000" passed="10004"/>
+81.894 <wait period="66000" passed="11007"/>
+82.896 <wait period="66000" passed="12009"/>
+83.896 <wait period="66000" passed="13010"/>
+84.897 <wait period="66000" passed="14010"/>
+85.898 <wait period="66000" passed="15012"/>
+86.900 <wait period="66000" passed="16014"/>
+87.887 <wait period="66000" passed="17000"/>
+88.890 <wait period="66000" passed="18003"/>
+89.890 <wait period="66000" passed="19004"/>
+90.893 <wait period="66000" passed="20007"/>
+91.896 <wait period="66000" passed="21010"/>
+92.898 <wait period="66000" passed="22012"/>
+93.887 <wait period="66000" passed="23001"/>
+94.892 <wait period="66000" passed="24004"/>
+95.896 <wait period="66000" passed="25008"/>
+96.898 <wait period="66000" passed="26011"/>
+97.900 <wait period="66000" passed="27014"/>
+98.902 <wait period="66000" passed="28016"/>
+99.888 <wait period="66000" passed="29001"/>
+100.887 <wait period="66000" passed="30001"/>
+101.891 <wait period="66000" passed="31004"/>
+102.891 <wait period="66000" passed="32004"/>
+103.891 <wait period="66000" passed="33005"/>
+104.893 <wait period="66000" passed="34006"/>
+105.786 <clock day="saturday" hours="7" minutes="3"/>
+105.894 <wait period="66000" passed="35008"/>
+106.895 <wait period="66000" passed="36009"/>
+107.896 <wait period="66000" passed="37010"/>
+108.899 <wait period="66000" passed="38011"/>
+109.899 <wait period="66000" passed="39012"/>
+110.889 <wait period="66000" passed="40001"/>
+111.888 <wait period="66000" passed="41002"/>
+112.891 <wait period="66000" passed="42004"/>
+113.894 <wait period="66000" passed="43008"/>
+114.897 <wait period="66000" passed="44011"/>
+115.899 <wait period="66000" passed="45013"/>
+116.899 <wait period="66000" passed="46013"/>
+117.901 <wait period="66000" passed="47015"/>
+118.888 <wait period="66000" passed="48002"/>
+119.890 <wait period="66000" passed="49004"/>
+120.893 <wait period="66000" passed="50007"/>
+121.897 <wait period="66000" passed="51010"/>
+122.898 <wait period="66000" passed="52011"/>
+123.899 <wait period="66000" passed="53013"/>
+124.903 <wait period="66000" passed="54016"/>
+125.888 <wait period="66000" passed="55002"/>
+126.891 <wait period="66000" passed="56004"/>
+127.892 <wait period="66000" passed="57006"/>
+128.897 <wait period="66000" passed="58010"/>
+129.897 <wait period="66000" passed="59011"/>
+130.900 <wait period="66000" passed="60014"/>
+131.887 <wait period="66000" passed="61001"/>
+132.893 <wait period="66000" passed="62006"/>
+133.894 <wait period="66000" passed="63008"/>
+134.897 <wait period="66000" passed="64011"/>
+135.897 <wait period="66000" passed="65011"/>
+136.899 <wait/>
+136.914 <info/>
+136.915 <info type="destination">Gleis 3</info>
+136.915 <signal current="go" expected="stop"/>
+137.023 <signal current="go" expected="go"/>
+137.023 <signal current="go" expected="go"/>
+137.424 <control>automatic</control>
+138.533 <speed desired="30.0" actual="0.0"/>
+138.650 <speed actual="1.3"/>
+138.760 <position>35.8</position>
+138.760 <speed actual="2.4"/>
+138.867 <position>35.9</position>
+138.867 <speed actual="3.5"/>
+138.974 <position>35.9</position>
+138.975 <speed actual="4.6"/>
+139.083 <position>36.0</position>
+139.083 <speed actual="5.6"/>
+139.191 <position>36.1</position>
+139.191 <speed actual="6.6"/>
+139.300 <position>36.2</position>
+139.300 <speed actual="7.6"/>
+139.407 <position>36.4</position>
+139.407 <speed actual="8.5"/>
+139.516 <position>36.5</position>
+139.516 <speed actual="9.5"/>
+139.623 <position>36.7</position>
+139.623 <speed actual="10.5"/>
+139.730 <position>36.9</position>
+139.730 <speed actual="11.5"/>
+139.839 <position>37.1</position>
+139.839 <speed actual="12.5"/>
+139.949 <position>37.4</position>
+139.949 <speed actual="13.5"/>
+140.054 <position>37.6</position>
+140.054 <speed actual="14.5"/>
+140.162 <position>37.9</position>
+140.162 <speed actual="15.5"/>
+140.270 <position>38.2</position>
+140.270 <speed actual="16.5"/>
+140.378 <position>38.5</position>
+140.378 <speed actual="17.5"/>
+140.487 <position>38.8</position>
+140.487 <speed actual="18.5"/>
+140.596 <position>39.2</position>
+140.596 <speed actual="19.5"/>
+140.702 <position>39.5</position>
+140.702 <speed actual="21.3"/>
+140.810 <position>39.9</position>
+140.810 <speed actual="23.0"/>
+140.919 <position>40.4</position>
+140.919 <speed actual="24.7"/>
+141.027 <position>40.8</position>
+141.027 <speed actual="26.4"/>
+141.135 <position>41.3</position>
+141.135 <speed actual="28.1"/>
+141.244 <position>41.9</position>
+141.244 <speed actual="29.8"/>
+141.451 <position>42.9</position>
+141.651 <position>44.0</position>
+141.799 <route state="finishing"/>
+141.852 <position>45.0</position>
+142.053 <position>46.0</position>
+142.084 <info/>
+142.084 <control>semi</control>
+142.084 <speed desired="0.0" actual="29.8"/>
+142.084 <route/>
+142.084 <signal current="stop"/>
+142.093 <position>46.3</position>
+142.093 <speed actual="28.1"/>
+142.200 <position>46.8</position>
+142.200 <speed actual="26.4"/>
+142.309 <position>47.3</position>
+142.310 <speed actual="24.7"/>
+142.414 <position>47.7</position>
+142.414 <speed actual="23.0"/>
+142.523 <position>48.2</position>
+142.523 <speed actual="21.3"/>
+142.632 <position>48.6</position>
+142.632 <speed actual="19.5"/>
+142.740 <position>48.9</position>
+142.740 <speed actual="18.5"/>
+142.851 <position>49.3</position>
+142.852 <speed actual="17.5"/>
+142.956 <position>49.6</position>
+142.956 <speed actual="16.5"/>
+143.064 <position>49.9</position>
+143.064 <speed actual="15.5"/>
+143.172 <position>50.2</position>
+143.172 <speed actual="14.5"/>
+143.280 <position>50.5</position>
+143.280 <speed actual="13.5"/>
+143.388 <position>50.7</position>
+143.389 <speed actual="12.5"/>
+143.495 <position>51.0</position>
+143.495 <speed actual="11.5"/>
+143.603 <position>51.2</position>
+143.603 <speed actual="10.5"/>
+143.710 <position>51.4</position>
+143.710 <speed actual="9.5"/>
+143.818 <position>51.6</position>
+143.818 <speed actual="8.5"/>
+143.926 <position>51.7</position>
+143.926 <speed actual="7.6"/>
+144.033 <position>51.9</position>
+144.033 <speed actual="6.6"/>
+144.142 <position>52.0</position>
+144.142 <speed actual="5.6"/>
+144.250 <position>52.1</position>
+144.250 <speed actual="4.6"/>
+144.358 <position>52.2</position>
+144.358 <speed actual="3.5"/>
+144.466 <position>52.2</position>
+144.466 <speed actual="2.4"/>
+144.574 <position>52.3</position>
+144.574 <speed actual="1.3"/>
+144.682 <position>52.3</position>
+144.682 <speed actual="0.0"/>
+165.777 <clock day="saturday" hours="7" minutes="4"/>

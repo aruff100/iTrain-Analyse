@@ -969,12 +969,33 @@ final class BlockpruefungFenster {
                     gespiegelt(), stoppVor);
             titelAktualisieren();
             ueber.getChildren().clear();
+            Map<Integer, Button> wwwKnopf = new java.util.HashMap<>();
             for (BlockAnzeiger.Knopf k : new ArrayList<>(BlockAnzeiger.KNOEPFE)) {
                 int idx = k.s() == 1 ? 0 : 1;
                 Button kb;
-                if (k.art() == 1) {
+                if (k.art() == 2) {
+                    // Anwender 17.12.2026: Bremsweg über XML TrainControl auf der Anlage nachmessen, links neben
+                    // „Was wäre wenn“
+                    kb = Oberflaeche.farbe(new Button("📏  " + Tr.t("Auf der Anlage nachmessen", "Measure on the layout")),
+                            Oberflaeche.GRUEN);
+                    kb.setOnAction(e -> MessDialog.zeige(stage, name, b.laenge, k.s() == 1, zug, () -> {
+                        aktualisieren();
+                        text.setText(befundeText(this, false));
+                    }));
+                    kb.setFont(Font.font(11));
+                    kb.setPadding(new Insets(2, 10, 2, 10));
+                    Button www = wwwKnopf.get(idx);
+                    Button kbF = kb;
+                    Runnable lage = () -> kbF.setLayoutX(k.x() - (www == null ? 0 : www.getWidth() + 8) - kbF.getWidth());
+                    kb.widthProperty().addListener((o, a, w) -> lage.run());
+                    if (www != null) {
+                        www.widthProperty().addListener((o, a, w) -> lage.run());
+                    }
+                    kb.heightProperty().addListener((o, a, h) -> kbF.setLayoutY(k.y() - h.doubleValue() / 2));
+                } else if (k.art() == 1) {
                     kb = Oberflaeche.farbe(new Button("⚙  " + Tr.t("Was wäre wenn", "What if")), Oberflaeche.ORANGE);
                     kb.setOnAction(e -> richtungOeffnen(idx));
+                    wwwKnopf.put(idx, kb);
                     kb.setFont(Font.font(11));
                     kb.setPadding(new Insets(2, 10, 2, 10));
                     kb.widthProperty().addListener((o, a, w) -> kb.setLayoutX(k.x() - w.doubleValue()));
@@ -1654,6 +1675,16 @@ final class BlockpruefungFenster {
             sb.append(Tr.t("Für diesen Block wurde kein Bremsweg gerechnet (keine Länge, kein Nachbar an der "
                     + "Einfahrt oder kein Zug mit Geschwindigkeitsprofil).", "No braking distance was calculated for "
                     + "this block (no length, no neighbour at the entry or no train with speed profile).")).append("\n");
+        }
+        // Messungen auf der Anlage (Anwender 17.12.2026)
+        for (int sIdx : new int[]{1, 0}) {
+            Bremsmessung m = Bremsmessung.zu(f.name, sIdx);
+            if (m != null) {
+                sb.append(sIdx == 1 ? Tr.t("Messung auf der Anlage, Fahrt nach „Nächste“", "Measurement on the layout, "
+                        + "travel to “Next”") : Tr.t("Messung auf der Anlage, Fahrt nach „Vorherige“",
+                        "Measurement on the layout, travel to “Previous”")).append(" (").append(m.zug).append("): ")
+                        .append(String.join(" ", m.bewertung())).append("\n");
+            }
         }
         sb.append(haltText(f));
         if (kurz != null) {
