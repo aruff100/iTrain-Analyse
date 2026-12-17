@@ -95,6 +95,13 @@ public final class VoreinstellungenDialog {
                 + "Stopp-Position halten kann (gelber Bereich in der Visuellen Blockprüfung, Befund „Durchrutschweg“).",
                 "Share of the distance since the last feedback by which the train may stop before or behind the stop "
                 + "position (yellow area in the visual block check, finding “overrun distance”)."), 720), 0, 5, 3, 1);
+        TextField messOrdner = feld(Einstellungen.messOrdner().toString());
+        arbeitsTab.addRow(6, new Label(Tr.t("Ordner für Bremsmessungen", "Folder for braking measurements")), messOrdner,
+                waehlen(owner, messOrdner));
+        arbeitsTab.add(hinweis(Tr.t("Hier speichert „Auf der Anlage nachmessen“ jede Messung je Anlage und Block. "
+                + "Vorgabe: im iTrain-Benutzerordner der Ordner „Blocks Analyze“.", "“Measure on the layout” saves every "
+                + "measurement here per layout and block. Default: the folder “Blocks Analyze” in the iTrain user "
+                + "folder."), 720), 0, 7, 3, 1);
         arbeitsTab.add(hinweis(Tr.t("Der Hinweis verschwindet nach dem ersten Klick auf einen Block und bleibt weg. "
                 + "Hier lässt er sich wieder einschalten.", "The hint disappears after the first click on a block and "
                 + "stays hidden. It can be switched on again here."), 720), 0, 3, 3, 1);
@@ -144,6 +151,7 @@ public final class VoreinstellungenDialog {
         Einstellungen.setBool(AUTO_AKTUALISIEREN, auto.isSelected());
         Einstellungen.setBool(Einstellungen.VL_HINWEIS, vlHinweis.isSelected());
         Einstellungen.set(Einstellungen.VARIANZ_HALT, varianz.getValue().replace(" %", "").trim());
+        Einstellungen.set(Einstellungen.MESS_ORDNER, messOrdner.getText().trim());
         Einstellungen.set(Einstellungen.ARBEITSORDNER, arbeit.getText().trim());
         Einstellungen.set(Einstellungen.FARBEN, dunkel.isSelected() ? "dunkel" : "hell");
         Einstellungen.set(Einstellungen.UI_SPRACHE, ui.getValue() == null ? "" : ui.getValue());

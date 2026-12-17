@@ -48,7 +48,7 @@ public final class Bremsmessung {
     public final double blockLaenge;
     /** Stopp-Position aus iTrain (cm ab Einfahrende, wie iTrain sie für die Einfahrt meldet), null = unbekannt. */
     public final Double stoppAbEinfahrt;
-    public final LocalDateTime zeit = LocalDateTime.now();
+    public final LocalDateTime zeit;
     /** Geschwindigkeit beim Überfahren der Blockgrenze. */
     public double einfahrt;
     public final List<Punkt> punkte = Collections.synchronizedList(new ArrayList<>());
@@ -134,6 +134,12 @@ public final class Bremsmessung {
     }
 
     public Bremsmessung(String zug, String block, boolean nachNext, double blockLaenge, Double stoppAbEinfahrt) {
+        this(zug, block, nachNext, blockLaenge, stoppAbEinfahrt, LocalDateTime.now().withNano(0));
+    }
+
+    Bremsmessung(String zug, String block, boolean nachNext, double blockLaenge, Double stoppAbEinfahrt,
+                 LocalDateTime zeit) {
+        this.zeit = zeit;
         this.zug = zug;
         this.block = block;
         this.nachNext = nachNext;
@@ -156,6 +162,138 @@ public final class Bremsmessung {
 
     public static void loeschen(String block, int s) {
         ABLAGE.remove(block + "|" + s);
+    }
+
+    // ------------------------------------------------------------------ Datei (Anwender 17.12.2026)
+
+    /** Name der Anlage für den Unterordner; gesetzt beim Öffnen der Visuellen Blockprüfung. */
+    public static volatile String anlage = "Anlage";
+
+    /** Gespeicherte Datei dieser Messung (wird beim Nachtragen des Messwerts überschrieben). */
+    public java.nio.file.Path datei;
+
+    private static String sicher(String s) {
+        return s.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+    }
+
+    /** Ordner der Anlage unter dem Messordner der Voreinstellungen. */
+    public static java.nio.file.Path ordner() {
+        return Einstellungen.messOrdner().resolve(sicher(anlage));
+    }
+
+    /** Speichert die Messung als Textdatei „Block_Richtung_Datum.txt“; Fehler werden still übergangen. */
+    public void speichern() {
+        try {
+            java.nio.file.Path o = ordner();
+            java.nio.file.Files.createDirectories(o);
+            if (datei == null) {
+                datei = o.resolve(sicher(block) + "_" + (nachNext ? "next" : "prev") + "_"
+                        + zeit.format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".txt");
+            }
+            StringBuilder sb = new StringBuilder("# iTrain-Analyse: Bremsmessung auf der Anlage\n");
+            java.util.function.BiConsumer<String, Object> w = (k, v) -> {
+                if (v != null) {
+                    sb.append(k).append('=').append(v).append('\n');
+                }
+            };
+            w.accept("anlage", anlage);
+            w.accept("block", block);
+            w.accept("richtung", nachNext ? "next" : "prev");
+            w.accept("zug", zug);
+            w.accept("zeit", zeit);
+            w.accept("blockLaenge", blockLaenge);
+            w.accept("stoppAbEinfahrt", stoppAbEinfahrt);
+            w.accept("einfahrt", einfahrt);
+            w.accept("zugLaenge", zugLaenge);
+            if (bahnsteig != null) {
+                w.accept("bahnsteig", bahnsteig.anfang() + ";" + bahnsteig.laenge() + ";"
+                        + (bahnsteig.zentriert() == null ? "" : bahnsteig.zentriert()));
+            }
+            w.accept("halt", halt);
+            w.accept("gemessenVorEnde", gemessenVorEnde);
+            w.accept("abbruch", abbruch);
+            for (Punkt p : punkteKopie()) {
+                sb.append("punkt=").append(p.t()).append(';').append(p.pos()).append(';').append(p.v()).append(';')
+                        .append(p.soll()).append('\n');
+            }
+            synchronized (korrekturen) {
+                for (Korrektur k : korrekturen) {
+                    sb.append("korrektur=").append(k.von()).append(';').append(k.nach()).append('\n');
+                }
+            }
+            sb.append("# Bewertung\n");
+            for (String b : bewertung()) {
+                sb.append("# ").append(b).append('\n');
+            }
+            java.nio.file.Files.writeString(datei, sb.toString(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException | RuntimeException ex) {
+            // Speichern ist Zusatz; die Messung bleibt in der Sitzung
+        }
+    }
+
+    /** Liest eine gespeicherte Messung; null bei Fehler. */
+    static Bremsmessung lies(java.nio.file.Path f) {
+        try {
+            java.util.Map<String, String> m = new java.util.HashMap<>();
+            List<Punkt> pk = new ArrayList<>();
+            List<Korrektur> ko = new ArrayList<>();
+            for (String z : java.nio.file.Files.readAllLines(f, java.nio.charset.StandardCharsets.UTF_8)) {
+                int i = z.indexOf('=');
+                if (z.startsWith("#") || i < 0) {
+                    continue;
+                }
+                String k = z.substring(0, i);
+                String v = z.substring(i + 1);
+                if (k.equals("punkt")) {
+                    String[] t = v.split(";");
+                    pk.add(new Punkt(Long.parseLong(t[0]), Double.parseDouble(t[1]), Double.parseDouble(t[2]),
+                            Double.parseDouble(t[3])));
+                } else if (k.equals("korrektur")) {
+                    String[] t = v.split(";");
+                    ko.add(new Korrektur(0, Double.parseDouble(t[0]), Double.parseDouble(t[1])));
+                } else {
+                    m.put(k, v);
+                }
+            }
+            java.util.function.Function<String, Double> d = k -> m.get(k) == null ? null : Double.valueOf(m.get(k));
+            Bremsmessung b = new Bremsmessung(m.get("zug"), m.get("block"), "next".equals(m.get("richtung")),
+                    d.apply("blockLaenge"), d.apply("stoppAbEinfahrt"), LocalDateTime.parse(m.get("zeit")));
+            b.einfahrt = d.apply("einfahrt") == null ? 0 : d.apply("einfahrt");
+            b.zugLaenge = d.apply("zugLaenge");
+            if (m.get("bahnsteig") != null) {
+                String[] t = m.get("bahnsteig").split(";", -1);
+                b.bahnsteig = new Bremsweg.Bahnsteig(Double.parseDouble(t[0]), Double.parseDouble(t[1]),
+                        t[2].isEmpty() ? null : Double.valueOf(t[2]));
+            }
+            b.halt = d.apply("halt");
+            b.gemessenVorEnde = d.apply("gemessenVorEnde");
+            b.abbruch = m.get("abbruch");
+            b.punkte.addAll(pk);
+            b.korrekturen.addAll(ko);
+            b.datei = f;
+            return b;
+        } catch (java.io.IOException | RuntimeException ex) {
+            return null;
+        }
+    }
+
+    /** Lädt für die Anlage je Block und Richtung die jüngste gültige Messung in die Ablage. */
+    public static void ladeAlle() {
+        ABLAGE.clear();
+        java.nio.file.Path o = ordner();
+        if (!java.nio.file.Files.isDirectory(o)) {
+            return;
+        }
+        try (java.util.stream.Stream<java.nio.file.Path> st = java.nio.file.Files.list(o)) {
+            st.filter(p -> p.toString().endsWith(".txt")).sorted().forEach(p -> {
+                Bremsmessung b = lies(p);
+                if (b != null && b.abbruch == null && b.block != null) {
+                    ablegen(b);   // sortiert nach Datum im Namen: die jüngste bleibt
+                }
+            });
+        } catch (java.io.IOException ex) {
+            // ohne gespeicherte Messungen weiter
+        }
     }
 
     // ------------------------------------------------------------------ Auswertung

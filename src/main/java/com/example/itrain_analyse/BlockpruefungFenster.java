@@ -118,6 +118,11 @@ final class BlockpruefungFenster {
         BlockpruefungFenster f = new BlockpruefungFenster(Bremsweg.analysiere(w), kurz, layout);
         f.wurzel = w;
         f.datei = original;
+        // Gespeicherte Bremsmessungen dieser Anlage (Anwender 17.12.2026)
+        java.nio.file.Path quelle = original != null ? original : tcd;
+        String an = quelle.getFileName().toString().replaceFirst("\\.[^.]*$", "");
+        Bremsmessung.anlage = an.isBlank() ? (layout == null ? "Anlage" : layout) : an;
+        Bremsmessung.ladeAlle();
         f.neuLaden = neuLaden;
         try {
             f.xmlText = TcdSchreiber.lesen(tcd);

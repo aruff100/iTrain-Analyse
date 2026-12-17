@@ -81,4 +81,21 @@ class XtcMessungTest {
         m.gemessenVorEnde = 3.5;   // iTrain: 6 cm vor dem Ende, gemessen 3,5 → 2,5 cm zu weit
         assertEquals(-8.5, m.neueStoppPosition(), 0.01);
     }
+
+    @Test
+    void speichernUndLesen(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        XtcMessung x = new XtcMessung("BR 221_N", "Gleis 3", true, 61, null);
+        x.bahnsteig = new Bremsweg.Bahnsteig(10, 41, 20.5);
+        Bremsmessung m = abspielen("br221.log", x).messung();
+        m.gemessenVorEnde = 23.0;
+        m.datei = tmp.resolve("Gleis 3_next.txt");
+        m.speichern();
+        Bremsmessung l = Bremsmessung.lies(m.datei);
+        assertNotNull(l);
+        assertEquals(m.punkte.size(), l.punkte.size());
+        assertEquals(m.halt, l.halt, 0.001);
+        assertEquals(23.0, l.gemessenVorEnde, 0.001);
+        assertEquals(Bremsmessung.HaltArt.BAHNSTEIG, l.haltArt());
+        assertEquals(m.zeit, l.zeit);
+    }
 }

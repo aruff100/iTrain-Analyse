@@ -154,6 +154,11 @@ final class MessWeb {
                         "Distance train front – block end (cm)")))
                 .append(",\"knopf\":").append(q(Tr.t("Übernehmen", "Apply")))
                 .append(",\"stoppNeu\":").append(q(z.stoppNeu()))
+                .append(",\"endeT\":").append(q(Tr.t("Messung gespeichert. Du kannst diese Seite jetzt schließen.",
+                        "Measurement saved. You can close this page now.")))
+                .append(",\"endeK\":").append(q(Tr.t("Seite schließen", "Close page")))
+                .append(",\"endeH\":").append(q(Tr.t("Der Browser lässt das Schließen nicht zu – bitte den Tab von "
+                        + "Hand schließen.", "The browser does not allow closing – please close the tab by hand.")))
                 .append(",\"phase\":").append(q(z.phase())).append(",\"stufe\":").append(q(z.stufe()))
                 .append(",\"hz\":").append(q(Tr.t("Bremsen vergrößert – mit zwei Fingern zoomen",
                         "Braking enlarged – pinch to zoom")))
@@ -215,6 +220,8 @@ final class MessWeb {
             .h{font-size:12px;color:#5f6670;margin:8px 10px 2px}
             </style></head><body>
             <div id="kopf"><div id="phase"></div><div id="stufe"></div><div id="stufen"></div></div>
+            <div class="k" id="ende" style="display:none;background:#e3f4dc"><b id="endeT"></b><br>
+              <button onclick="schliessen()" id="endeK"></button><div id="endeH" style="font-size:12px;display:none"></div></div>
             <div class="k" id="mess"><div id="soll"></div>
               <label id="eingabe" for="wert"></label><br><input id="wert" inputmode="decimal">
               <button id="knopf" onclick="senden()"></button><br><button id="stoppK" onclick="stopp()"></button></div>
@@ -233,7 +240,9 @@ final class MessWeb {
                 el('stufe').textContent=z.stufe||'';
                 el('stufen').textContent=(z.stufen||[]).slice(-5).join('\\n');
                 el('soll').textContent=z.soll||''; el('eingabe').textContent=z.eingabe||''; el('knopf').textContent=z.knopf||'';
-                el('mess').style.display=z.fertig?'block':'none';
+                el('mess').style.display=z.fertig&&(!z.gemessen||z.stoppNeu)?'block':'none';
+                el('ende').style.display=z.gemessen?'block':'none';
+                el('endeT').textContent=z.endeT||''; el('endeK').textContent=z.endeK||''; el('endeH').textContent=z.endeH||'';
                 el('stoppK').textContent=z.stoppNeu||''; el('stoppK').style.display=z.stoppNeu?'inline-block':'none';
                 el('hz').textContent=z.hz||''; el('hb').textContent=z.hb||'';
                 const l=el('bew'); l.innerHTML='';
@@ -244,6 +253,7 @@ final class MessWeb {
             }
             async function senden(){ const w=el('wert').value; if(!w)return;
               await fetch('/gemessen?wert='+encodeURIComponent(w),{cache:'no-store'}); holen(); }
+            function schliessen(){ window.close(); setTimeout(()=>{el('endeH').style.display='block'},300); }
             async function stopp(){ await fetch('/stopp',{cache:'no-store'}); holen(); }
             setInterval(holen,700); holen();
             </script></body></html>

@@ -27,6 +27,8 @@ public final class Einstellungen {
     public static final String VL_HINWEIS = "verkehrsleitungHinweis";
     /** Varianz der Halteposition in Prozent der Strecke seit dem Rückmelder: 5, 10 oder 20 (Anwender 15.12.2026). */
     public static final String VARIANZ_HALT = "varianzHalt";
+    /** Ordner für Bremsmessungen auf der Anlage (Anwender 17.12.2026: in den iTrain-Benutzerdaten „Blocks Analyze“). */
+    public static final String MESS_ORDNER = "messOrdner";
 
     /** Varianz der Halteposition als Anteil (0,05 / 0,10 / 0,20); Vorgabe 10 %. */
     public static int varianzProzent() {
@@ -73,6 +75,15 @@ public final class Einstellungen {
     /** Vorgabe für die Layout-Dateien: Benutzerordner/iTrain/layouts (unter Windows C:\Users\<Name>\iTrain\layouts). */
     public static String standardLayoutOrdner() {
         return Path.of(System.getProperty("user.home"), "iTrain", "layouts").toString();
+    }
+
+    public static String standardMessOrdner() {
+        return Path.of(System.getProperty("user.home"), "iTrain", "Blocks Analyze").toString();
+    }
+
+    public static Path messOrdner() {
+        Path p = pfad(MESS_ORDNER, standardMessOrdner());
+        return p == null ? Path.of(standardMessOrdner()) : p;
     }
 
     public static Path pfad(String schluessel, String vorgabe) {

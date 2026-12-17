@@ -44,6 +44,7 @@ final class MessDialog {
 
     static final String HOST = "xtcRechner";
     static final String PORT = "xtcPort";
+    static final String ZUG = "messZug";
 
     private final Stage stage = new Stage();
     private final String block;
@@ -55,12 +56,15 @@ final class MessDialog {
     private final Label verbindung = new Label();
     private final ComboBox<String> zugBox = new ComboBox<>();
     private final Label meldung = new Label();
+    private final Label phaseText = new Label();
+    private final Label stufenText = new Label();
+    private final javafx.scene.canvas.Canvas zoomBild = new javafx.scene.canvas.Canvas(640, 330);
     private final Label tempo = new Label();
     private final Label sollText = new Label();
     private final TextField gemessenFeld = new TextField();
     private final VBox messBereich = new VBox(6);
     private final TextArea bewertung = new TextArea();
-    private final Button start = Oberflaeche.farbe(new Button("▶  " + Tr.t("Messung starten", "Start measurement")),
+    private final Button start = Oberflaeche.farbe(new Button("▶  " + Tr.t("Messung über iTrain gestartet", "Measurement started via iTrain")),
             Oberflaeche.GRUEN);
     private final Button abbrechen = Oberflaeche.farbe(new Button("■  " + Tr.t("Abbrechen", "Cancel")),
             Oberflaeche.ROSA);
@@ -93,11 +97,11 @@ final class MessDialog {
         titel.setFont(Font.font(null, FontWeight.BOLD, 14));
         Label anleitung = new Label(Tr.t("""
                 1. In iTrain XML TrainControl einschalten (Optionen → Voreinstellungen → Fernbedienung → XML TrainControl).
-                2. Zug wählen und „Messung starten“.
+                2. Zug wählen und „Messung über iTrain gestartet“ drücken – ab jetzt zeichnet das Programm auf.
                 3. Den Zug mit iTrain in diesen Block fahren und dort halten lassen – über eine Route, ein Ziel oder von Hand von Block zu Block.
                 4. Danach nachmessen, wie weit die Zugspitze vor dem Blockende steht, und den Wert eintragen.""", """
                 1. Enable XML TrainControl in iTrain (Options → Preferences → Remote control → XML TrainControl).
-                2. Choose the train and press “Start measurement”.
+                2. Choose the train and press “Measurement started via iTrain” – from now on the program records.
                 3. Let iTrain drive the train into this block and stop there – by a route, a destination or by hand from block to block.
                 4. Then measure how far the front of the train stands before the block end and enter the value."""));
         anleitung.setWrapText(true);
@@ -177,7 +181,14 @@ final class MessDialog {
         }
         VBox qrBox = new VBox(6, qr, adresse);
 
-        VBox links = new VBox(10, titel, anleitung, zeileVerb, zeileZug, meldung, tempo, messBereich, bewertung);
+        // Anwender 17.12.2026: im Dialog dieselben Angaben wie auf dem Handy
+        phaseText.setFont(Font.font(null, FontWeight.BOLD, 14));
+        phaseText.setWrapText(true);
+        stufenText.setFont(Font.font("Monospaced", 12));
+        stufenText.setMinHeight(Region.USE_PREF_SIZE);
+        HBox kopf = new HBox(16, new VBox(4, phaseText, stufenText), tempo);
+        VBox links = new VBox(10, titel, anleitung, zeileVerb, zeileZug, meldung, kopf, zoomBild, messBereich,
+                bewertung);
         VBox.setVgrow(bewertung, Priority.ALWAYS);
         HBox.setHgrow(links, Priority.ALWAYS);
         Button zu = Oberflaeche.farbe(new Button(Tr.t("Schließen", "Close")), Oberflaeche.ROSA);
@@ -186,7 +197,7 @@ final class MessDialog {
         HBox.setHgrow(l, Priority.ALWAYS);
         VBox root = new VBox(10, new HBox(16, links, qrBox), new HBox(l, zu));
         root.setPadding(new Insets(12));
-        Scene sc = new Scene(root, 900, 620);
+        Scene sc = new Scene(new javafx.scene.control.ScrollPane(root), 900, 900);
         Farben.anwenden(sc);
         Oberflaeche.pastellAlle(root);
         stage.setScene(sc);
@@ -197,6 +208,7 @@ final class MessDialog {
             MessWeb.verbinden(() -> null, v -> { }, null, null, () -> { });
         });
         letzte = Bremsmessung.zu(block, nachNext ? 1 : 0);
+        kopfZeigen();
         if (letzte != null) {
             bewertungZeigen();
         }
@@ -350,9 +362,13 @@ final class MessDialog {
                 verbindung.setText("✔ " + version);
                 verbindung.setStyle("-fx-text-fill: #2e7d32;");
                 String alt = zugBox.getValue();
+                String gemerkt = Einstellungen.get(ZUG, "");
                 zugBox.getItems().setAll(z);
+                // Anwender 17.12.2026: zuletzt gemessener Zug, sonst der Zug des Blockfensters, sonst der erste
                 if (alt != null && z.contains(alt)) {
                     zugBox.setValue(alt);
+                } else if (z.contains(gemerkt)) {
+                    zugBox.setValue(gemerkt);
                 } else if (vorschlag != null && z.contains(vorschlag)) {
                     zugBox.setValue(vorschlag);
                 } else if (!z.isEmpty()) {
@@ -368,6 +384,7 @@ final class MessDialog {
         if (zug == null) {
             return;
         }
+        Einstellungen.set(ZUG, zug);
         if (lauf != null) {
             lauf.stoppe();
         }
@@ -386,6 +403,7 @@ final class MessDialog {
         if (m != lauf) {
             return;
         }
+        kopfZeigen();
         meldung.setText(m.meldung());
         tempo.setText(m.stand() == XtcMessung.Stand.AUFZEICHNEN ? Bremsmessung.z(m.ist()) + " km/h" : "");
         if (m.stand() == XtcMessung.Stand.AUFZEICHNEN && m.messung() != null) {
@@ -405,6 +423,7 @@ final class MessDialog {
                 letzte = b;
                 if (b.abbruch == null) {
                     Bremsmessung.ablegen(b);
+                    b.speichern();
                 } else if (vorher != null) {
                     Bremsmessung.ablegen(vorher);
                 } else {
@@ -416,7 +435,19 @@ final class MessDialog {
         }
     }
 
+    /** Phase, Stufen und vergrößertes Bremsen im Dialog (wie auf dem Handy). */
+    private void kopfZeigen() {
+        MessWeb.Zustand z = zustand();
+        phaseText.setText(z.phase());
+        stufenText.setText(String.join("\n", z.stufen()));
+        XtcMessung l = lauf;
+        Bremsmessung m = l != null && l.messung() != null ? l.messung() : letzte;
+        MessZoom.zeichnen(zoomBild.getGraphicsContext2D(), zoomBild.getWidth(), zoomBild.getHeight(), m,
+                zusatz.fall().get(), laenge);
+    }
+
     private void bewertungZeigen() {
+        kopfZeigen();
         Bremsmessung b = letzte;
         bewertung.setText(String.join("\n\n", b.bewertung()));
         if (b.abbruch == null && b.halt != null) {
@@ -445,6 +476,7 @@ final class MessDialog {
             return;
         }
         b.gemessenVorEnde = v;
+        b.speichern();
         stoppKnopf.setDisable(false);
         gemessenFeld.setText(Bremsmessung.z(v));
         bewertungZeigen();
@@ -484,7 +516,9 @@ final class MessDialog {
             }
         }
         if (m == null) {
-            phase = Tr.t("Messung im Programm starten.", "Start the measurement in the program.");
+            phase = b != null ? Tr.t("Gespeicherte Messung: ", "Saved measurement: ") + b.kurz()
+                    : Tr.t("Im Programm Zug wählen und „Messung über iTrain gestartet“ drücken.",
+                    "Choose the train in the program and press “Measurement started via iTrain”.");
         } else if (m.stand() == XtcMessung.Stand.WARTEN) {
             phase = Tr.t("Warten auf die Einfahrt …", "Waiting for the entry …");
         } else if (m.stand() == XtcMessung.Stand.AUFZEICHNEN) {
@@ -504,7 +538,8 @@ final class MessDialog {
             soll = b.haltText() + " " + soll;
         }
         return new MessWeb.Zustand(Tr.t("Block ", "Block ") + block, text, t, soll, fertig,
-                b != null && b.gemessenVorEnde != null, b == null ? List.of() : b.bewertung(), phase, stufe, stufen,
+                m != null && b != null && b.gemessenVorEnde != null, b == null ? List.of() : b.bewertung(), phase,
+                stufe, stufen,
                 stoppNeu);
     }
 
