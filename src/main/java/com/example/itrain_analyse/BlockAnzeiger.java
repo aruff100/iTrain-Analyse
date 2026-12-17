@@ -626,31 +626,69 @@ public final class BlockAnzeiger {
 
     public static final List<Knopf> KNOEPFE = new java.util.ArrayList<>();
 
-    /** Ganze Rechnung eines Balkens für den Dialog „Details“. */
+    /**
+     * Erklärung und ganze Rechnung eines Balkens für den Dialog „Details“ (Anwender 17.12.2026: in einfachen Worten,
+     * was der Balken zeigt). Ablauf wie an Andres Anlage mit XML TrainControl beobachtet: iTrain verringert das Tempo
+     * zuerst auf „Bremse“ und hält den Zug dann aus diesem Tempo an der Stopp-Position an.
+     */
     public static String details(Bremsweg.Fall f, int i) {
         double vb = Math.min(f.e().vb(), f.e().v());
         double bedarf = i == 0 ? f.bedarfStopp() : f.bedarf();
-        String r = i == 0
-                ? Tr.tr("Halt aus der Bremsgeschwindigkeit: letzter Abschnitt von {0} km/h bis zum Stillstand = {1} "
-                + "(Bremsweg {2} + Reaktion {3} + Offset {4}), muss in den Block passen", zahl0(vb), cm(f.bedarfStopp()),
-                cm(f.wegVb()), cm(f.reaktionVb()), cm(f.e().offset()))
-                : Tr.tr("Einfahrt mit „Halt erwarten“ {0} km/h: ganzer Halt nur mit der Trägheit der Lok = {1} "
-                + "(Bremsweg {2} + Reaktion {3} + Offset {4})", zahl0(f.e().v()), cm(f.bedarf()), cm(f.weg()),
-                cm(f.reaktion()), cm(f.e().offset()));
-        StringBuilder sb = new StringBuilder(r).append(".\n\n");
-        sb.append(Tr.tr("Zug {0}, Lok {1}", f.e().zug().name(), f.e().zug().lok().name())).append("\n");
-        sb.append(Tr.tr("Einfahrt {0} km/h ({1})", zahl0(f.e().v()), f.e().vQuelle())).append("\n");
-        sb.append(Tr.tr("Platz vom Bremsbeginn bis zum Halt: {0}", cm(f.platz()))).append("\n");
-        sb.append(Tr.tr("Bedarf: {0}", cm(bedarf))).append("\n");
-        if (bedarf > f.platz() + 0.05) {
-            sb.append(Tr.tr("Es fehlen {0}.", cm(bedarf - f.platz())));
+        StringBuilder sb = new StringBuilder();
+        if (i == 0) {
+            sb.append(Tr.t("Was der grüne Balken zeigt", "What the green bar shows")).append("\n");
+            sb.append(Tr.t("Muss ein Zug halten, bremst iTrain in zwei Schritten: Zuerst senkt es das Tempo auf die "
+                    + "Bremsgeschwindigkeit („Bremse“, hier ", "If a train has to stop, iTrain brakes in two steps: "
+                    + "first it lowers the speed to the brake speed (“Brake”, here ")).append(zahl0(vb))
+                    .append(Tr.t(" km/h). Dann hält es den Zug aus diesem Tempo an der Stopp-Position an. Der grüne Balken "
+                    + "ist der Weg dieses letzten Schritts, vom Bremstempo bis zum Stillstand.", " km/h). Then it stops "
+                    + "the train from this speed at the stop position. The green bar is the distance of this last step, "
+                    + "from the brake speed to standstill.")).append("\n\n");
+            sb.append(Tr.t("Warum er wichtig ist", "Why it matters")).append("\n");
+            sb.append(Tr.t("Diesen Weg braucht der Zug immer. Passt er nicht zwischen Bremsbeginn und Stopp-Position, "
+                    + "hält der Zug zu spät; der Block wird rot.", "The train always needs this distance. If it does "
+                    + "not fit between the start of braking and the stop position, the train stops too late; the block "
+                    + "turns red.")).append("\n\n");
         } else {
-            sb.append(Tr.tr("Reserve im Block {0}", cm(f.platz() - bedarf)));
+            sb.append(Tr.t("Was der blaue Balken zeigt", "What the blue bar shows")).append("\n");
+            sb.append(Tr.t("Zeigt das Signal am Blockende Halt, fährt der Zug mit „Halt erwarten“ ein (hier ",
+                    "If the signal at the block end shows stop, the train enters at “expect stop” (here "))
+                    .append(zahl0(f.e().v())).append(" km/h, ").append(f.e().vQuelle()).append(Tr.t("). Der blaue "
+                    + "Balken ist der ganze Weg von diesem Tempo bis zum Stillstand, wenn nur die Massesimulation der Lok "
+                    + "bremst – also so sanft, wie die Lok eingestellt ist.", "). The blue bar is the whole distance "
+                    + "from this speed to standstill if only the loco's inertia simulation brakes – as gently as the "
+                    + "loco is set up.")).append("\n\n");
+            sb.append(Tr.t("Warum er wichtig ist", "Why it matters")).append("\n");
+            sb.append(Tr.t("Passt er nicht in den Block, muss iTrain stärker bremsen als eingestellt. Der Zug hält "
+                    + "trotzdem rechtzeitig, kann dabei aber ruckeln (nur Anmerkung). Er enthält den grünen Weg als "
+                    + "letzten Teil.", "If it does not fit into the block, iTrain has to brake harder than set. The "
+                    + "train still stops in time but may jerk (note only). It contains the green distance as its last "
+                    + "part.")).append("\n\n");
+        }
+        sb.append(Tr.t("Rechnung", "Calculation")).append("  (").append(Tr.tr("Zug {0}, Lok {1}", f.e().zug().name(),
+                f.e().zug().lok().name())).append(")\n");
+        double weg = i == 0 ? f.wegVb() : f.weg();
+        double reaktion = i == 0 ? f.reaktionVb() : f.reaktion();
+        sb.append(Tr.t("  Bremsweg aus ", "  Braking distance from ")).append(zahl0(i == 0 ? vb : f.e().v()))
+                .append(Tr.t(" km/h (Massesimulation der Lok): ", " km/h (loco inertia simulation): ")).append(cm(weg))
+                .append("\n");
+        sb.append(Tr.t("  + Reaktion (Weg während der Reaktionszeit): ", "  + reaction (distance during the reaction "
+                + "delay): ")).append(cm(reaktion)).append("\n");
+        sb.append(Tr.t("  + Offset (Melder-Offset der Lok): ", "  + offset (feedback offset of the loco): "))
+                .append(cm(f.e().offset())).append("\n");
+        sb.append(Tr.t("  = Länge des Balkens: ", "  = length of the bar: ")).append(cm(bedarf)).append("\n");
+        sb.append(Tr.t("  Platz vom Bremsbeginn bis zum Halt: ", "  Room from the start of braking to the stop: "))
+                .append(cm(f.platz())).append("\n");
+        if (bedarf > f.platz() + 0.05) {
+            sb.append(Tr.t("  Es fehlen ", "  Missing ")).append(cm(bedarf - f.platz())).append("\n");
+        } else {
+            sb.append(Tr.t("  Reserve: ", "  Reserve: ")).append(cm(f.platz() - bedarf)).append("\n");
         }
         int vMax = i == 0 ? f.vMaxBremse() : f.vMaxEinfahrt();
         if (vMax > 0) {
             sb.append("\n").append(Tr.tr(i == 0 ? "Bremse wäre bis {0} km/h möglich" : "Einfahrt wäre bis {0} km/h möglich",
-                    vMax));
+                    vMax)).append(Tr.t(" – bis zu diesem Tempo passt der Balken noch in den Block.",
+                    " – up to this speed the bar still fits into the block."));
         }
         return sb.toString();
     }
