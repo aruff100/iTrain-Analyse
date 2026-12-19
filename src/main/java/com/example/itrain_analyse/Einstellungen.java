@@ -25,6 +25,10 @@ public final class Einstellungen {
     public static final String FORUM_URL = "forumUrl";
     /** Hinweis „Zum Anzeigen der Parameter auf einen Block drücken“ in der Verkehrsleitung (Anwender 15.12.2026). */
     public static final String VL_HINWEIS = "verkehrsleitungHinweis";
+    /** „Einmessen ermöglichen“: Knopf „Auf der Anlage nachmessen“ freigeben (Anwender 19.12.2026, Vorgabe aus). */
+    public static final String EINMESSEN = "einmessenErmoeglichen";
+    /** Hinweis „Datei speichern und neu laden“ vor dem ersten Einmessen zeigen (Vorgabe an). */
+    public static final String EINMESS_HINWEIS = "einmessenHinweis";
     /** Varianz der Halteposition in Prozent der Strecke seit dem Rückmelder: 5, 10 oder 20 (Anwender 15.12.2026). */
     public static final String VARIANZ_HALT = "varianzHalt";
     /** Ordner für Bremsmessungen auf der Anlage (Anwender 17.12.2026: in den iTrain-Benutzerdaten „Blocks Analyze“). */
@@ -33,8 +37,16 @@ public final class Einstellungen {
     /** Varianz der Halteposition als Anteil (0,05 / 0,10 / 0,20); Vorgabe 10 %. */
     public static int varianzProzent() {
         String w = get(VARIANZ_HALT, "10");
-        return "5".equals(w) ? 5 : "20".equals(w) ? 20 : 10;
+        for (int p : VARIANZ_STUFEN) {
+            if (String.valueOf(p).equals(w)) {
+                return p;
+            }
+        }
+        return 10;
     }
+
+    /** Wählbare Varianzen in Prozent (Anwender 19.12.2026: 2, 3, 4 und 8 % dazu). */
+    public static final int[] VARIANZ_STUFEN = {2, 3, 4, 5, 8, 10, 20};
 
     /** Prompt-Quelle: Webserver (Vorgabe) oder lokaler Ordner. */
     public static final String QUELLE_SERVER = "server";

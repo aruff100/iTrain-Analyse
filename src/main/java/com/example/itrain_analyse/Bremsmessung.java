@@ -61,6 +61,12 @@ public final class Bremsmessung {
     public String abbruch;
     /** Zuglänge laut iTrain (cm), gekoppelte Züge eingeschlossen; null = unbekannt. */
     public Double zugLaenge;
+    /** Lok und eingetragener Offset in Fahrtrichtung aus der Rechnung (für die Abhilfe, nur Anzeige). */
+    public String lokName;
+    public Double lokOffset;
+    /** Eingetragene Reaktionsverzögerung der Lok (ms) und Maßstab aus der Rechnung, für den Vorschlag. */
+    public Double lokReaktionMs;
+    public Double massstab;
     /** Bahnsteig dieser Fahrtrichtung oder null. */
     public Bremsweg.Bahnsteig bahnsteig;
 
@@ -124,6 +130,23 @@ public final class Bremsmessung {
      * Neue Stopp-Position (Wert wie in iTrain: negativ vom Blockende), damit der Zug trotz der gemessenen Abweichung
      * an der gewünschten Stelle hält; null, wenn nicht sinnvoll (Halt am Bahnsteig, keine Messung, unter 1 cm).
      */
+    /**
+     * Anwender 19.12.2026: nötige Reaktionsverzögerung aus der nachgemessenen Abweichung. Die fehlende Zeit ist die
+     * Abweichung geteilt durch das Einfahrtempo (im Maßstab); sie kommt zur eingetragenen Reaktionsverzögerung dazu
+     * (hält der Zug zu früh, wird abgezogen). Gerundet auf 10 ms, null ohne Messwert oder Angaben zur Lok.
+     */
+    public Double neueReaktionMs() {
+        Double a = abweichung();
+        if (a == null || Math.abs(a) < 1.0 || lokReaktionMs == null || massstab == null || massstab <= 0
+                || einfahrt < 1) {
+            return null;
+        }
+        double cmJeS = einfahrt / 3.6 * 100 / massstab;
+        double neu = lokReaktionMs + a / cmJeS * 1000;
+        neu = Math.max(0, Math.min(10000, Math.round(neu / 10.0) * 10.0));
+        return Math.abs(neu - lokReaktionMs) < 10 ? null : neu;
+    }
+
     public Double neueStoppPosition() {
         Double a = abweichung();
         if (a == null || Math.abs(a) < 1.0 || stoppAbEinfahrt == null || haltArt() != HaltArt.STOPP) {
@@ -162,6 +185,31 @@ public final class Bremsmessung {
 
     public static void loeschen(String block, int s) {
         ABLAGE.remove(block + "|" + s);
+    }
+
+    /**
+     * Anwender 19.12.2026: Messprotokoll eines Blocks und einer Richtung löschen – aus der Sitzung und alle
+     * gespeicherten Dateien dazu im Ordner der Anlage. Gibt die Zahl der gelöschten Dateien zurück.
+     */
+    public static int protokollLoeschen(String block, int s) {
+        loeschen(block, s);
+        java.nio.file.Path o = ordner();
+        if (!java.nio.file.Files.isDirectory(o)) {
+            return 0;
+        }
+        int n = 0;
+        try (java.util.stream.Stream<java.nio.file.Path> st = java.nio.file.Files.list(o)) {
+            for (java.nio.file.Path p : st.filter(x -> x.toString().endsWith(".txt")).toList()) {
+                Bremsmessung b = lies(p);
+                if (b != null && block.equals(b.block) && b.nachNext == (s == 1)) {
+                    java.nio.file.Files.deleteIfExists(p);
+                    n++;
+                }
+            }
+        } catch (java.io.IOException ex) {
+            // was gelöscht werden konnte, ist gelöscht
+        }
+        return n;
     }
 
     // ------------------------------------------------------------------ Datei (Anwender 17.12.2026)
@@ -437,24 +485,75 @@ public final class Bremsmessung {
                 if (neu != null) {
                     r.add(Tr.t("Schnelle Abhilfe nur für diesen Block: Stopp-Position auf ", "Quick fix for this block only: "
                             + "set the stop position to ") + z(neu) + Tr.t(" cm setzen (Knopf „Übernehmen“), dann erneut "
-                            + "fahren und messen.", " cm (button “Apply”), then drive and measure again."));
+                            + "fahren und messen. Das hilft nur in diesem Block; andere Züge halten hier dann "
+                            + (a > 0 ? "zu früh." : "zu spät."), " cm (button “Apply”), then drive and measure again. "
+                            + "This only helps in this block; other trains then stop " + (a > 0 ? "too early" : "too late")
+                            + " here."));
                 } else if (haltArt() == HaltArt.BAHNSTEIG) {
                     r.add(Tr.t("Der Zug hält am Bahnsteig: Die Stopp-Position wirkt hier nicht. Abhilfe über die Lok.",
                             "The train stops at the platform: the stop position has no effect here. Fix it at the loco."));
                 }
-                r.add(a > 0 ? Tr.t("Richtige Abhilfe für alle Blöcke: Ist die Abweichung bei jedem Tempo gleich, den "
-                        + "Melder-Offset der Lok korrigieren; wächst sie mit dem Tempo, Geschwindigkeitstabelle oder "
-                        + "Reaktionszeit prüfen; rollt der Zug nach, die Bremsverzögerung im Decoder (CV 4) verkleinern.",
-                        "Proper fix for all blocks: if the deviation is the same at every speed, correct the loco's "
-                        + "feedback offset; if it grows with speed, check speed table or reaction delay; if the train "
-                        + "rolls on, reduce the decoder deceleration (CV 4).")
-                        : Tr.t("Richtige Abhilfe für alle Blöcke: Ist die Abweichung bei jedem Tempo gleich, den "
-                        + "Melder-Offset der Lok korrigieren; wächst sie mit dem Tempo, Geschwindigkeitstabelle (zu hohe "
-                        + "Werte) oder Reaktionszeit prüfen.", "Proper fix for all blocks: if the deviation is the same "
-                        + "at every speed, correct the loco's feedback offset; if it grows with speed, check the speed "
-                        + "table (values too high) or the reaction delay."));
+                Double reak = neueReaktionMs();
+                if (reak != null) {
+                    r.add(Tr.t("Vorschlag Reaktionsverzögerung ", "Suggested reaction delay ") + (lokName == null ? ""
+                            : Tr.t("der Lok ", "of the loco ") + lokName + ": ") + Math.round(reak) + Tr.t(" ms statt ",
+                            " ms instead of ") + Math.round(lokReaktionMs) + Tr.t(" ms (Abweichung ", " ms (deviation ")
+                            + z(Math.abs(a)) + Tr.t(" cm bei ", " cm at ") + z(einfahrt) + Tr.t(" km/h Einfahrt). Gilt in "
+                            + "allen Blöcken und für beide Fahrtrichtungen der Lok. Stimmt nur, wenn der Fehler mit dem "
+                            + "Tempo wächst; danach einmal langsam und einmal schnell nachmessen.", " km/h entry). Applies "
+                            + "in all blocks and to both directions of the loco. Only right if the error grows with "
+                            + "speed; then measure once slowly and once fast."));
+                }
+                r.addAll(abhilfe(a > 0));
             }
         }
+        return r;
+    }
+
+    /**
+     * Abhilfe an der Lok für alle Blöcke (Anwender 19.12.2026): Offset, Geschwindigkeitstabelle, Decoder-Trägheit,
+     * dazu wie man die Ursache unterscheidet. {@code zuWeit} = Zug steht weiter vorn als gerechnet.
+     */
+    List<String> abhilfe(boolean zuWeit) {
+        List<String> r = new ArrayList<>();
+        String lok = lokName == null ? Tr.t("der Lok", "of the loco") : Tr.t("der Lok ", "of the loco ") + lokName;
+        String eingetragen = lokOffset == null ? "" : Tr.t(" (eingetragen ", " (entered ") + z(lokOffset) + " cm)";
+        r.add(Tr.t("Richtige Abhilfe für alle Blöcke: an der Lok, nicht an den Stopp-Positionen.",
+                "Proper fix for all blocks: at the loco, not at the stop positions."));
+        r.add(zuWeit
+                ? Tr.t("Ist die Abweichung bei langsamer und schneller Einfahrt etwa gleich, liegt es meist am Offset vorn "
+                + lok + eingetragen + ". Das ist der Abstand von der Pufferbohle bis zur ersten Achse, die der "
+                + "Rückmelder erkennt. Ist er an der Lok größer als eingetragen, hält der Zug genau um den Unterschied "
+                + "zu spät. Abstand an der Lok nachmessen und in iTrain bei der Lok unter „Rückmeldung“ eintragen.",
+                "If the deviation is about the same at slow and fast entry, it is usually the front offset " + lok
+                + eingetragen + ". This is the distance from the buffer to the first axle the feedback detects. If it is "
+                + "larger on the loco than entered, the train stops late by exactly the difference. Measure it on the "
+                + "loco and enter it in iTrain for the loco under “Feedback”.")
+                : Tr.t("Ist die Abweichung bei langsamer und schneller Einfahrt etwa gleich, ist meist der Offset vorn "
+                + lok + eingetragen + " zu groß eingetragen. Abstand von der Pufferbohle bis zur ersten Achse, die der "
+                + "Rückmelder erkennt, an der Lok nachmessen und in iTrain bei der Lok unter „Rückmeldung“ eintragen.",
+                "If the deviation is about the same at slow and fast entry, the front offset " + lok + eingetragen
+                + " is usually entered too large. Measure the distance from the buffer to the first axle the feedback "
+                + "detects on the loco and enter it in iTrain for the loco under “Feedback”."));
+        r.add(zuWeit
+                ? Tr.t("Wächst die Abweichung mit dem Tempo, ist die Lok schneller, als iTrain annimmt: "
+                + "Geschwindigkeitstabelle neu einmessen und die Reaktionsverzögerung prüfen.",
+                "If the deviation grows with speed, the loco is faster than iTrain assumes: measure the speed table "
+                + "again and check the reaction delay.")
+                : Tr.t("Wächst die Abweichung mit dem Tempo, ist die Lok langsamer, als iTrain annimmt: "
+                + "Geschwindigkeitstabelle neu einmessen (Werte zu hoch) und die Reaktionsverzögerung prüfen.",
+                "If the deviation grows with speed, the loco is slower than iTrain assumes: measure the speed table "
+                + "again (values too high) and check the reaction delay."));
+        if (zuWeit) {
+            r.add(Tr.t("Rollt die Lok nach dem letzten Fahrbefehl noch spürbar nach, bremst der Decoder mit: CV 3 und "
+                    + "CV 4 im Decoder möglichst klein stellen, damit nur iTrain die Trägheit simuliert.",
+                    "If the loco noticeably rolls on after the last speed command, the decoder brakes as well: set CV 3 "
+                    + "and CV 4 in the decoder as low as possible so that only iTrain simulates the inertia."));
+        }
+        r.add(Tr.t("Zum Unterscheiden den Zug einmal langsam und einmal schnell einfahren lassen und beide Male "
+                + "nachmessen. Nach einer Änderung an der Lok die iTrain-Datei speichern und neu laden, dann erneut messen.",
+                "To tell the causes apart, let the train enter once slowly and once fast and measure both times. After a "
+                + "change at the loco, save and reload the iTrain file, then measure again."));
         return r;
     }
 

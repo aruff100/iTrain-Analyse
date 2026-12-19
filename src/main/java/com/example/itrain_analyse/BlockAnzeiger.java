@@ -125,6 +125,7 @@ public final class BlockAnzeiger {
     public static void zeichnen(GraphicsContext g, Block b, Bremsweg.Fall nachNext, Bremsweg.Fall nachPrev,
                                 Double[] grenz, int nur, boolean[] ausfahrt, boolean gespiegelt, Double[] stopps) {
         KNOEPFE.clear();
+        HINWEISE.clear();
         spiegel = gespiegelt;
         stoppVor = stopps;
         boolean dunkel = Einstellungen.dunkel();
@@ -326,6 +327,174 @@ public final class BlockAnzeiger {
         }
     }
 
+    /** Weg in cm, den der Zug während der Reaktionsverzögerung mit der Einfahrgeschwindigkeit zurücklegt. */
+    static double reaktionCm(Bremsweg.Eingabe e) {
+        return e.v() / 3.6 * 100 / e.massstab() * e.reaktionMs() / 1000;
+    }
+
+    /** Vertiefter Rahmen (oben/links dunkel, unten/rechts hell) um die Bremsanzeige von Blockanfang bis Blockende. */
+    static void rahmenVertieft(GraphicsContext g, double xa, double xb, double y0, double y1) {
+        boolean dunkel = Einstellungen.dunkel();
+        double l = Math.min(xa, xb);
+        double r = Math.max(xa, xb);
+        // Anwender 19.12.2026: im dunklen Schema weiß hinter dem Bremsbalken, im hellen blassgrau
+        g.setFill(Color.web(dunkel ? "#ffffff" : "#f1f3f5"));
+        g.fillRect(l, y0, r - l, y1 - y0);
+        g.setLineWidth(1.5);
+        g.setStroke(Color.web(dunkel ? "#0e0e0e" : "#8a9099"));
+        g.strokeLine(l, y1, l, y0);
+        g.strokeLine(l, y0, r, y0);
+        g.setStroke(Color.web(dunkel ? "#5c5f63" : "#ffffff"));
+        g.strokeLine(r, y0 + 1, r, y1);
+        g.strokeLine(l + 1, y1, r, y1);
+        g.setLineWidth(1);
+    }
+
+    /** Melder als schmaler 3D-Rahmen (erhaben) in der Bremsanzeige. */
+    static void melderRahmen(GraphicsContext g, double xa, double xb, double y0, double y1) {
+        boolean dunkel = Einstellungen.dunkel();
+        double l = Math.min(xa, xb) + 1;
+        double r = Math.max(l + 2, Math.max(xa, xb) - 1);
+        g.setLineWidth(1.2);
+        g.setStroke(Color.web(dunkel ? "#6a6e73" : "#ffffff"));
+        g.strokeLine(l, y1, l, y0);
+        g.strokeLine(l, y0, r, y0);
+        g.setStroke(Color.web(dunkel ? "#0e0e0e" : "#6b7280"));
+        g.strokeLine(r, y0, r, y1);
+        g.strokeLine(l, y1, r, y1);
+        g.setLineWidth(1);
+    }
+
+    /**
+     * Großer Pfeil vor dem Block in Fahrtrichtung (Anwender 19.12.2026): an der Einfahrseite außerhalb des Blocks.
+     * {@code xAnfang} = x des Blockanfangs in Fahrtrichtung, {@code nachRechts} = Fahrt von links nach rechts.
+     */
+    static void fahrtPfeil(GraphicsContext g, double xAnfang, boolean nachRechts, double ym) {
+        double d = nachRechts ? 1 : -1;
+        double spitze = xAnfang - d * 8;
+        double hinten = spitze - d * 26;
+        double[] xs = {hinten, spitze - d * 10, spitze, spitze - d * 10, hinten, hinten + d * 8};
+        double[] ys = {ym - 26, ym - 8, ym, ym + 8, ym + 26, ym};
+        g.setFill(Color.web(Einstellungen.dunkel() ? "#e0e0e0" : "#111111"));
+        g.fillPolygon(xs, ys, xs.length);
+    }
+
+    /**
+     * Senkrechte Striche für Offset und Reaktionsverzögerung ab dem Melder bei der Einfahrt (Anwender 19.12.2026):
+     * „O“ und „R“ unten mittig zwischen den Strichen, mit Tooltip.
+     */
+    static void offsetReaktion(GraphicsContext g, java.util.function.DoubleUnaryOperator xAuf, double ein,
+                               double offset, double reakCm, double reakMs, double v, double y0, double y1) {
+        double xe = xAuf.applyAsDouble(ein);
+        double xo = xAuf.applyAsDouble(ein + Math.max(0, offset));
+        double xr = xAuf.applyAsDouble(ein + Math.max(0, offset) + Math.max(0, reakCm));
+        double yt = offsetReaktionFlaechen(g, xe, xo, xr, offset > 0.05, reakCm > 0.05, y0, y1);
+        if (offset > 0.05) {
+            double xm = (xe + xo) / 2;
+            HINWEISE.add(new Hinweis(Math.min(xm - 6, Math.min(xe, xo)), y0, Math.max(12, Math.abs(xo - xe)), yt + 3 - y0,
+                    Tr.t("Offset ", "Offset ") + cm(offset) + Tr.t(": Abstand vom Puffer bis zur ersten meldenden Achse "
+                    + "(iTrain: Lok > Rückmeldung). Erst so weit hinter dem Melderanfang steht die Zugspitze, wenn der "
+                    + "Melder anspricht.", ": distance from the buffer to the first detected axle (iTrain: loco > "
+                    + "feedback). The train front is this far past the start of the detector when it responds.")));
+        }
+        if (reakCm > 0.05) {
+            double xm = (xo + xr) / 2;
+            HINWEISE.add(new Hinweis(Math.min(xm - 6, Math.min(xo, xr)), y0, Math.max(12, Math.abs(xr - xo)), yt + 3 - y0,
+                    Tr.t("Reaktionsverzögerung ", "Reaction delay ") + Math.round(reakMs) + " ms"
+                    + Tr.t(" bei ", " at ") + zahl0(v) + " km/h = " + cm(reakCm) + Tr.t(": So weit fährt der Zug, "
+                    + "bevor die Lok auf den ersten Bremsbefehl reagiert.", ": the train runs this far before the loco "
+                    + "reacts to the first braking command.")));
+        }
+    }
+
+    /** Grünlich: Offset (vom Melder bis zur ersten meldenden Achse). */
+    static final Color OFFSET_FARBE = Color.web("#43a047");
+    /** Bläulich: Reaktionsverzögerung (Weg bis zur ersten Bremsreaktion). */
+    static final Color REAKTION_FARBE = Color.web("#1e88e5");
+
+    /**
+     * Anwender 19.12.2026: Offset als grünlich-transparenter, Reaktionsverzögerung als bläulich-transparenter Abschnitt
+     * mit gleichfarbigem Trennstrich; „O“ und „R“ stehen im Abschnitt selbst (unten), nicht auf dem Strich. Ist ein
+     * Abschnitt schmaler als der Buchstabe, steht der Buchstabe direkt daneben in Fahrtrichtung. Gibt die
+     * Schriftzeile zurück.
+     */
+    static double offsetReaktionFlaechen(GraphicsContext g, double xe, double xo, double xr, boolean mitO,
+                                         boolean mitR, double y0, double y1) {
+        if (mitO) {
+            g.setFill(OFFSET_FARBE.deriveColor(0, 1, 1, 0.22));
+            g.fillRect(Math.min(xe, xo), y0, Math.abs(xo - xe), y1 - y0);
+            g.setStroke(OFFSET_FARBE);
+            g.setLineWidth(1.6);
+            g.strokeLine(xo, y0, xo, y1);
+        }
+        if (mitR) {
+            g.setFill(REAKTION_FARBE.deriveColor(0, 1, 1, 0.22));
+            g.fillRect(Math.min(xo, xr), y0, Math.max(1, Math.abs(xr - xo)), y1 - y0);
+            g.setStroke(REAKTION_FARBE);
+            g.setLineWidth(1.6);
+            g.strokeLine(xr, y0, xr, y1);
+        }
+        g.setLineWidth(1);
+        g.setFont(Font.font(null, FontWeight.BOLD, 11));
+        g.setTextAlign(TextAlignment.CENTER);
+        g.setTextBaseline(VPos.BOTTOM);
+        double yt = y1 - 2;
+        double d = xo >= xe ? 1 : -1;
+        double xO = (xe + xo) / 2;
+        if (mitO) {
+            if (Math.abs(xo - xe) < 10) {
+                xO = xo - d * 6;
+            }
+            g.setFill(OFFSET_FARBE.darker());
+            g.fillText("O", xO, yt);
+        }
+        if (mitR) {
+            double xR = (xo + xr) / 2;
+            if (Math.abs(xr - xo) < 10) {
+                xR = xr + d * 6;
+            }
+            g.setFill(REAKTION_FARBE.darker());
+            g.fillText("R", xR, yt);
+        }
+        g.setTextBaseline(VPos.BASELINE);
+        g.setTextAlign(TextAlignment.LEFT);
+        return yt;
+    }
+
+    /** Anteil des Platzes bis zum Halt aus der Bremsgeschwindigkeit, nach dem iTrain die Bremsgeschwindigkeit erreicht. */
+    static final double ANTEIL_ABBAU = 0.7;
+
+    /**
+     * Anwender 19.12.2026: Bremsverlauf wie iTrain ihn fährt, als angepasstes Dreieck (keine Stufen). Gemessen (SVT137,
+     * Personen 1, Ludwigs Protokolle): nach der Reaktionsverzögerung baut iTrain das Tempo langsam bis zur
+     * Bremsgeschwindigkeit ab (nach rund 70 % des Platzes erreicht, Schätzung aus zwei Messungen), fährt dann mit
+     * Bremsgeschwindigkeit weiter und hält zuletzt mit der Verzögerung der Lok genau an der Stopp-Position.
+     * Ergebnis: {Positionen in cm ab Einfahrt, Geschwindigkeiten in km/h}, beginnend bei der Einfahrgeschwindigkeit
+     * am Bremsbeginn und endend mit 0 an der Stopp-Position. Ohne Rechnung: gerade Linie wie bisher.
+     */
+    static double[][] bremsKurve(Bremsweg.Fall f, double start, double stopp) {
+        if (f == null) {
+            return new double[][]{{start, stopp}, {1, 0}};
+        }
+        double v = f.e().v();
+        double vb = Math.min(f.e().vb(), v);
+        double d = stopp >= start ? 1 : -1;
+        double platz = Math.abs(stopp - start);
+        double reak = Math.min(platz, Math.max(0, f.reaktion()));
+        double halt = Math.max(0, vb < v - 0.05 ? f.wegVb() : f.weg());
+        double ab3 = platz - halt;      // Beginn des Halts aus der Bremsgeschwindigkeit, ab Bremsbeginn
+        if (ab3 <= reak + 0.05) {
+            // zu wenig Platz: iTrain bremst stärker als die Lok, gerade bis zum Halt
+            return new double[][]{{start, start + d * reak, stopp}, {v, v, 0}};
+        }
+        if (vb >= v - 0.05) {
+            return new double[][]{{start, start + d * ab3, stopp}, {v, v, 0}};
+        }
+        double ab1 = reak + ANTEIL_ABBAU * (ab3 - reak);
+        return new double[][]{{start, start + d * reak, start + d * ab1, start + d * ab3, stopp},
+                {v, v, vb, vb, 0}};
+    }
+
     /** Waagerechte 3D-Trennlinie wie {@link Oberflaeche#linie3d()}: oben dunkel, unten hell. */
     private static void linie3d(GraphicsContext g, double y, boolean dunkel) {
         g.setLineWidth(1);
@@ -441,6 +610,10 @@ public final class BlockAnzeiger {
         double xs = xAuf.applyAsDouble(st);
         double oben = y - 16;
         double unten = y + 4;
+        // Anwender 19.12.2026: die ganze Bremsanzeige vertieft eingerahmt, damit Anfang und Ende des Blocks genau zu
+        // sehen sind; dazu ein Pfeil vor dem Block in Fahrtrichtung und je Melder ein eigener Rahmen
+        rahmenVertieft(g, xAuf.applyAsDouble(0), xAuf.applyAsDouble(laenge), oben - 8, unten + 10);
+        fahrtPfeil(g, xAuf.applyAsDouble(0), xAuf.applyAsDouble(laenge) > xAuf.applyAsDouble(0), (oben + unten) / 2 - 2);
         if (gestrichelt) {
             g.setStroke(Color.web("#c47a2c"));
             g.setLineDashes(6, 4);
@@ -454,21 +627,46 @@ public final class BlockAnzeiger {
             g.strokePolygon(new double[]{xb, xb, xs}, new double[]{oben, unten, unten}, 3);
             g.setLineDashes((double[]) null);
         } else if (Math.abs(xs - xb) > 0.5) {
+            // Anwender 19.12.2026: angepasstes Dreieck nach dem gemessenen Verhalten von iTrain
+            double[][] k = bremsKurve(fall, start, st);
+            double[] px = new double[k[0].length + 1];
+            double[] py = new double[k[0].length + 1];
+            double vMax = Math.max(1, k[1][0]);
+            for (int i = 0; i < k[0].length; i++) {
+                px[i] = xAuf.applyAsDouble(k[0][i]);
+                py[i] = unten - (unten - oben) * k[1][i] / vMax;
+            }
+            px[k[0].length] = xb;
+            py[k[0].length] = unten;
             g.setFill(Color.web("#f6c48f", 0.85));
-            g.fillPolygon(new double[]{xb, xb, xs}, new double[]{oben, unten, unten}, 3);
+            g.fillPolygon(px, py, px.length);
             g.setStroke(Color.web("#c47a2c"));
-            g.strokePolygon(new double[]{xb, xb, xs}, new double[]{oben, unten, unten}, 3);
+            g.strokePolygon(px, py, px.length);
         }
         // Gemessene Treppe über dem Dreieck (Anwender 17.12.2026): erst nach einer Messung auf der Anlage, dunkel orange
         Bremsmessung mess = nurAusfahrt ? null : Bremsmessung.zu(b.name, s);
         if (mess != null && mess.abbruch == null && mess.punkte.size() > 1) {
             treppe(g, mess, fall, xAuf, oben, unten);
         }
+        for (Melder m : b.melderListe) {
+            double ma = s == 1 ? m.position() : laenge - m.bis();
+            double mb = s == 1 ? m.bis() : laenge - m.position();
+            melderRahmen(g, xAuf.applyAsDouble(Math.max(0, ma)), xAuf.applyAsDouble(Math.min(laenge, mb)), oben - 5,
+                    unten + 7);
+        }
+        if (fall != null && !nurAusfahrt) {
+            offsetReaktion(g, xAuf, ein, fall.e().offset(), reaktionCm(fall.e()), fall.e().reaktionMs(), fall.e().v(),
+                    oben - 8, unten + 10);
+        }
         g.setFill(schrift);
         g.setTextAlign(TextAlignment.CENTER);
         g.setFont(Font.font(10));
         if (gestrichelt || bremse != null && bremse == 0) {
-            g.fillText(Tr.tr("Melder"), xe, unten + 14);
+            // Anwender 19.12.2026: unter dem Pfeil vor dem Block, damit „O“ und „R“ frei bleiben
+            boolean nachRechtsM = xAuf.applyAsDouble(laenge) > xAuf.applyAsDouble(0);
+            g.setTextAlign(nachRechtsM ? TextAlignment.RIGHT : TextAlignment.LEFT);
+            g.fillText(Tr.tr("Melder"), nachRechtsM ? xe - 3 : xe + 3, unten + 26);
+            g.setTextAlign(TextAlignment.CENTER);
         }
         // Anwender 15.12.2026: orange beschriftet wie das Dreieck, „eingestellter Bremsweg“
         g.setFill(Color.web(Einstellungen.dunkel() ? "#f6b26b" : "#b35f00"));
@@ -480,7 +678,7 @@ public final class BlockAnzeiger {
         // Bei fast leerem Dreieck (Halt gleich nach der Einfahrt) überdeckt die Beschriftung die anderen Texte
         if (Math.abs(xs - xb) > 30 || fall == null || !fall.stoppVomAnfang()) {
             g.fillText(dreieck, Math.max(12 + halb, Math.min(BREITE - 12 - halb, (xb + xs) / 2)),
-                    unten + 14);
+                    unten + 26);
         }
         g.setFill(schrift);
         g.setFont(Font.font(10));
@@ -518,7 +716,7 @@ public final class BlockAnzeiger {
 
         // Bahnsteig dieser Fahrtrichtung (Handbuch S. 121): Anwender 16.12.2026 zwischen der Dreieck-Zeile und der
         // Halt-Zeile, dick und blau-weiß schraffiert; die Zeilen darunter rücken dafür nach unten
-        double bsY = unten + 19;
+        double bsY = unten + 31;
         double versatz = fall != null && fall.e().bahnsteig() != null ? 14 : 0;
         if (fall != null && fall.e().bahnsteig() != null) {
             Bremsweg.Bahnsteig bs = fall.e().bahnsteig();
@@ -611,16 +809,16 @@ public final class BlockAnzeiger {
                 cm(laenge - st), cm(laenge - stEingetragen)) : (stopp == null || stopp == 0 || laenge - st < 0.05 ? Tr.tr("Stopp am Blockende")
                 : fall != null && fall.stoppVomAnfang() ? Tr.tr("Stopp-Position {0} nach dem Anfang – kein Platz zum "
                 + "Bremsen, vermutlich −{0} gemeint", cm(st))
-                : Tr.tr("Stopp-Position {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 30 + versatz, BREITE - 24);
+                : Tr.tr("Stopp-Position {0} vor dem Ende", cm(laenge - st))) + melder, xt, unten + 42 + versatz, BREITE - 24);
         if (rutschText != null) {
             // Anwender 15.12.2026: „Gelb = …“ im Gelb des Kastens, der Zusatz orange bzw. rot
             zeile(g, new String[]{rutschText, rutschZusatz}, new Color[]{GELB_TEXT.apply(Einstellungen.dunkel()),
                     Color.web(fall.durchrutschGefahr() ? "#d32f2f" : "#c66a00")},
-                    Font.font(null, FontWeight.BOLD, 10), xt, unten + 44 + versatz, rechtsBuendig);
+                    Font.font(null, FontWeight.BOLD, 10), xt, unten + 56 + versatz, rechtsBuendig);
         }
         g.setTextAlign(TextAlignment.CENTER);
             if (fall != null) {
-            double yk = vergleich(g, fall, xAuf, mass, unten + 58 + versatz, schrift, s);
+            double yk = vergleich(g, fall, xAuf, mass, unten + 70 + versatz, schrift, s);
             if (mess != null && mess.abbruch == null && mess.punkte.size() > 1) {
                 treppeLegende(g, mess, yk);
             }
@@ -636,6 +834,13 @@ public final class BlockAnzeiger {
     }
 
     public static final List<Knopf> KNOEPFE = new java.util.ArrayList<>();
+
+    /** Fläche mit Tooltip über der Grafik (Anwender 19.12.2026: „O“ = Offset, „R“ = Reaktionsverzögerung). */
+    public record Hinweis(double x, double y, double w, double h, String text) {
+    }
+
+    /** Tooltip-Flächen, die das Blockfenster nach jedem Zeichnen setzt. */
+    public static final List<Hinweis> HINWEISE = new java.util.ArrayList<>();
 
     /**
      * Erklärung und ganze Rechnung eines Balkens für den Dialog „Details“ (Anwender 17.12.2026: in einfachen Worten,

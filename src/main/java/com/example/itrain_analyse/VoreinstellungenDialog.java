@@ -85,26 +85,41 @@ public final class VoreinstellungenDialog {
                 + "Verkehrsleitung anzeigen („Zum Anzeigen der Parameter auf einen Block drücken“)", "Show hint in "
                 + "traffic control (“Click a block to show its parameters”)"));
         vlHinweis.setSelected(Einstellungen.getBool(Einstellungen.VL_HINWEIS, true));
-        arbeitsTab.add(vlHinweis, 0, 2, 3, 1);
-        // Varianz der Halteposition (Anwender 15.12.2026): genau 5, 10 oder 20 %
+        // Anwender 19.12.2026: eigene Karteikarte „Parameter“ mit Hinweistext und Varianz
+        GridPane parameterTab = raster();
+        parameterTab.add(vlHinweis, 0, 0, 3, 1);
+        // Anwender 19.12.2026: Einmessen nur nach Freigabe, Hinweis vor dem ersten Einmessen wieder einschaltbar
+        javafx.scene.control.CheckBox einmessen = new javafx.scene.control.CheckBox(Tr.t("Einmessen ermöglichen "
+                + "(Knopf „Auf der Anlage nachmessen“ in der Visuellen Blockprüfung)", "Enable measuring (button "
+                + "“Measure on the layout” in the visual block check)"));
+        einmessen.setSelected(Einstellungen.getBool(Einstellungen.EINMESSEN, false));
+        javafx.scene.control.CheckBox einmessHinweis = new javafx.scene.control.CheckBox(Tr.t("Hinweis vor dem "
+                + "Einmessen anzeigen („iTrain-Datei vorher speichern und neu laden“)", "Show hint before measuring "
+                + "(“save the iTrain file first and reload it”)"));
+        einmessHinweis.setSelected(Einstellungen.getBool(Einstellungen.EINMESS_HINWEIS, true));
+        parameterTab.add(einmessen, 0, 4, 3, 1);
+        parameterTab.add(einmessHinweis, 0, 5, 3, 1);
+        // Varianz der Halteposition (Anwender 15.12. und 19.12.2026): 2, 3, 4, 5, 8, 10 oder 20 %, Vorgabe 10 %
         ComboBox<String> varianz = new ComboBox<>();
-        varianz.getItems().addAll("5 %", "10 %", "20 %");
+        for (int p : Einstellungen.VARIANZ_STUFEN) {
+            varianz.getItems().add(p + " %");
+        }
         varianz.setValue(Einstellungen.varianzProzent() + " %");
-        arbeitsTab.addRow(4, new Label(Tr.t("Varianz der Halteposition", "Variance of the stop position")), varianz);
-        arbeitsTab.add(hinweis(Tr.t("Anteil der Strecke seit dem letzten Rückmelder, um den der Zug vor oder hinter der "
+        parameterTab.addRow(2, new Label(Tr.t("Varianz der Halteposition", "Variance of the stop position")), varianz);
+        parameterTab.add(hinweis(Tr.t("Anteil der Strecke seit dem letzten Rückmelder, um den der Zug vor oder hinter der "
                 + "Stopp-Position halten kann (gelber Bereich in der Visuellen Blockprüfung, Befund „Durchrutschweg“).",
                 "Share of the distance since the last feedback by which the train may stop before or behind the stop "
-                + "position (yellow area in the visual block check, finding “overrun distance”)."), 720), 0, 5, 3, 1);
+                + "position (yellow area in the visual block check, finding “overrun distance”)."), 720), 0, 3, 3, 1);
         TextField messOrdner = feld(Einstellungen.messOrdner().toString());
-        arbeitsTab.addRow(6, new Label(Tr.t("Ordner für Bremsmessungen", "Folder for braking measurements")), messOrdner,
+        arbeitsTab.addRow(2, new Label(Tr.t("Ordner für Bremsmessungen", "Folder for braking measurements")), messOrdner,
                 waehlen(owner, messOrdner));
         arbeitsTab.add(hinweis(Tr.t("Hier speichert „Auf der Anlage nachmessen“ jede Messung je Anlage und Block. "
                 + "Vorgabe: im iTrain-Benutzerordner der Ordner „Blocks Analyze“.", "“Measure on the layout” saves every "
                 + "measurement here per layout and block. Default: the folder “Blocks Analyze” in the iTrain user "
-                + "folder."), 720), 0, 7, 3, 1);
-        arbeitsTab.add(hinweis(Tr.t("Der Hinweis verschwindet nach dem ersten Klick auf einen Block und bleibt weg. "
+                + "folder."), 720), 0, 3, 3, 1);
+        parameterTab.add(hinweis(Tr.t("Der Hinweis verschwindet nach dem ersten Klick auf einen Block und bleibt weg. "
                 + "Hier lässt er sich wieder einschalten.", "The hint disappears after the first click on a block and "
-                + "stays hidden. It can be switched on again here."), 720), 0, 3, 3, 1);
+                + "stays hidden. It can be switched on again here."), 720), 0, 1, 3, 1);
 
         ToggleGroup tg = new ToggleGroup();
         RadioButton hell = new RadioButton(I18n.t("vor.hell"));
@@ -125,7 +140,8 @@ public final class VoreinstellungenDialog {
         sprachTab.addRow(0, new Label(I18n.t("vor.oberflaeche")), ui);
 
         TabPane tabs = new TabPane(new Tab(I18n.t("vor.tab.pfade"), pfade),
-                new Tab(I18n.t("vor.tab.arbeit"), arbeitsTab), new Tab(I18n.t("vor.tab.farben"), farben),
+                new Tab(I18n.t("vor.tab.arbeit"), arbeitsTab), new Tab(Tr.t("Parameter", "Parameters"), parameterTab),
+                new Tab(I18n.t("vor.tab.farben"), farben),
                 new Tab(I18n.t("vor.tab.sprache"), sprachTab));
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         tabs.setPrefWidth(760);
@@ -150,6 +166,8 @@ public final class VoreinstellungenDialog {
         Einstellungen.setBool(Einstellungen.HANDBUCH_AUSZUG, auszug.isSelected());
         Einstellungen.setBool(AUTO_AKTUALISIEREN, auto.isSelected());
         Einstellungen.setBool(Einstellungen.VL_HINWEIS, vlHinweis.isSelected());
+        Einstellungen.setBool(Einstellungen.EINMESSEN, einmessen.isSelected());
+        Einstellungen.setBool(Einstellungen.EINMESS_HINWEIS, einmessHinweis.isSelected());
         Einstellungen.set(Einstellungen.VARIANZ_HALT, varianz.getValue().replace(" %", "").trim());
         Einstellungen.set(Einstellungen.MESS_ORDNER, messOrdner.getText().trim());
         Einstellungen.set(Einstellungen.ARBEITSORDNER, arbeit.getText().trim());

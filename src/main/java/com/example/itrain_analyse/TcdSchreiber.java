@@ -42,7 +42,14 @@ public final class TcdSchreiber {
         /** Bremsverzögerung der Trägheitssimulation einer Lok (ms). */
         LOK_VERZOEGERUNG,
         /** Reaktionsverzögerung einer Lok (ms). */
-        LOK_REAKTION
+        LOK_REAKTION,
+        /**
+         * Globale Geschwindigkeit aus „Bearbeiten“ > „Einstellungen“ > „Zug“ (&lt;settings&gt;&lt;train&gt;&lt;speeds&gt;;
+         * Handbuch S. 29); {@code attribut} = Art ("expected-stop", "brake" …), {@code objekt} wird nicht verwendet.
+         */
+        GLOBAL_TEMPO,
+        /** „Stopp verboten“ einer Blockrichtung (&lt;prev nostop="true"&gt;; Handbuch S. 118); wert null = entfernen. */
+        BLOCK_STOPP_VERBOTEN
     }
 
     /**
@@ -103,10 +110,11 @@ public final class TcdSchreiber {
         java.util.LinkedHashSet<String> teile = new java.util.LinkedHashSet<>();
         for (Aenderung a : aenderungen) {
             teile.add((switch (a.art()) {
-                case BLOCK_POSITION, BLOCK_TEMPO -> "Block-";
+                case BLOCK_POSITION, BLOCK_TEMPO, BLOCK_STOPP_VERBOTEN -> "Block-";
                 case WEICHE_TEMPO -> "Weiche-";
                 case LOK_VERZOEGERUNG, LOK_REAKTION -> "Lok-";
-            }) + a.objekt());
+                case GLOBAL_TEMPO -> "Einstellungen";
+            }) + (a.art() == Art.GLOBAL_TEMPO ? "" : a.objekt()));
         }
         String inhalt = String.join("_", teile).replaceAll("[\\\\/:*?\"<>|\\s]+", "-");
         if (inhalt.length() > 60) {
@@ -203,6 +211,8 @@ public final class TcdSchreiber {
                 case WEICHE_TEMPO -> weicheTempo(t, a);
                 case LOK_VERZOEGERUNG -> lokVerzoegerung(t, a);
                 case LOK_REAKTION -> lokReaktion(t, a);
+                case GLOBAL_TEMPO -> globalTempo(t, a);
+                case BLOCK_STOPP_VERBOTEN -> blockStoppVerboten(t, a);
             };
             protokoll.add(a.text());
         }
@@ -373,6 +383,47 @@ public final class TcdSchreiber {
     }
 
     /** Geschwindigkeit im Block: in der Richtung, wenn sie dort steht, sonst im Block (wird bei Bedarf angelegt). */
+    /** „Stopp verboten“ an &lt;prev&gt; bzw. &lt;next&gt; eines Blocks setzen oder entfernen (Anwender 19.12.2026). */
+    private static String blockStoppVerboten(String t, Aenderung a) throws IOException {
+        int[] l = liste(t, "blocks");
+        int[] b = element(t, l[0], l[1], "block", a.objekt(), "type");
+        int[] s = kind(t, b[0], b[1], a.seite());
+        if (s == null) {
+            throw new IOException(Tr.t("Blockrichtung nicht gefunden: ", "Block direction not found: ") + a.objekt()
+                    + " " + a.seite());
+        }
+        return attribut(t, s[0], "nostop", a.wert() == null ? null : "true");
+    }
+
+    /** Globale Geschwindigkeit in &lt;settings&gt;&lt;train&gt;&lt;speeds/&gt; setzen (Anwender 19.12.2026). */
+    private static String globalTempo(String t, Aenderung a) throws IOException {
+        int st = t.indexOf("<settings");
+        if (st < 0) {
+            throw new IOException(Tr.t("Einstellungen nicht gefunden", "Settings not found"));
+        }
+        int stEnde = t.indexOf("</settings>", st);
+        int[] zug = kind(t, st, stEnde < 0 ? t.length() : stEnde, "train");
+        if (zug == null) {
+            throw new IOException(Tr.t("Einstellungen „Zug“ nicht gefunden", "Settings “train” not found"));
+        }
+        String wert = a.wert() == null ? null : zahl(a.wert());
+        int[] sp = kind(t, zug[0], zug[1], "speeds");
+        if (sp != null) {
+            return attribut(t, sp[0], a.attribut(), wert);
+        }
+        if (wert == null) {
+            return t;
+        }
+        String kopf = t.substring(zug[0], tagEnde(t, zug[0]));
+        String neu = "<speeds " + a.attribut() + "=\"" + wert + "\" unit=\"km_h\"/>";
+        if (kopf.endsWith("/>")) {
+            String offen = kopf.substring(0, kopf.length() - 2).stripTrailing() + ">";
+            return t.substring(0, zug[0]) + offen + neu + "</train>" + t.substring(zug[0] + kopf.length());
+        }
+        int ein = tagEnde(t, zug[0]);
+        return t.substring(0, ein) + neu + t.substring(ein);
+    }
+
     private static String blockTempo(String t, Aenderung a) throws IOException {
         int[] l = liste(t, "blocks");
         int[] b = element(t, l[0], l[1], "block", a.objekt(), "type");
@@ -469,6 +520,15 @@ public final class TcdSchreiber {
         int[] lk = lok(t, a.objekt());
         int[] d = kind(t, lk[0], lk[1], "deceleration");
         long ms = Math.round(a.wert());
+        // Anwender 19.12.2026: Stufenschrittweite (step) der Trägheitssimulation
+        if ("step".equals(a.attribut())) {
+            if (d != null) {
+                return attribut(t, d[0], "step", String.valueOf(ms));
+            }
+            int ein = lk[1] - "</locomotive>".length();
+            return t.substring(0, ein) + "  <deceleration delay=\"0\" step=\"" + ms + "\" unit=\"ms\"/>\n"
+                    + einrueckung(t, lk[0]) + t.substring(ein);
+        }
         if (d != null) {
             String tag = t.substring(d[0], tagEnde(t, d[0]));
             boolean sek = tag.contains("unit=\"s\"");
@@ -481,17 +541,34 @@ public final class TcdSchreiber {
                 + t.substring(ein);
     }
 
+    /**
+     * Reaktionsverzögerung der Lok. {@code a.attribut()} = "forward" oder "backward": nur diese Richtung ändern
+     * (Anwender 19.12.2026); null = beide (ältere Änderungen). Die Form &lt;delay value/&gt; (beide Richtungen gleich)
+     * wird dazu in forward/backward aufgeteilt.
+     */
     private static String lokReaktion(String t, Aenderung a) throws IOException {
         int[] lk = lok(t, a.objekt());
         int[] d = kind(t, lk[0], lk[1], "delay");
         String ms = String.valueOf(Math.round(a.wert()));
+        String richtung = a.attribut();
         if (d != null) {
             String tag = t.substring(d[0], tagEnde(t, d[0]));
-            if (tag.contains(" forward=") || tag.contains(" backward=")) {
-                t = attribut(t, d[0], "forward", ms);
-                return attribut(t, d[0], "backward", ms);
+            boolean sek = tag.contains("unit=\"s\"");
+            String w = sek ? String.format(Locale.ROOT, "%.3f", a.wert() / 1000.0) : ms;
+            Matcher mv = Pattern.compile("\\svalue=\"([^\"]*)\"").matcher(tag);
+            if (mv.find()) {
+                String alt = mv.group(1);
+                t = attribut(t, d[0], "value", null);
+                t = attribut(t, d[0], "forward", alt);
+                t = attribut(t, d[0], "backward", alt);
             }
-            return attribut(t, d[0], "value", ms);
+            if (richtung == null || "forward".equals(richtung)) {
+                t = attribut(t, d[0], "forward", w);
+            }
+            if (richtung == null || "backward".equals(richtung)) {
+                t = attribut(t, d[0], "backward", w);
+            }
+            return t;
         }
         int ein = lk[1] - "</locomotive>".length();
         String e = einrueckung(t, lk[0]);

@@ -64,6 +64,11 @@ public final class XtcMessung {
         return stand;
     }
 
+    /** Name des Zugs dieser Aufzeichnung. */
+    public String zug() {
+        return zug;
+    }
+
     public Bremsmessung messung() {
         return messung;
     }

@@ -20,9 +20,18 @@ final class MessZoom {
     }
 
     static void zeichnen(GraphicsContext g, double w, double h, Bremsmessung m, Bremsweg.Fall f, double laenge) {
+        zeichnen(g, w, h, m, f, laenge, List.of());
+    }
+
+    /**
+     * {@code melder} = Melder in Fahrtrichtung als [Anfang, Ende] in cm ab dem Einfahrende (Anwender 19.12.2026: je
+     * Melder ein Rahmen, dazu „O“ = Offset und „R“ = Reaktionsverzögerung ab dem Melder bei der Einfahrt).
+     */
+    static void zeichnen(GraphicsContext g, double w, double h, Bremsmessung m, Bremsweg.Fall f, double laenge,
+                         List<double[]> melder) {
         g.setFill(Color.web("#fbfbfb"));
         g.fillRect(0, 0, w, h);
-        double links = 56;
+        double links = 92;
         double rechts = w - 18;
         double oben = 34;
         double unten = h - 40;
@@ -42,6 +51,11 @@ final class MessZoom {
         }
         if (m != null && m.gemessenVorEnde != null) {
             xe = Math.max(xe, m.blockLaenge - m.gemessenVorEnde);
+        }
+        // Ab dem Melder bei der Einfahrt, damit Offset und Reaktionsverzögerung zu sehen sind
+        double ein = melder == null || melder.isEmpty() ? 0 : melder.stream().mapToDouble(d -> d[0]).min().orElse(0);
+        if (f != null) {
+            xa = Math.min(xa, ein);
         }
         xa = Math.max(0, xa - 2);
         xe = Math.min(laenge, xe + 3);
@@ -93,14 +107,21 @@ final class MessZoom {
 
         // Berechnetes Dreieck
         if (f != null) {
-            double bx = x.applyAsDouble(Math.max(xa, f.bremsbeginn()));
-            double sx = x.applyAsDouble(f.stoppWirksam());
-            double vy = y.applyAsDouble(f.e().v());
+            // Anwender 19.12.2026: angepasstes Dreieck (Abbau auf Bremsgeschwindigkeit, Fahrt damit, Halt mit Trägheit)
+            double[][] k = BlockAnzeiger.bremsKurve(f, Math.max(xa, f.bremsbeginn()), f.stoppWirksam());
+            double[] px = new double[k[0].length + 1];
+            double[] py = new double[k[0].length + 1];
+            for (int i = 0; i < k[0].length; i++) {
+                px[i] = x.applyAsDouble(k[0][i]);
+                py[i] = y.applyAsDouble(k[1][i]);
+            }
+            px[k[0].length] = px[0];
+            py[k[0].length] = unten;
             g.setFill(Color.web("#f5a35c", 0.45));
-            g.fillPolygon(new double[]{bx, bx, sx}, new double[]{vy, unten, unten}, 3);
+            g.fillPolygon(px, py, px.length);
             g.setStroke(Color.web("#c47a2c"));
             g.setLineWidth(1.5);
-            g.strokePolygon(new double[]{bx, bx, sx}, new double[]{vy, unten, unten}, 3);
+            g.strokePolygon(px, py, px.length);
         }
         // Stopp-Position und Halt am Bahnsteig
         if (m != null && m.stoppAbEinfahrt != null) {
@@ -142,6 +163,39 @@ final class MessZoom {
             g.setFill(Color.web("#2e7d32"));
             g.fillPolygon(new double[]{mx - 8, mx + 8, mx}, new double[]{unten + 22, unten + 22, unten + 8}, 3);
         }
+        // Melder als Rahmen (über dem Dreieck), Pfeil der Fahrtrichtung links vor dem Diagramm
+        if (melder != null) {
+            for (double[] d : melder) {
+                if (d[1] < xa || d[0] > xe) {
+                    continue;
+                }
+                // etwas eingerückt, damit der Rahmen nicht auf den Achsen liegt
+                double l = x.applyAsDouble(Math.max(xa, d[0])) + 3;
+                double r = x.applyAsDouble(Math.min(xe, d[1])) - 3;
+                double y0 = oben + 6;
+                double y1 = unten - 4;
+                g.setLineWidth(2);
+                g.setStroke(Color.web("#b8c0ca"));
+                g.strokeLine(l, y1, l, y0);
+                g.strokeLine(l, y0, r, y0);
+                g.setStroke(Color.web("#3f4652"));
+                g.strokeLine(r, y0, r, y1);
+                g.strokeLine(l, y1, r, y1);
+                g.setLineWidth(1);
+                g.setFill(Color.web("#3f4652"));
+                g.setFont(Font.font(10));
+                g.fillText(Tr.t("Melder", "Sensor"), l + 4, y0 + 12);
+            }
+        }
+        BlockAnzeiger.fahrtPfeil(g, 50, true, (oben + unten) / 2);
+        if (f != null) {
+            // Offset grünlich, Reaktionsverzögerung bläulich (Anwender 19.12.2026)
+            double off = Math.max(0, f.e().offset());
+            double rk = Math.max(0, BlockAnzeiger.reaktionCm(f.e()));
+            BlockAnzeiger.offsetReaktionFlaechen(g, x.applyAsDouble(ein), x.applyAsDouble(ein + off),
+                    x.applyAsDouble(ein + off + rk), off > 0.05, rk > 0.05, oben + 7, unten - 5);
+        }
+
         // Legende
         g.setFont(Font.font(null, FontWeight.BOLD, 12));
         double lx = links;

@@ -78,4 +78,44 @@ class TcdSchreiberTest {
         assertTrue(java.nio.file.Files.readString(d).contains("stop=\"-12.0\""));
         assertEquals(datei(), java.nio.file.Files.readString(s1));
     }
+
+    /** Reaktionsverzögerung je Fahrtrichtung (Anwender 19.12.2026); value wird in forward/backward aufgeteilt. */
+    @Test
+    void reaktionNurEineRichtung() throws IOException {
+        String d = "<train-control><control-items><locomotives>\n<locomotive name=\"L\">\n"
+                + "  <delay value=\"1000\" unit=\"ms\"/>\n</locomotive>\n</locomotives></control-items></train-control>";
+        String neu = TcdSchreiber.anwenden(d, List.of(new TcdSchreiber.Aenderung(TcdSchreiber.Art.LOK_REAKTION, "L",
+                null, "backward", 400.0, "r")), new ArrayList<>());
+        assertTrue(neu.contains("<delay unit=\"ms\" forward=\"1000\" backward=\"400\"/>"), neu);
+        String zwei = TcdSchreiber.anwenden(neu, List.of(new TcdSchreiber.Aenderung(TcdSchreiber.Art.LOK_REAKTION, "L",
+                null, "forward", 800.0, "r")), new ArrayList<>());
+        assertTrue(zwei.contains("forward=\"800\" backward=\"400\""), zwei);
+    }
+
+    /** Stufenschrittweite der Trägheitssimulation (Anwender 19.12.2026). */
+    @Test
+    void stufenschrittweite() throws IOException {
+        String d = "<train-control><control-items><locomotives>\n<locomotive name=\"L\">\n"
+                + "  <deceleration delay=\"100\" step=\"1\" unit=\"ms\"/>\n</locomotive>\n</locomotives></control-items></train-control>";
+        String neu = TcdSchreiber.anwenden(d, List.of(new TcdSchreiber.Aenderung(TcdSchreiber.Art.LOK_VERZOEGERUNG, "L",
+                null, "step", 3.0, "s"), new TcdSchreiber.Aenderung(TcdSchreiber.Art.LOK_VERZOEGERUNG, "L", null, null,
+                250.0, "v")), new ArrayList<>());
+        assertTrue(neu.contains("<deceleration delay=\"250\" step=\"3\" unit=\"ms\"/>"), neu);
+    }
+
+    /** Globale Geschwindigkeiten in den Einstellungen (Anwender 19.12.2026). */
+    @Test
+    void globaleGeschwindigkeit() throws IOException {
+        String d = "<train-control><settings><scale>87.0</scale><train gauge=\"n\"><speeds max=\"100.0\" "
+                + "expected-stop=\"60.0\" unit=\"km_h\"/></train></settings><control-items/></train-control>";
+        String neu = TcdSchreiber.anwenden(d, List.of(
+                new TcdSchreiber.Aenderung(TcdSchreiber.Art.GLOBAL_TEMPO, "x", null, "expected-stop", 40.0, "a"),
+                new TcdSchreiber.Aenderung(TcdSchreiber.Art.GLOBAL_TEMPO, "x", null, "brake", 10.0, "b")),
+                new ArrayList<>());
+        assertTrue(neu.contains("<speeds max=\"100.0\" expected-stop=\"40.0\" unit=\"km_h\" brake=\"10.0\"/>"), neu);
+        String ohne = TcdSchreiber.anwenden("<train-control><settings><train gauge=\"n\"/></settings></train-control>",
+                List.of(new TcdSchreiber.Aenderung(TcdSchreiber.Art.GLOBAL_TEMPO, "x", null, "brake", 10.0, "b")),
+                new ArrayList<>());
+        assertTrue(ohne.contains("<train gauge=\"n\"><speeds brake=\"10.0\" unit=\"km_h\"/></train>"), ohne);
+    }
 }

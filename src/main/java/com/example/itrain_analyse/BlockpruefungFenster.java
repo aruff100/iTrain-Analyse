@@ -273,6 +273,109 @@ final class BlockpruefungFenster {
         }
     }
 
+    /** Arten der globalen Geschwindigkeiten (Handbuch S. 29) mit Namen. */
+    private static final String[][] GLOBAL_ARTEN = {
+            {"max", "Maximum", "Maximum"},
+            {"expected-stop", "Halt erwarten", "Expect stop"},
+            {"restricted", "Ermäßigt", "Restricted"},
+            {"brake", "Bremse", "Brake"},
+            {"station", "Bahnhofsbereich", "Station area"},
+            {"shunt", "Rangieren", "Shunting"}};
+
+    /** Werte aus der Datei (null = nicht eingetragen) und die Regler dazu. */
+    private final Map<String, Double> globalDatei = new LinkedHashMap<>();
+    private final Map<String, javafx.scene.control.Spinner<Integer>> globalRegler = new LinkedHashMap<>();
+
+    /**
+     * Kasten „Bremspositionen und Betrieb“ (Anwender 19.12.2026): die globalen Geschwindigkeiten aus „Bearbeiten“ >
+     * „Einstellungen“ > „Zug“. Eine Änderung wird wie eine Übernahme aus einem Blockfenster vorgemerkt, die
+     * Verkehrsleitung rechnet sofort neu; Blöcke mit eigenem Wert bleiben unverändert.
+     */
+    private VBox globaleGeschwindigkeiten() {
+        XmlNode sp = null;
+        XmlNode st = wurzel == null ? null : wurzel.findChild("settings");
+        XmlNode zg = st == null ? null : st.findChild("train");
+        sp = zg == null ? null : zg.findChild("speeds");
+        Label titel = new Label(Tr.t("Bremspositionen und Betrieb", "Braking positions and operation"));
+        titel.setFont(Font.font(null, FontWeight.BOLD, 12));
+        Label erkl = new Label(Tr.t("Kleinere Werte: vorbildgerechter und sicherer, die Züge halten genauer.\n"
+                + "Größere Werte: Modellbahnbetrieb, der Durchsatz ist höher.", "Smaller values: closer to the "
+                + "prototype and safer, trains stop more precisely.\nLarger values: model railway operation, higher "
+                + "throughput."));
+        erkl.setWrapText(true);
+        erkl.setStyle("-fx-font-size: 11px;");
+        Label quelle = new Label(Tr.t("Gilt für alle Blöcke ohne eigenen Wert (iTrain: „Bearbeiten“ > "
+                + "„Einstellungen“ > „Zug“, Handbuch S. 29). Die Verkehrsleitung rechnet sofort neu.", "Applies to all "
+                + "blocks without their own value (iTrain: “Edit” > “Settings” > “Train”, manual p. 29). Traffic "
+                + "control recalculates at once."));
+        quelle.setWrapText(true);
+        quelle.setStyle("-fx-font-size: 10px;");
+        GridPane g = new GridPane();
+        g.setHgap(6);
+        g.setVgap(4);
+        int zeile = 0;
+        for (String[] a : GLOBAL_ARTEN) {
+            String w = sp == null ? null : sp.getAttribute(a[0]);
+            Double dw = null;
+            try {
+                dw = w == null || w.isBlank() ? null : Double.parseDouble(w.trim());
+            } catch (NumberFormatException ex) {
+                dw = null;
+            }
+            globalDatei.put(a[0], dw);
+            int start = (int) Math.round(dw != null ? dw : "brake".equals(a[0]) ? 15 : 60);
+            javafx.scene.control.Spinner<Integer> r = new javafx.scene.control.Spinner<>(0, 400, start, 5);
+            r.setEditable(true);
+            r.setPrefWidth(80);
+            r.valueProperty().addListener((o, alt, neu) -> globalUebernehmen());
+            globalRegler.put(a[0], r);
+            Label n = new Label(Tr.t(a[1], a[2]));
+            Label e = new Label("km/h" + (dw == null ? Tr.t("  (nicht eingetragen)", "  (not entered)") : ""));
+            e.setStyle("-fx-font-size: 10px;");
+            g.addRow(zeile++, n, r, e);
+        }
+        Button zurueck = Oberflaeche.farbe(new Button(Tr.t("Zurücksetzen", "Reset")), Oberflaeche.ORANGE);
+        zurueck.setOnAction(e -> globalRegler.forEach((k, r) -> {
+            Double dw = globalDatei.get(k);
+            r.getValueFactory().setValue((int) Math.round(dw != null ? dw : "brake".equals(k) ? 15 : 60));
+        }));
+        VBox box = new VBox(6, titel, erkl, g, quelle, zurueck);
+        box.setPadding(new Insets(4, 6, 4, 6));
+        box.setMinWidth(150);
+        return box;
+    }
+
+    /** Geänderte globale Geschwindigkeiten als Übernahme vormerken und neu rechnen. */
+    private void globalUebernehmen() {
+        List<TcdSchreiber.Aenderung> l = new ArrayList<>();
+        for (String[] a : GLOBAL_ARTEN) {
+            javafx.scene.control.Spinner<Integer> r = globalRegler.get(a[0]);
+            if (r == null || r.getValue() == null) {
+                continue;
+            }
+            Double alt = globalDatei.get(a[0]);
+            double vorgabe = alt != null ? alt : "brake".equals(a[0]) ? 15 : 60;
+            if (Math.abs(r.getValue() - vorgabe) > 0.01) {
+                l.add(new TcdSchreiber.Aenderung(TcdSchreiber.Art.GLOBAL_TEMPO, GLOBAL_BLOCK, null, a[0],
+                        (double) r.getValue(), Tr.t("Einstellungen, Geschwindigkeit „", "Settings, speed “")
+                        + Tr.t(a[1], a[2]) + Tr.t("“: ", "”: ") + r.getValue() + " km/h" + Tr.t(" (bisher ",
+                        " (before ") + (alt == null ? Tr.t("nicht eingetragen", "not entered")
+                        : Math.round(alt) + " km/h") + ")"));
+            }
+        }
+        String k = GLOBAL_BLOCK + "|settings";
+        if (l.isEmpty()) {
+            uebernahmen.remove(k);
+        } else {
+            uebernahmen.put(k, new Uebernahme(GLOBAL_BLOCK, "settings", l, new ArrayList<>()));
+        }
+        uebernahmenGeaendert();
+        schreibKnopfText();
+        aenderungsListeFuellen();
+        ansichten.forEach(BlockplanAnsicht::neuZeichnen);
+        status(null);
+    }
+
     /** Füllt die Liste: je Block eine Zeile mit dem Namen, darunter die Änderungen wie beim Schreiben. */
     private void aenderungsListeFuellen() {
         Map<String, List<String>> jeBlock = new LinkedHashMap<>();
@@ -294,7 +397,8 @@ final class BlockpruefungFenster {
             if (sb.length() > 0) {
                 sb.append("\n");
             }
-            sb.append(b).append("\n").append(String.join("\n", z)).append("\n");
+            sb.append(GLOBAL_BLOCK.equals(b) ? Tr.t("Einstellungen (alle Blöcke)", "Settings (all blocks)") : b)
+                    .append("\n").append(String.join("\n", z)).append("\n");
         });
         aenderungsListe.setText(sb.toString());
     }
@@ -610,8 +714,11 @@ final class BlockpruefungFenster {
         VBox links = new VBox(4, aenderungsTitel, aenderungsListe);
         VBox.setVgrow(aenderungsListe, Priority.ALWAYS);
         links.setMinWidth(120);
-        javafx.scene.control.SplitPane teilung = new javafx.scene.control.SplitPane(links, tabs);
+        // Anwender 19.12.2026: rechts neben dem Gleisbild die globalen Geschwindigkeiten der Anlage zum Ändern
+        VBox rechts = globaleGeschwindigkeiten();
+        javafx.scene.control.SplitPane teilung = new javafx.scene.control.SplitPane(links, tabs, rechts);
         javafx.scene.control.SplitPane.setResizableWithParent(links, false);
+        javafx.scene.control.SplitPane.setResizableWithParent(rechts, false);
         aenderungsListeFuellen();
         double gespeichert = zahl(Einstellungen.get(LISTE_BREITE, "260"), 260);
         teilung.widthProperty().addListener(new javafx.beans.value.ChangeListener<>() {
@@ -619,7 +726,8 @@ final class BlockpruefungFenster {
             public void changed(javafx.beans.value.ObservableValue<? extends Number> o, Number a, Number w) {
                 if (w.doubleValue() > 0) {
                     teilung.widthProperty().removeListener(this);
-                    teilung.setDividerPositions(Math.min(0.8, gespeichert / w.doubleValue()));
+                    teilung.setDividerPositions(Math.min(0.6, gespeichert / w.doubleValue()),
+                            Math.max(0.65, 1 - 250 / w.doubleValue()));
                     links.widthProperty().addListener((o2, a2, b2) -> {
                         if (b2.doubleValue() > 0) {
                             Einstellungen.set(LISTE_BREITE, String.valueOf(Math.round(b2.doubleValue())));
@@ -639,7 +747,24 @@ final class BlockpruefungFenster {
         Farben.anwenden(sc);
         stage.setScene(sc);
         Fensterlage.merken(stage, "verkehrsleitung");
-        stage.setOnHidden(e -> new ArrayList<>(offen.values()).forEach(f -> f.stage.close()));
+        stage.setOnHidden(e -> {
+            new ArrayList<>(offen.values()).forEach(f -> f.stage.close());
+            // Anwender 19.12.2026: nach dem Schließen wieder das Startfenster zeigen
+            // Unter Windows verhindert der Fokusschutz oft toFront(); kurz „immer im Vordergrund“ hilft. Verzögert,
+            // weil Windows nach dem Schließen sonst ein anderes Programm (z. B. iTrain) nach vorn holt.
+            if (owner instanceof Stage start) {
+                javafx.application.Platform.runLater(() -> {
+                    start.setIconified(false);
+                    if (!start.isShowing()) {
+                        start.show();
+                    }
+                    start.setAlwaysOnTop(true);
+                    start.toFront();
+                    start.requestFocus();
+                    start.setAlwaysOnTop(false);
+                });
+            }
+        });
         stage.show();
     }
 
@@ -749,6 +874,8 @@ final class BlockpruefungFenster {
         final Double[] grenz = new Double[2];
         /** Stopp-Position (cm vor dem Ende) aus „Was wäre wenn“ für Richtungen ohne Rechnung, je Element. */
         final Double[] stoppVor = new Double[2];
+        /** „Stopp verboten“ je Richtung laut Datei; b.keinHalt zeigt die Einstellung im „Was wäre wenn“. */
+        boolean[] keinHaltDatei;
         WasWaereWenn waswaere;
         /** Gezeichnete Fahrtrichtung: -1 beide, 1 nur „Nächste“, 0 nur „Vorherige“ (bei offenem „Was wäre wenn“). */
         int nur = -1;
@@ -758,6 +885,7 @@ final class BlockpruefungFenster {
 
         BlockFenster(Block b) {
             this.b = b;
+            this.keinHaltDatei = b.keinHalt.clone();
             this.name = b.name;
             rechnungLaden();
         }
@@ -843,7 +971,12 @@ final class BlockpruefungFenster {
                 text.setText(befundeText(this, false));
             });
             Label zugLabel = new Label(Tr.t("Zug, der hier halten soll:", "Train that is to stop here:"));
-            HBox zugZeile = new HBox(8, zugLabel, zugBox);
+            // Anwender 19.12.2026: Optionen des Blocks neben der Zugauswahl
+            Label optionen = new Label(blockOptionenText());
+            optionen.setWrapText(true);
+            optionen.setStyle("-fx-font-size: 11px;");
+            HBox zugZeile = new HBox(8, zugLabel, zugBox, optionen);
+            HBox.setHgrow(optionen, Priority.ALWAYS);
             zugZeile.setAlignment(Pos.CENTER_LEFT);
             uebernommenText.setWrapText(true);
             uebernommenText.setMinHeight(Region.USE_PREF_SIZE);
@@ -869,6 +1002,94 @@ final class BlockpruefungFenster {
             aktualisieren();
             text.setText(befundeText(this, false));
             stage.show();
+        }
+
+        /**
+         * Anwender 19.12.2026: beim ersten Einmessen Hinweis, dass geänderte Parameter erst nach Speichern und Neuladen
+         * gelten; danach nicht mehr (in den Voreinstellungen wieder einschaltbar). false = abgebrochen.
+         */
+        boolean einmessHinweisBestaetigt() {
+            if (!Einstellungen.getBool(Einstellungen.EINMESS_HINWEIS, true)) {
+                return true;
+            }
+            javafx.scene.control.Alert a = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING);
+            a.initOwner(stage);
+            a.setTitle(Tr.t("Auf der Anlage nachmessen", "Measure on the layout"));
+            a.setHeaderText(Tr.t("Achtung!", "Attention!"));
+            a.setContentText(Tr.t("Wenn Parameter an den Blöcken oder an der Lokomotive geändert wurden, muss die "
+                    + "iTrain-Datei vorher gespeichert und in iTrain sowie hier im Programm neu geladen werden.\n\n"
+                    + "Dieser Hinweis erscheint nur einmal; in den Voreinstellungen unter „Parameter“ lässt er sich "
+                    + "wieder einschalten.", "If parameters of the blocks or of the locomotive were changed, the iTrain "
+                    + "file must be saved first and reloaded in iTrain and here in the program.\n\nThis hint appears "
+                    + "only once; it can be switched on again in the preferences under “Parameters”."));
+            javafx.scene.control.ButtonType weiter = new javafx.scene.control.ButtonType(Tr.t("Weiter", "Continue"),
+                    javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+            javafx.scene.control.ButtonType abbr = new javafx.scene.control.ButtonType(Tr.t("Abbrechen", "Cancel"),
+                    javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+            a.getButtonTypes().setAll(weiter, abbr);
+            Farben.anwenden(a);
+            boolean ok = a.showAndWait().orElse(abbr) == weiter;
+            Einstellungen.setBool(Einstellungen.EINMESS_HINWEIS, false);
+            return ok;
+        }
+
+        /** Rechnung dieses Blocks und dieser Fahrtrichtung für den Zug {@code zugName} (null, wenn er hier nicht hält). */
+        Bremsweg.Fall fallFuerZug(String zugName, int s) {
+            return ergebnis(zugName).richtungen(name).stream().filter(r -> r.nachNext() == (s == 1))
+                    .flatMap(r -> r.faelle().stream()).filter(f -> f.e().zug().name().equals(zugName)).findFirst()
+                    .orElse(null);
+        }
+
+        /** Melder als [Anfang, Ende] in cm ab dem Einfahrende der Fahrtrichtung (s = 1: nach „Nächste“). */
+        List<double[]> melderInFahrtrichtung(int s) {
+            double laenge = b.laenge;
+            for (Blockplan.Melder m : b.melderListe) {
+                laenge = Math.max(laenge, m.bis());
+            }
+            List<double[]> l = new ArrayList<>();
+            for (Blockplan.Melder m : b.melderListe) {
+                l.add(s == 1 ? new double[]{m.position(), m.bis()} : new double[]{laenge - m.bis(), laenge - m.position()});
+            }
+            return l;
+        }
+
+        /** Blockoptionen wie im Blockeditor von iTrain (Registerkarte „Optionen“, Handbuch S. 111–112). */
+        String blockOptionenText() {
+            List<String> t = new ArrayList<>();
+            String pol = b.polaritaet == null ? "" : b.polaritaet;
+            t.add(Tr.t("Polarität ", "Polarity ") + switch (pol) {
+                case "normal" -> Tr.t("normal", "normal");
+                case "inverted" -> Tr.t("invertiert", "inverted");
+                default -> Tr.t("unbekannt", "unknown");
+            });
+            XmlNode k = erg == null ? null : erg.blockKnoten().get(name);
+            XmlNode sl = k == null ? null : k.findChild("slope");
+            if (sl != null && sl.getTextContent() != null && !sl.getTextContent().isBlank()) {
+                try {
+                    double st = Double.parseDouble(sl.getTextContent().trim()) * 100;
+                    t.add(Tr.t("Steigung ", "Gradient ") + String.format(Locale.GERMANY, "%.1f %%", st));
+                } catch (NumberFormatException ex) {
+                    // unlesbar: weglassen
+                }
+            }
+            Map<String, String> namen = new LinkedHashMap<>();
+            namen.put("electrified", Tr.t("elektrifiziert", "electrified"));
+            namen.put("no_dir_change", Tr.t("Richtungswechsel verboten", "no direction change"));
+            namen.put("short", Tr.t("kurzer Block", "short block"));
+            namen.put("hidden", Tr.t("verborgen", "hidden"));
+            namen.put("rack", Tr.t("Zahnrad", "rack"));
+            namen.forEach((o, n) -> {
+                if (b.optionen.contains(o)) {
+                    t.add(n);
+                }
+            });
+            if (b.keinHalt[1]) {
+                t.add(Tr.t("Stopp verboten Richtung „Nächste“", "stop forbidden direction “Next”"));
+            }
+            if (b.keinHalt[0]) {
+                t.add(Tr.t("Stopp verboten Richtung „Vorherige“", "stop forbidden direction “Previous”"));
+            }
+            return Tr.t("Optionen: ", "Options: ") + String.join(" · ", t);
         }
 
         final Label titel = new Label();
@@ -986,7 +1207,13 @@ final class BlockpruefungFenster {
                     int sK = k.s();
                     int iK = sK == 1 ? 0 : 1;
                     String seiteK = sK == 1 ? "next" : "prev";
-                    kb.setOnAction(e -> MessDialog.zeige(stage, name, b.laenge, sK == 1, zug, () -> {
+                    // Anwender 19.12.2026: nur nach Freigabe in den Voreinstellungen („Parameter“)
+                    kb.setDisable(!Einstellungen.getBool(Einstellungen.EINMESSEN, false));
+                    kb.setOnAction(e -> {
+                        if (!einmessHinweisBestaetigt()) {
+                            return;
+                        }
+                        MessDialog.zeige(stage, name, b.laenge, sK == 1, zug, () -> {
                         aktualisieren();
                         text.setText(befundeText(this, false));
                     }, new MessDialog.Zusatz(
@@ -1005,7 +1232,18 @@ final class BlockpruefungFenster {
                                                 + Tr.t(" (aus Messung)", " (from measurement)")))), new ArrayList<>()));
                                 aktualisieren();
                                 text.setText(befundeText(this, false));
-                            })));
+                            }, melderInFahrtrichtung(sK), z -> fallFuerZug(z, sK), (lok, ms) -> {
+                                // Anwender 19.12.2026: Reaktionsverzögerung aus der Messung, beide Fahrtrichtungen
+                                ausstehend.put("messReak|" + lok, new Uebernahme(name, seiteK, new ArrayList<>(List.of(
+                                        new TcdSchreiber.Aenderung(TcdSchreiber.Art.LOK_REAKTION, lok, null, null, ms,
+                                                Tr.t("Lok ", "Loco ") + lok + ": " + Tr.t("Reaktionsverzögerung ",
+                                                "reaction delay ") + Math.round(ms) + " ms" + Tr.t(" (aus Messung, "
+                                                + "beide Richtungen; gilt in allen Blöcken)", " (from measurement, both "
+                                                + "directions; applies in all blocks)")))), new ArrayList<>()));
+                                aktualisieren();
+                                text.setText(befundeText(this, false));
+                            }));
+                    });
                     kb.setFont(Font.font(11));
                     kb.setPadding(new Insets(2, 10, 2, 10));
                     Button www = wwwKnopf.get(idx);
@@ -1016,6 +1254,29 @@ final class BlockpruefungFenster {
                         www.widthProperty().addListener((o, a, w) -> lage.run());
                     }
                     kb.heightProperty().addListener((o, a, h) -> kbF.setLayoutY(k.y() - h.doubleValue() / 2));
+                    // Anwender 19.12.2026: „Messprotokoll löschen“ links daneben, wenn es eine Messung gibt
+                    if (Bremsmessung.zu(name, sK) != null) {
+                        Button del = Oberflaeche.farbe(new Button("\uD83D\uDDD1  " + Tr.t("Messprotokoll löschen",
+                                "Delete measurement log")), Oberflaeche.ROSA);
+                        del.setFont(Font.font(11));
+                        del.setPadding(new Insets(2, 10, 2, 10));
+                        del.setFocusTraversable(false);
+                        del.setOnAction(e -> {
+                            if (MessDialog.protokollLoeschenFragen(stage, name, sK == 1)) {
+                                aktualisieren();
+                                text.setText(befundeText(this, false));
+                            }
+                        });
+                        // unter „Auf der Anlage nachmessen“, damit die Legende der Treppe frei bleibt
+                        Runnable lageDel = () -> {
+                            del.setLayoutX(kbF.getLayoutX() + kbF.getWidth() - del.getWidth());
+                            del.setLayoutY(kbF.getLayoutY() + kbF.getHeight() + 6);
+                        };
+                        kb.layoutXProperty().addListener((o, a, x) -> lageDel.run());
+                        kb.layoutYProperty().addListener((o, a, x) -> lageDel.run());
+                        del.widthProperty().addListener((o, a, w) -> lageDel.run());
+                        ueber.getChildren().add(del);
+                    }
                 } else if (k.art() == 1) {
                     kb = Oberflaeche.farbe(new Button("⚙  " + Tr.t("Was wäre wenn", "What if")), Oberflaeche.ORANGE);
                     kb.setOnAction(e -> richtungOeffnen(idx));
@@ -1051,6 +1312,21 @@ final class BlockpruefungFenster {
                 ueber.getChildren().add(kb);
             }
             Oberflaeche.pastellAlle(ueber);
+            // Anwender 19.12.2026: Tooltips für „O“ (Offset) und „R“ (Reaktionsverzögerung)
+            for (BlockAnzeiger.Hinweis h : new ArrayList<>(BlockAnzeiger.HINWEISE)) {
+                Region r = new Region();
+                r.setLayoutX(h.x());
+                r.setLayoutY(h.y());
+                r.setPrefSize(h.w(), h.h());
+                r.setMinSize(h.w(), h.h());
+                r.setStyle("-fx-background-color: transparent;");
+                javafx.scene.control.Tooltip tt = new javafx.scene.control.Tooltip(h.text());
+                tt.setWrapText(true);
+                tt.setMaxWidth(420);
+                tt.setShowDelay(javafx.util.Duration.millis(200));
+                javafx.scene.control.Tooltip.install(r, tt);
+                ueber.getChildren().add(r);
+            }
         }
 
         /**
@@ -1196,6 +1472,9 @@ final class BlockpruefungFenster {
     }
 
     static final String UNGUENSTIGSTER = "\u0000";
+
+    /** Schlüssel der Übernahme für die globalen Geschwindigkeiten (Anwender 19.12.2026). */
+    static final String GLOBAL_BLOCK = "\u2699 Einstellungen";
 
     /** Auswahlliste der Züge; erster Eintrag = ungünstigster Zug je Block. */
     javafx.scene.control.ComboBox<String> zugAuswahl(String vorgabe) {
@@ -1518,14 +1797,19 @@ final class BlockpruefungFenster {
         for (TcdSchreiber.Aenderung a : l) {
             String blk = herkunft.get(a);
             if (!blk.equals(letzterBlock)) {
-                Label bk = new Label(Tr.t("Block ", "Block ") + blk);
+                Label bk = new Label(GLOBAL_BLOCK.equals(blk) ? Tr.t("Einstellungen (alle Blöcke ohne eigenen Wert)",
+                        "Settings (all blocks without their own value)") : Tr.t("Block ", "Block ") + blk);
                 bk.setFont(Font.font(null, FontWeight.BOLD, 12));
                 bk.setPadding(new Insets(6, 0, 0, 0));
                 liste.getChildren().add(bk);
                 letzterBlock = blk;
             }
             boolean fremd = !a.objekt().equals(blk) || a.art() == TcdSchreiber.Art.WEICHE_TEMPO;
-            boolean alle = a.art() == TcdSchreiber.Art.LOK_VERZOEGERUNG || a.art() == TcdSchreiber.Art.LOK_REAKTION;
+            boolean alle = a.art() == TcdSchreiber.Art.LOK_VERZOEGERUNG || a.art() == TcdSchreiber.Art.LOK_REAKTION
+                    || a.art() == TcdSchreiber.Art.GLOBAL_TEMPO;
+            if (a.art() == TcdSchreiber.Art.GLOBAL_TEMPO) {
+                fremd = false;
+            }
             Label z = new Label("•  " + a.text());
             z.setWrapText(true);
             z.setMaxWidth(Double.MAX_VALUE);
@@ -1537,10 +1821,12 @@ final class BlockpruefungFenster {
             liste.getChildren().add(z);
         }
         if (l.stream().anyMatch(a -> !a.objekt().equals(herkunft.get(a)) || a.art() == TcdSchreiber.Art.WEICHE_TEMPO
-                || a.art() == TcdSchreiber.Art.LOK_VERZOEGERUNG || a.art() == TcdSchreiber.Art.LOK_REAKTION)) {
+                || a.art() == TcdSchreiber.Art.LOK_VERZOEGERUNG || a.art() == TcdSchreiber.Art.LOK_REAKTION
+                || a.art() == TcdSchreiber.Art.GLOBAL_TEMPO)) {
             Label hinweis = new Label(Tr.t("Gelb: an anderer Stelle als im genannten Block (Vorblock, Weiche). "
-                    + "Rot: gilt für die Lok in allen Blöcken.", "Yellow: somewhere other than the block named "
-                    + "(previous block, turnout). Red: applies to the loco in all blocks."));
+                    + "Rot: gilt für die Lok bzw. die ganze Anlage in allen Blöcken.", "Yellow: somewhere other than "
+                    + "the block named (previous block, turnout). Red: applies to the loco or the whole layout in all "
+                    + "blocks."));
             hinweis.setWrapText(true);
             hinweis.setStyle("-fx-font-size: 11px;");
             liste.getChildren().add(hinweis);
@@ -2138,6 +2424,18 @@ final class BlockpruefungFenster {
             javafx.scene.control.CheckBox dynamisch = new javafx.scene.control.CheckBox(
                     Tr.t("Dynamisches Bremsen (Bremsposition nicht aktiviert)", "Dynamic braking (brake position not activated)"));
             dynamisch.setSelected(e0.bremse() == null);
+            // Anwender 19.12.2026: „Stopp verboten“ in dieser Richtung ausprobieren (Handbuch S. 118)
+            javafx.scene.control.CheckBox stoppVerboten = new javafx.scene.control.CheckBox(
+                    Tr.t("Stopp verboten in dieser Richtung (Blockoption)", "Stop forbidden in this direction (block option)"));
+            stoppVerboten.setSelected(block.b.keinHalt[s]);
+            Label lStoppVerboten = info(Tr.t("iTrain hält hier dann keinen Zug an, die Prüfung rechnet diese Richtung "
+                    + "nicht. Sinnvoll für kurze Blöcke, die nur durchfahren werden. Ist der Block dahinter belegt, muss "
+                    + "der Zug schon vorher halten. Brems- und Stopp-Position trotzdem sinnvoll eintragen, falls der Zug "
+                    + "hier für den nächsten Block abbremsen muss (Handbuch S. 118).", "iTrain then stops no train "
+                    + "here, and the check does not calculate this direction. Useful for short blocks that are only "
+                    + "passed through. If the block beyond is occupied, the train must stop earlier. Still enter sensible "
+                    + "brake and stop positions in case the train has to brake here for the next block (manual p. 118)."));
+
             double bwert = e0.bremse() == null || e0.bremse() == 0 ? 0 : e0.bremse() > 0 ? e0.bremse() : l + e0.bremse();
             Slider bremse = slider(0, l, bwert);
             double stoppVor = e0.stopp() == null || e0.stopp() == 0 ? 0 : e0.stopp() < 0 ? -e0.stopp() : l - e0.stopp();
@@ -2225,9 +2523,18 @@ final class BlockpruefungFenster {
 
             // 4. Fahrzeugparameter
             Slider verz = slider(50, Math.max(2000, e0.verzMs()), e0.verzMs());
+            // Anwender 19.12.2026: Stufenschrittweite der Trägheitssimulation ebenfalls ausprobieren
+            Slider schritt = slider(1, Math.max(10, e0.schritt()), e0.schritt());
+            schritt.setMajorTickUnit(1);
+            schritt.setMinorTickCount(0);
+            schritt.setSnapToTicks(true);
+            Label lSchritt = new Label();
+            Label lokTitel = abschnitt(Tr.t("4. Fahrzeugparameter", "4. Vehicle parameters") + " ("
+                    + Tr.t("Lok ", "loco ") + e0.zug().lok().name() + ")");
             // Reaktionsverzögerung je Fahrtrichtung der Lok (forward/backward in der Datei)
             double reak0 = vorwaerts ? e0.reaktionMs() : e0.zug().lok().reaktion(false);
-            Slider reak = slider(0, Math.max(2000, Math.max(reak0, e0.zug().lok().reaktion(!vorwaerts))), reak0);
+            // Anwender 19.12.2026: bis 5000 ms (PIKO-Lok brauchte 2000 ms)
+            Slider reak = slider(0, Math.max(5000, Math.max(reak0, e0.zug().lok().reaktion(!vorwaerts))), reak0);
             Label lVerz = new Label();
             Label lReak = new Label();
             Label lBesch = info("");
@@ -2262,6 +2569,8 @@ final class BlockpruefungFenster {
                 block.grenz[1] = null;
                 block.stoppVor[0] = null;
                 block.stoppVor[1] = null;
+                block.b.keinHalt[0] = block.keinHaltDatei[0];
+                block.b.keinHalt[1] = block.keinHaltDatei[1];
                 vorwaerts = true;
                 uebernahmeVerwerfen(block);
                 reglerAufbauen();
@@ -2306,6 +2615,7 @@ final class BlockpruefungFenster {
             MarkRegler mV = new MarkRegler(v);
             MarkRegler mVb = new MarkRegler(vb);
             MarkRegler mVerz = new MarkRegler(verz);
+            MarkRegler mSchritt = new MarkRegler(schritt);
             MarkRegler mReak = new MarkRegler(reak);
             Label lEmpf = new Label();
             lEmpf.setWrapText(true);
@@ -2335,7 +2645,7 @@ final class BlockpruefungFenster {
                             + (block.gespiegelt() ? "Previous" : "Next") + "”. Travel to “" + (nachNext ? "Next" : "Previous")
                             + "”: entry " + (nachRechts ? "left" : "right") + ", stop " + (nachRechts ? "right" : "left")
                             + ".")),
-                    dynamisch, lDynBisher, lBremse, skala(mBremse),
+                    stoppVerboten, lStoppVerboten, dynamisch, lDynBisher, lBremse, skala(mBremse),
                     hervor(FELD_GELB_SATT, lStopp, skala(mStopp)), hervor(FELD_GELB_SATT, lGrenz, skala(mGrenz)),
                     lNutzbar),
                     feld(FELD_ORANGE, abschnitt(Tr.t("2. Einstellungen im Vorblock", "2. Settings in the previous block")
@@ -2343,15 +2653,15 @@ final class BlockpruefungFenster {
                     lV, skala(mV), lVQuelle, weichenBox, lVBegrenzt),
                     feld(FELD_ROSA, abschnitt(Tr.t("3. Geschwindigkeiten", "3. Speeds")),
                     lVb, skala(mVb), lVbBegrenzt, lVbQuelle, lHeBlock),
-                    feld(FELD_BLAU, abschnitt(Tr.t("4. Fahrzeugparameter", "4. Vehicle parameters")
-                            + " (" + Tr.t("Lok ", "loco ") + e0.zug().lok().name() + ")"),
+                    feld(FELD_BLAU, lokTitel,
                     info(Tr.t("Zwei Wege führen zum passenden Halt: den Block, den Vorblock oder die Weichen ändern "
                             + "(Abschnitte 1 bis 3) oder die Fahrzeugwerte der Lok anpassen. Werte, die Sie hier "
                             + "ändern, gelten für die Lok in allen Blöcken; sie erscheinen als Änderung „Bei der Lok“.",
                             "Two ways lead to a fitting stop: change the block, the previous block or the turnouts "
                             + "(sections 1 to 3), or adjust the vehicle values of the loco. Values you change here "
                             + "apply to the loco in all blocks; they appear as a change “At the loco”.")),
-                    lVerz, skala(mVerz), lBesch, lReak, skala(mReak), lokZeile, lOffset, offsetFehler),
+                    lVerz, skala(mVerz), lSchritt, skala(mSchritt), lBesch, lReak, skala(mReak), lokZeile, lOffset,
+                    offsetFehler),
                     // Anwender 15.12.2026: „Ergebnis“ und „In iTrain ändern“ entfallen (stehen im PDF und in der
                     // Schreibliste); mehr Platz für die Regler
                     Oberflaeche.linie3d(), lEmpf, uebernehmen, pdf, new HBox(8, empfehlung, aktual, zurueck, zurBlockuebersicht()));
@@ -2375,7 +2685,8 @@ final class BlockpruefungFenster {
                         : b.vorblock() == null ? b.vQuelle() : Tr.tr("„Halt erwarten“ in {0}", b.vorblock());
                 Bremsweg.Eingabe n = new Bremsweg.Eingabe(b.block(), b.nachNext(), b.laenge(), b.ein(), neuBremse,
                         neuStopp, ein, quelle, b.vorblock(), vbW, b.letzterMelder(), b.zug(),
-                        verzW, b.schritt(), reakW, off, b.massstab(), grenz.getValue(), b.bahnsteig());
+                        verzW, (int) Math.round(schritt.getValue()), reakW, off, b.massstab(), grenz.getValue(),
+                        b.bahnsteig());
                 return Bremsweg.rechne(n, b.zug().routenBloecke().contains(b.block()));
             };
             Runnable rechnen = () -> {
@@ -2435,8 +2746,18 @@ final class BlockpruefungFenster {
                         + "to " + String.format(Locale.GERMANY, "%.0f km/h", ein) + ": the train enters at this speed and "
                         + "does not brake faster than it runs. It only gets higher when the entry gets faster (section 2)."));
                 lVerz.setText(Tr.t("Trägheitssimulation: Bremsverzögerung ", "Inertia simulation: deceleration ")
-                        + String.format(Locale.GERMANY, "%.0f ms / %d", verz.getValue(), b.schritt())
-                        + Tr.t(" Stufe(n)", " step(s)"));
+                        + String.format(Locale.GERMANY, "%.0f ms", verz.getValue()) + Tr.t(" je Stufenschritt",
+                        " per step increment") + mVerz.bisher(x -> String.format(Locale.GERMANY, "%.0f ms", x)));
+                lSchritt.setText(Tr.t("Stufenschrittweite ", "Step increment ") + Math.round(schritt.getValue())
+                        + Tr.t(" Fahrstufe(n) je Schritt", " speed step(s) per increment")
+                        + mSchritt.bisher(x -> String.valueOf(Math.round(x))));
+                // rote Marke = Wert der Lok in der Datei, sobald der Regler davon abweicht
+                double verzDatei = basis.e().verzMs();
+                mVerz.markiere(Math.abs(verz.getValue() - verzDatei) < 0.5 ? null : verzDatei);
+                mSchritt.markiere(Math.round(schritt.getValue()) == basis.e().schritt() ? null
+                        : (double) basis.e().schritt());
+                lokTitel.setText(Tr.t("4. Fahrzeugparameter", "4. Vehicle parameters") + " (" + Tr.t("Lok ", "loco ")
+                        + lk.name() + ")");
                 lBesch.setText(Tr.t("Beschleunigung ", "Acceleration ") + (lk.beschleunigungMs() == null ? "–"
                         : String.format(Locale.GERMANY, "%.0f ms / %d", lk.beschleunigungMs(), lk.beschleunigungSchritt()))
                         + Tr.t(" (nur Anzeige, geht nicht in diese Rechnung ein)", " (display only, not part of this "
@@ -2456,11 +2777,20 @@ final class BlockpruefungFenster {
                 letzteBasis = basis;
                 letzte = f;
                 letzteAenderungen = aenderungen(basis, f, n, vorblock, vorHe, v.getValue(), grenzDatei,
-                        grenz.getValue(), weichenWahl, vorSignalF, vorEnde);
+                        grenz.getValue(), weichenWahl, vorSignalF, vorEnde, vorwaerts);
                 List<String> vonHand = new ArrayList<>();
                 letzteAuftraege = schreibauftraege(basis, f, n, vorblock, vorHe, v.getValue(), grenzDatei,
-                        grenz.getValue(), weichenWahl, vorSignalF, vorEnde, vonHand);
+                        grenz.getValue(), weichenWahl, vorSignalF, vorEnde, vonHand, vorwaerts);
                 letzteVonHand = vonHand;
+                // Anwender 19.12.2026: „Stopp verboten“ in dieser Richtung als Blockoption
+                if (block.b.keinHalt[s] != block.keinHaltDatei[s]) {
+                    String richtStopp = nachNext ? Tr.t("„Nächste“", "“Next”") : Tr.t("„Vorherige“", "“Previous”");
+                    letzteAuftraege.add(new TcdSchreiber.Aenderung(TcdSchreiber.Art.BLOCK_STOPP_VERBOTEN, block.name,
+                            nachNext ? "next" : "prev", "nostop", block.b.keinHalt[s] ? 1.0 : null,
+                            Tr.t("Block ", "Block ") + block.name + Tr.t(", Richtung ", ", direction ") + richtStopp
+                            + ": " + (block.b.keinHalt[s] ? Tr.t("Stopp verboten", "stop forbidden")
+                            : Tr.t("Stopp erlaubt", "stop allowed"))));
+                }
                 // Für „Änderungen übernehmen und zurück zur Verkehrsleitung“ im Blockfenster (Anwender 16.12.2026)
                 block.ausstehend.put(nachNext ? "next" : "prev", new Uebernahme(block.name, nachNext ? "next" : "prev",
                         new ArrayList<>(letzteAuftraege), new ArrayList<>(vonHand)));
@@ -2561,12 +2891,25 @@ final class BlockpruefungFenster {
             zug.setOnAction(e -> {
                 Bremsweg.Fall basis = basis(rr, f0, zug.getValue());
                 still[0] = true;
+                // Anwender 19.12.2026: Fahrzeugparameter der Lok des gewählten Zugs (nicht der Lok des ersten Zugs)
+                verz.setMax(Math.max(verz.getMax(), basis.e().verzMs()));
                 verz.setValue(basis.e().verzMs());
-                reak.setValue(basis.e().reaktionMs());
+                schritt.setMax(Math.max(schritt.getMax(), basis.e().schritt()));
+                schritt.setValue(basis.e().schritt());
+                reak.setMax(Math.max(reak.getMax(), basis.e().zug().lok().reaktion(vorwaerts)));
+                reak.setValue(basis.e().zug().lok().reaktion(vorwaerts));
+                mVerz.markiere(null);
+                mSchritt.markiere(null);
+                mReak.markiere(null);
                 still[0] = false;
                 rechnen.run();
             });
             dynamisch.setOnAction(e -> rechnen.run());
+            stoppVerboten.setOnAction(e -> {
+                block.b.keinHalt[s] = stoppVerboten.isSelected();
+                rechnen.run();
+                block.aktualisieren();
+            });
             weichenWahl.forEach(w -> w.auswahl.setOnAction(e -> rechnen.run()));
             lokRichtung.setOnAction(e -> {
                 // Andere Fahrtrichtung: Reaktionsverzögerung dieser Richtung aus der Datei übernehmen, wenn sie abweicht
@@ -2577,7 +2920,7 @@ final class BlockpruefungFenster {
                 }
                 rechnen.run();
             });
-            for (Slider sl : List.of(bremse, stopp, grenz, v, vb, verz, reak)) {
+            for (Slider sl : List.of(bremse, stopp, grenz, v, vb, verz, schritt, reak)) {
                 sl.valueProperty().addListener((o, a, nw) -> rechnen.run());
             }
             rechnen.run();
@@ -2777,7 +3120,8 @@ final class BlockpruefungFenster {
      */
     private List<TcdSchreiber.Aenderung> schreibauftraege(Bremsweg.Fall alt, Bremsweg.Fall neu, Bremsweg.Eingabe n,
             String vorblock, double vorHeAlt, double vorHeNeu, double grenzAlt, double grenzNeu,
-            List<WeichenWahl> weichen, String vorSignal, Blockplan.Endpunkt vorEnde, List<String> vonHand) {
+            List<WeichenWahl> weichen, String vorSignal, Blockplan.Endpunkt vorEnde, List<String> vonHand,
+            boolean vorwaerts) {
         Bremsweg.Eingabe a = alt.e();
         List<TcdSchreiber.Aenderung> l = new ArrayList<>();
         String seite = n.nachNext() ? "next" : "prev";
@@ -2851,19 +3195,29 @@ final class BlockpruefungFenster {
                     "deceleration ") + Math.round(n.verzMs()) + " ms" + Tr.t(" (bisher ", " (before ")
                     + Math.round(a.verzMs()) + " ms; " + Tr.t("gilt in allen Blöcken)", "applies in all blocks)")));
         }
-        if (Math.abs(a.reaktionMs() - n.reaktionMs()) > 0.5) {
-            l.add(new TcdSchreiber.Aenderung(TcdSchreiber.Art.LOK_REAKTION, lok, null, null,
-                    (double) Math.round(n.reaktionMs()), Tr.t("Lok ", "Loco ") + lok + ": "
-                    + Tr.t("Reaktionsverzögerung ", "reaction delay ") + Math.round(n.reaktionMs()) + " ms"
-                    + Tr.t(" (vorwärts und rückwärts; bisher ", " (forward and backward; before ")
-                    + Math.round(a.reaktionMs()) + " ms; " + Tr.t("gilt in allen Blöcken)", "applies in all blocks)")));
+        if (a.schritt() != n.schritt()) {
+            l.add(new TcdSchreiber.Aenderung(TcdSchreiber.Art.LOK_VERZOEGERUNG, lok, null, "step",
+                    (double) n.schritt(), Tr.t("Lok ", "Loco ") + lok + ": " + Tr.t("Stufenschrittweite ",
+                    "step increment ") + n.schritt() + Tr.t(" (bisher ", " (before ") + a.schritt() + "; "
+                    + Tr.t("gilt in allen Blöcken)", "applies in all blocks)")));
+        }
+        // Reaktionsverzögerung nur für die eingestellte Fahrtrichtung der Lok (forward bzw. backward)
+        double reakAlt = a.zug().lok().reaktion(vorwaerts);
+        if (Math.abs(reakAlt - n.reaktionMs()) > 0.5) {
+            l.add(new TcdSchreiber.Aenderung(TcdSchreiber.Art.LOK_REAKTION, lok, null,
+                    vorwaerts ? "forward" : "backward", (double) Math.round(n.reaktionMs()),
+                    Tr.t("Lok ", "Loco ") + lok + ": " + Tr.t("Reaktionsverzögerung ", "reaction delay ")
+                    + (vorwaerts ? Tr.t("vorwärts ", "forward ") : Tr.t("rückwärts ", "backward "))
+                    + Math.round(n.reaktionMs()) + " ms" + Tr.t(" (bisher ", " (before ") + Math.round(reakAlt)
+                    + " ms; " + Tr.t("gilt in allen Blöcken)", "applies in all blocks)")));
         }
         return l;
     }
 
     private String aenderungen(Bremsweg.Fall alt, Bremsweg.Fall neu, Bremsweg.Eingabe n, String vorblock,
                                double vorHeAlt, double vorHeNeu, double grenzAlt, double grenzNeu,
-                               List<WeichenWahl> weichen, String vorSignal, Blockplan.Endpunkt vorEnde) {
+                               List<WeichenWahl> weichen, String vorSignal, Blockplan.Endpunkt vorEnde,
+                               boolean vorwaerts) {
         Bremsweg.Eingabe a = alt.e();
         String seite = n.nachNext() ? Tr.t("Richtung „Nächste“", "direction “Next”")
                 : Tr.t("Richtung „Vorherige“", "direction “Previous”");
@@ -2919,8 +3273,10 @@ final class BlockpruefungFenster {
             lok.add(Tr.t("Trägheitssimulation, Bremsverzögerung: ", "inertia simulation, deceleration: ")
                     + Math.round(n.verzMs()) + " ms");
         }
-        if (Math.abs(a.reaktionMs() - n.reaktionMs()) > 0.5) {
-            lok.add(Tr.t("Reaktionsverzögerung: ", "reaction delay: ") + Math.round(n.reaktionMs()) + " ms");
+        if (Math.abs(a.zug().lok().reaktion(vorwaerts) - n.reaktionMs()) > 0.5) {
+            lok.add(Tr.t("Reaktionsverzögerung ", "reaction delay ")
+                    + (vorwaerts ? Tr.t("vorwärts: ", "forward: ") : Tr.t("rückwärts: ", "backward: "))
+                    + Math.round(n.reaktionMs()) + " ms");
         }
         StringBuilder sb = new StringBuilder();
         if (!block.isEmpty()) {

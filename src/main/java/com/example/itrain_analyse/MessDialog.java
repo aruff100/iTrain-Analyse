@@ -39,8 +39,79 @@ final class MessDialog {
      */
     record Zusatz(java.util.function.Consumer<javafx.scene.canvas.GraphicsContext> zeichner,
                   java.util.function.Supplier<Bremsweg.Fall> fall, Bremsweg.Bahnsteig bahnsteig,
-                  java.util.function.Consumer<Double> stoppUebernehmen) {
+                  java.util.function.Consumer<Double> stoppUebernehmen, List<double[]> melder,
+                  java.util.function.Function<String, Bremsweg.Fall> fallFuerZug,
+                  java.util.function.BiConsumer<String, Double> reaktionUebernehmen) {
+
+        Zusatz(java.util.function.Consumer<javafx.scene.canvas.GraphicsContext> zeichner,
+               java.util.function.Supplier<Bremsweg.Fall> fall, Bremsweg.Bahnsteig bahnsteig,
+               java.util.function.Consumer<Double> stoppUebernehmen, List<double[]> melder,
+               java.util.function.Function<String, Bremsweg.Fall> fallFuerZug) {
+            this(zeichner, fall, bahnsteig, stoppUebernehmen, melder, fallFuerZug, null);
+        }
+
+        /** Ohne Melder (ältere Aufrufe). */
+        Zusatz(java.util.function.Consumer<javafx.scene.canvas.GraphicsContext> zeichner,
+               java.util.function.Supplier<Bremsweg.Fall> fall, Bremsweg.Bahnsteig bahnsteig,
+               java.util.function.Consumer<Double> stoppUebernehmen) {
+            this(zeichner, fall, bahnsteig, stoppUebernehmen, List.of(), null, null);
+        }
+
+        Zusatz(java.util.function.Consumer<javafx.scene.canvas.GraphicsContext> zeichner,
+               java.util.function.Supplier<Bremsweg.Fall> fall, Bremsweg.Bahnsteig bahnsteig,
+               java.util.function.Consumer<Double> stoppUebernehmen, List<double[]> melder) {
+            this(zeichner, fall, bahnsteig, stoppUebernehmen, melder, null, null);
+        }
     }
+
+    /**
+     * Fragt nach und löscht das Messprotokoll (Sitzung und Dateien) eines Blocks und einer Richtung. true, wenn
+     * gelöscht wurde. Auch für das Blockfenster.
+     */
+    static boolean protokollLoeschenFragen(javafx.stage.Window owner, String block, boolean nachNext) {
+        javafx.scene.control.Alert a = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
+        a.initOwner(owner);
+        a.setTitle(Tr.t("Messprotokoll löschen", "Delete measurement log"));
+        String richt = nachNext ? Tr.t("„Nächste“", "“Next”") : Tr.t("„Vorherige“", "“Previous”");
+        a.setHeaderText(Tr.t("Block ", "Block ") + block + Tr.t(", Fahrt nach ", ", travel to ") + richt);
+        a.setContentText(Tr.t("Alle Messungen dieses Blocks in dieser Richtung werden gelöscht, auch die gespeicherten "
+                + "Dateien im Ordner für Bremsmessungen. Das lässt sich nicht rückgängig machen.", "All measurements of "
+                + "this block in this direction are deleted, including the saved files in the folder for braking "
+                + "measurements. This cannot be undone."));
+        javafx.scene.control.ButtonType ja = new javafx.scene.control.ButtonType(Tr.t("Löschen", "Delete"),
+                javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        javafx.scene.control.ButtonType nein = new javafx.scene.control.ButtonType(Tr.t("Abbrechen", "Cancel"),
+                javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+        a.getButtonTypes().setAll(ja, nein);
+        Farben.anwenden(a);
+        if (a.showAndWait().orElse(nein) != ja) {
+            return false;
+        }
+        Bremsmessung.protokollLoeschen(block, nachNext ? 1 : 0);
+        return true;
+    }
+
+    /** Rechnung je Zugname (bei „Jeder Zug“ wechselt der Zug), einmal je Zug gerechnet. */
+    private final java.util.Map<String, java.util.Optional<Bremsweg.Fall>> fallJeZug = new java.util.HashMap<>();
+
+    /**
+     * Anwender 19.12.2026: Das berechnete Dreieck gilt für den Zug, der gemessen wurde (bei „Jeder Zug“ der
+     * eingefahrene), nicht für den Zug aus dem Blockfenster.
+     */
+    private Bremsweg.Fall fallFuer(Bremsmessung m) {
+        String z = lauf != null ? lauf.zug() : m == null ? null : m.zug;
+        if (z != null && zusatz.fallFuerZug() != null) {
+            Bremsweg.Fall f = fallJeZug.computeIfAbsent(z, n -> java.util.Optional.ofNullable(
+                    zusatz.fallFuerZug().apply(n))).orElse(null);
+            if (f != null) {
+                return f;
+            }
+        }
+        return zusatz.fall().get();
+    }
+
+    /** Erster Eintrag der Zugauswahl: jeder Zug, der in den Block einfährt (Anwender 19.12.2026). */
+    static final String JEDER = "\u2731 " + Tr.t("Jeder Zug (der erste, der einfährt)", "Any train (the first to enter)");
 
     static final String HOST = "xtcRechner";
     static final String PORT = "xtcPort";
@@ -69,9 +140,13 @@ final class MessDialog {
     private final Button abbrechen = Oberflaeche.farbe(new Button("■  " + Tr.t("Abbrechen", "Cancel")),
             Oberflaeche.ROSA);
     private XtcMessung lauf;
+    /** Bei „Jeder Zug“: je Zug eine wartende Aufzeichnung, bis einer einfährt. */
+    private final List<XtcMessung> wartende = new java.util.concurrent.CopyOnWriteArrayList<>();
     private Bremsmessung letzte;
     private final Zusatz zusatz;
     private final Button stoppKnopf = Oberflaeche.farbe(new Button(), Oberflaeche.GELB);
+    /** Anwender 19.12.2026: vorgeschlagene Reaktionsverzögerung der Lok übernehmen. */
+    private final Button reakKnopf = Oberflaeche.farbe(new Button(), Oberflaeche.GELB);
     /** Vorige gültige Messung, falls eine laufende abbricht (die laufende liegt live in der Ablage). */
     private Bremsmessung vorher;
     private volatile byte[] bildCache;
@@ -82,7 +157,7 @@ final class MessDialog {
 
     private MessDialog(Window owner, String block, double laenge, boolean nachNext, String zugVorschlag,
                        Runnable nachMessung, Zusatz zusatz) {
-        this.zusatz = zusatz == null ? new Zusatz(null, () -> null, null, null) : zusatz;
+        this.zusatz = zusatz == null ? new Zusatz(null, () -> null, null, null, List.of(), null, null) : zusatz;
         this.block = block;
         this.laenge = laenge;
         this.nachNext = nachNext;
@@ -97,11 +172,11 @@ final class MessDialog {
         titel.setFont(Font.font(null, FontWeight.BOLD, 14));
         Label anleitung = new Label(Tr.t("""
                 1. In iTrain XML TrainControl einschalten (Optionen → Voreinstellungen → Fernbedienung → XML TrainControl).
-                2. Zug wählen und „Messung über iTrain gestartet“ drücken – ab jetzt zeichnet das Programm auf.
+                2. „Messung über iTrain gestartet“ drücken – ab jetzt zeichnet das Programm auf. Mit „Jeder Zug“ gilt der erste Zug, der in den Block einfährt.
                 3. Den Zug mit iTrain in diesen Block fahren und dort halten lassen – über eine Route, ein Ziel oder von Hand von Block zu Block.
                 4. Danach nachmessen, wie weit die Zugspitze vor dem Blockende steht, und den Wert eintragen.""", """
                 1. Enable XML TrainControl in iTrain (Options → Preferences → Remote control → XML TrainControl).
-                2. Choose the train and press “Measurement started via iTrain” – from now on the program records.
+                2. Press “Measurement started via iTrain” – from now on the program records. With “Any train” the first train entering the block counts.
                 3. Let iTrain drive the train into this block and stop there – by a route, a destination or by hand from block to block.
                 4. Then measure how far the front of the train stands before the block end and enter the value."""));
         anleitung.setWrapText(true);
@@ -131,6 +206,8 @@ final class MessDialog {
             if (lauf != null) {
                 lauf.stoppe();
             }
+            wartende.forEach(XtcMessung::stoppe);
+            wartende.clear();
             abbrechen.setDisable(true);
             start.setDisable(false);
             meldung.setText(Tr.t("Abgebrochen.", "Cancelled."));
@@ -158,7 +235,10 @@ final class MessDialog {
         stoppKnopf.setOnAction(e -> stoppUebernehmen());
         stoppKnopf.setVisible(false);
         stoppKnopf.setManaged(false);
-        messBereich.getChildren().addAll(sollText, zeileMess, stoppKnopf);
+        reakKnopf.setOnAction(e -> reaktionUebernehmen());
+        reakKnopf.setVisible(false);
+        reakKnopf.setManaged(false);
+        messBereich.getChildren().addAll(sollText, zeileMess, stoppKnopf, reakKnopf);
         messBereich.setVisible(false);
         messBereich.setManaged(false);
 
@@ -187,17 +267,70 @@ final class MessDialog {
         stufenText.setFont(Font.font("Monospaced", 12));
         stufenText.setMinHeight(Region.USE_PREF_SIZE);
         HBox kopf = new HBox(16, new VBox(4, phaseText, stufenText), tempo);
-        VBox links = new VBox(10, titel, anleitung, zeileVerb, zeileZug, meldung, kopf, zoomBild, messBereich,
-                bewertung);
-        VBox.setVgrow(bewertung, Priority.ALWAYS);
-        HBox.setHgrow(links, Priority.ALWAYS);
+        // Anwender 19.12.2026: Diagramm und Textfeld wachsen mit dem Fenster (breiter/schmaler, Text nach unten länger);
+        // „Schließen“ links unter dem Textfeld, immer an derselben Stelle
+        javafx.scene.layout.Pane zoomRahmen = new javafx.scene.layout.Pane(zoomBild);
+        zoomRahmen.setMinWidth(320);
+        zoomRahmen.widthProperty().addListener((o, a, w) -> {
+            double b = Math.max(320, w.doubleValue());
+            double hoehe = Math.max(220, Math.min(640, b * 0.5));
+            zoomBild.setWidth(b);
+            zoomBild.setHeight(hoehe);
+            zoomRahmen.setPrefHeight(hoehe);
+            zoomRahmen.setMinHeight(hoehe);
+            kopfZeigen();
+        });
+        bewertung.setMinHeight(90);
         Button zu = Oberflaeche.farbe(new Button(Tr.t("Schließen", "Close")), Oberflaeche.ROSA);
         zu.setOnAction(e -> stage.close());
-        Region l = new Region();
-        HBox.setHgrow(l, Priority.ALWAYS);
-        VBox root = new VBox(10, new HBox(16, links, qrBox), new HBox(l, zu));
+        // Anwender 19.12.2026: Messprotokoll dieses Blocks und dieser Richtung löschen
+        Button loeschKnopf = Oberflaeche.farbe(new Button("\uD83D\uDDD1  " + Tr.t("Messprotokoll löschen",
+                "Delete measurement log")), Oberflaeche.ORANGE);
+        loeschKnopf.setOnAction(e -> {
+            if (lauf != null && lauf.stand() == XtcMessung.Stand.AUFZEICHNEN) {
+                return;
+            }
+            if (protokollLoeschenFragen(stage, block, nachNext)) {
+                // Anwender 19.12.2026: auch die gerade beendete Aufzeichnung nicht mehr anzeigen
+                if (lauf != null) {
+                    lauf.stoppe();
+                    lauf = null;
+                }
+                fallJeZug.clear();
+                letzte = null;
+                vorher = null;
+                sollText.setText("");
+                gemessenFeld.clear();
+                stoppKnopf.setVisible(false);
+                stoppKnopf.setManaged(false);
+                reakKnopf.setVisible(false);
+                reakKnopf.setManaged(false);
+                tempo.setText("");
+                meldung.setText(Tr.t("Messprotokoll gelöscht.", "Measurement log deleted."));
+                messBereich.setVisible(false);
+                messBereich.setManaged(false);
+                bewertung.clear();
+                kopfZeigen();
+                if (nachMessung != null) {
+                    nachMessung.run();
+                }
+            }
+        });
+        HBox unten = new HBox(10, zu, loeschKnopf);
+        // Anwender 19.12.2026: Abstand unter den Knöpfen
+        VBox.setMargin(unten, new Insets(6, 0, 14, 0));
+        VBox links = new VBox(10, titel, anleitung, zeileVerb, zeileZug, meldung, kopf, zoomRahmen, messBereich,
+                bewertung, unten);
+        VBox.setVgrow(bewertung, Priority.ALWAYS);
+        HBox.setHgrow(links, Priority.ALWAYS);
+        HBox inhalt = new HBox(16, links, qrBox);
+        VBox.setVgrow(inhalt, Priority.ALWAYS);
+        VBox root = new VBox(10, inhalt);
         root.setPadding(new Insets(12));
-        Scene sc = new Scene(new javafx.scene.control.ScrollPane(root), 900, 900);
+        javafx.scene.control.ScrollPane rollen = new javafx.scene.control.ScrollPane(root);
+        rollen.setFitToWidth(true);
+        rollen.setFitToHeight(true);
+        Scene sc = new Scene(rollen, 900, 900);
         Farben.anwenden(sc);
         Oberflaeche.pastellAlle(root);
         stage.setScene(sc);
@@ -205,6 +338,8 @@ final class MessDialog {
             if (lauf != null) {
                 lauf.stoppe();
             }
+            wartende.forEach(XtcMessung::stoppe);
+            wartende.clear();
             MessWeb.verbinden(() -> null, v -> { }, null, null, () -> { });
         });
         letzte = Bremsmessung.zu(block, nachNext ? 1 : 0);
@@ -275,7 +410,7 @@ final class MessDialog {
                 XtcMessung l = lauf;
                 Bremsmessung m = l != null && l.messung() != null ? l.messung() : letzte;
                 javafx.scene.canvas.Canvas c = new javafx.scene.canvas.Canvas(900, 520);
-                MessZoom.zeichnen(c.getGraphicsContext2D(), 900, 520, m, zusatz.fall().get(), laenge);
+                MessZoom.zeichnen(c.getGraphicsContext2D(), 900, 520, m, fallFuer(m), laenge, zusatz.melder());
                 f.complete(png(c.snapshot(null, null)));
             } catch (RuntimeException ex) {
                 f.complete(null);
@@ -305,6 +440,20 @@ final class MessDialog {
                 + Tr.t(" cm vorgemerkt – im Blockfenster „Änderungen übernehmen“, dann erneut fahren und messen",
                 " cm noted – press “Apply changes” in the block window, then drive and measure again"));
         stoppKnopf.setDisable(true);
+    }
+
+    /** Vorgeschlagene Reaktionsverzögerung in die Änderungen des Blockfensters übernehmen. */
+    private void reaktionUebernehmen() {
+        Bremsmessung b = letzte;
+        Double neu = b == null ? null : b.neueReaktionMs();
+        if (neu == null || b.lokName == null || zusatz.reaktionUebernehmen() == null) {
+            return;
+        }
+        zusatz.reaktionUebernehmen().accept(b.lokName, neu);
+        reakKnopf.setText("✔ " + Tr.t("Reaktionsverzögerung ", "Reaction delay ") + Math.round(neu)
+                + Tr.t(" ms vorgemerkt – im Blockfenster „Änderungen übernehmen“, dann speichern, neu laden und erneut "
+                + "messen", " ms noted – press “Apply changes” in the block window, then save, reload and measure again"));
+        reakKnopf.setDisable(true);
     }
 
     private static byte[] png(javafx.scene.image.WritableImage img) {
@@ -363,16 +512,17 @@ final class MessDialog {
                 verbindung.setStyle("-fx-text-fill: #2e7d32;");
                 String alt = zugBox.getValue();
                 String gemerkt = Einstellungen.get(ZUG, "");
-                zugBox.getItems().setAll(z);
-                // Anwender 17.12.2026: zuletzt gemessener Zug, sonst der Zug des Blockfensters, sonst der erste
-                if (alt != null && z.contains(alt)) {
+                List<String> mitJeder = new java.util.ArrayList<>();
+                mitJeder.add(JEDER);
+                mitJeder.addAll(z);
+                zugBox.getItems().setAll(mitJeder);
+                // Anwender 19.12.2026: Vorgabe „Jeder Zug“; ein zuletzt gewählter Zug bleibt gewählt
+                if (alt != null && mitJeder.contains(alt)) {
                     zugBox.setValue(alt);
                 } else if (z.contains(gemerkt)) {
                     zugBox.setValue(gemerkt);
-                } else if (vorschlag != null && z.contains(vorschlag)) {
-                    zugBox.setValue(vorschlag);
-                } else if (!z.isEmpty()) {
-                    zugBox.setValue(z.get(0));
+                } else {
+                    zugBox.setValue(JEDER);
                 }
                 start.setDisable(z.isEmpty());
             });
@@ -384,27 +534,67 @@ final class MessDialog {
         if (zug == null) {
             return;
         }
-        Einstellungen.set(ZUG, zug);
+        Einstellungen.set(ZUG, JEDER.equals(zug) ? "" : zug);
         if (lauf != null) {
             lauf.stoppe();
         }
+        wartende.forEach(XtcMessung::stoppe);
+        wartende.clear();
         messBereich.setVisible(false);
         messBereich.setManaged(false);
         bewertung.clear();
         vorher = Bremsmessung.zu(block, nachNext ? 1 : 0);
-        lauf = new XtcMessung(zug, block, nachNext, laenge, m -> Platform.runLater(() -> anzeigen(m)));
-        lauf.bahnsteig = zusatz.bahnsteig();
-        lauf.starte(host.getText(), portZahl());
+        if (JEDER.equals(zug)) {
+            // Je Zug eine eigene Verbindung (XML TrainControl nennt den Zug in den Änderungszeilen nicht); der
+            // erste, der in den Block einfährt, wird aufgezeichnet, die anderen werden beendet
+            lauf = null;
+            for (String z : zugBox.getItems()) {
+                if (JEDER.equals(z)) {
+                    continue;
+                }
+                XtcMessung x = new XtcMessung(z, block, nachNext, laenge, m -> Platform.runLater(() -> anzeigen(m)));
+                x.bahnsteig = zusatz.bahnsteig();
+                wartende.add(x);
+            }
+            wartende.forEach(x -> x.starte(host.getText(), portZahl()));
+            meldung.setText(Tr.t("Warte auf einen Zug, der in den Block ", "Waiting for a train entering block ")
+                    + block + Tr.t(" einfährt (", " (") + wartende.size() + Tr.t(" Züge beobachtet).",
+                    " trains watched)."));
+        } else {
+            lauf = new XtcMessung(zug, block, nachNext, laenge, m -> Platform.runLater(() -> anzeigen(m)));
+            lauf.bahnsteig = zusatz.bahnsteig();
+            lauf.starte(host.getText(), portZahl());
+        }
         start.setDisable(true);
         abbrechen.setDisable(false);
     }
 
     private void anzeigen(XtcMessung m) {
+        if (lauf == null && wartende.contains(m)) {
+            if (m.stand() == XtcMessung.Stand.WARTEN) {
+                return;
+            }
+            if (m.stand() == XtcMessung.Stand.AUFZEICHNEN) {
+                // Dieser Zug ist eingefahren: ihn aufzeichnen, die anderen beenden
+                lauf = m;
+                wartende.stream().filter(x -> x != m).forEach(XtcMessung::stoppe);
+                wartende.clear();
+            } else {
+                // Verbindung eines Zugs beendet, bevor er einfuhr
+                wartende.remove(m);
+                if (wartende.isEmpty()) {
+                    meldung.setText(m.meldung());
+                    start.setDisable(false);
+                    abbrechen.setDisable(true);
+                }
+                return;
+            }
+        }
         if (m != lauf) {
             return;
         }
         kopfZeigen();
-        meldung.setText(m.meldung());
+        meldung.setText(Tr.t("Zug ", "Train ") + m.zug() + ": " + m.meldung());
         tempo.setText(m.stand() == XtcMessung.Stand.AUFZEICHNEN ? Bremsmessung.z(m.ist()) + " km/h" : "");
         if (m.stand() == XtcMessung.Stand.AUFZEICHNEN && m.messung() != null) {
             // Treppe wächst live im Blockfenster und auf dem Handy (Blockfenster höchstens alle 300 ms neu)
@@ -422,6 +612,7 @@ final class MessDialog {
             if (b != null) {
                 letzte = b;
                 if (b.abbruch == null) {
+                    lokAngaben(b);
                     Bremsmessung.ablegen(b);
                     b.speichern();
                 } else if (vorher != null) {
@@ -443,12 +634,24 @@ final class MessDialog {
         XtcMessung l = lauf;
         Bremsmessung m = l != null && l.messung() != null ? l.messung() : letzte;
         MessZoom.zeichnen(zoomBild.getGraphicsContext2D(), zoomBild.getWidth(), zoomBild.getHeight(), m,
-                zusatz.fall().get(), laenge);
+                fallFuer(m), laenge, zusatz.melder());
+    }
+
+    /** Lok und Offset in Fahrtrichtung aus der Rechnung für den gemessenen Zug (für die Abhilfe). */
+    private void lokAngaben(Bremsmessung b) {
+        Bremsweg.Fall f = b == null ? null : fallFuer(b);
+        if (f != null) {
+            b.lokName = f.e().zug().lok().name();
+            b.lokOffset = f.e().offset();
+            b.lokReaktionMs = f.e().reaktionMs();
+            b.massstab = f.e().massstab();
+        }
     }
 
     private void bewertungZeigen() {
         kopfZeigen();
         Bremsmessung b = letzte;
+        lokAngaben(b);
         bewertung.setText(String.join("\n\n", b.bewertung()));
         if (b.abbruch == null && b.halt != null) {
             sollText.setText(b.haltText() + "\n" + Tr.t("iTrain rechnet: Die Zugspitze steht ", "iTrain calculates: "
@@ -462,6 +665,14 @@ final class MessDialog {
             }
             stoppKnopf.setVisible(zeigen);
             stoppKnopf.setManaged(zeigen);
+            Double reak = b.neueReaktionMs();
+            boolean reakZeigen = reak != null && b.lokName != null && zusatz.reaktionUebernehmen() != null;
+            if (reakZeigen && !reakKnopf.isDisabled()) {
+                reakKnopf.setText(Tr.t("Reaktionsverzögerung der Lok ", "Reaction delay of the loco ") + b.lokName
+                        + Tr.t(" übernehmen: ", " apply: ") + Math.round(reak) + " ms");
+            }
+            reakKnopf.setVisible(reakZeigen);
+            reakKnopf.setManaged(reakZeigen);
             messBereich.setVisible(true);
             messBereich.setManaged(true);
             if (b.gemessenVorEnde != null) {
@@ -476,8 +687,10 @@ final class MessDialog {
             return;
         }
         b.gemessenVorEnde = v;
+        lokAngaben(b);
         b.speichern();
         stoppKnopf.setDisable(false);
+        reakKnopf.setDisable(false);
         gemessenFeld.setText(Bremsmessung.z(v));
         bewertungZeigen();
         nachMessung.run();

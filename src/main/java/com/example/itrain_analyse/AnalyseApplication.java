@@ -139,6 +139,20 @@ public class AnalyseApplication extends Application {
     private HBox modusZeile;
     private Button kiStart;
 
+    /**
+     * Anwender 19.12.2026: Programm endet wirklich, auch wenn noch der Handy-Server der Bremsmessung läuft (dessen
+     * Thread hält die Java-Maschine sonst am Leben, „Beenden“ im Menü schloss nur die Fenster).
+     */
+    @Override
+    public void stop() {
+        try {
+            MessWeb.stoppe();
+        } catch (RuntimeException ex) {
+            // beim Beenden egal
+        }
+        System.exit(0);
+    }
+
     @Override
     public void start(Stage stage) {
         this.stage = stage;
