@@ -54,7 +54,12 @@ public final class Bremsweg {
     /** Lok mit den Werten der Trägheitssimulation. */
     public record Lok(String name, TreeMap<Integer, Double> profil, Double verzoegerungMs, int schritt,
                       double reaktionMs, double offsetVorn, double offsetHinten, boolean offsetEingetragen,
-                      Double limit, Double beschleunigungMs, int beschleunigungSchritt) {
+                      Double limit, Double beschleunigungMs, int beschleunigungSchritt, double reaktionRueckMs) {
+
+        /** Reaktionsverzögerung für die Fahrtrichtung der Lok (vorwärts = forward, rückwärts = backward). */
+        public double reaktion(boolean vorwaerts) {
+            return vorwaerts ? reaktionMs : reaktionRueckMs;
+        }
 
         public boolean rechenbar() {
             return profil.size() > 1 && verzoegerungMs != null && verzoegerungMs > 0;
@@ -695,8 +700,20 @@ public final class Bremsweg {
             verz = verz * 1000;
         }
         int schritt = dec == null ? 1 : (int) Math.max(1, zahl(dec.getAttribute("step"), 1));
+        // Reaktionsverzögerung: iTrain schreibt <delay forward backward/> oder bei gleichen Werten <delay value/>
+        // (Datei des Anwenders, 19.12.2026: BR 221_N mit value="1000" wurde als 0 ms gelesen)
         XmlNode d = l.findChild("delay");
-        double reak = d == null ? 0 : zahl(d.getAttribute("forward"), 0);
+        double reak = 0;
+        double reakRueck = 0;
+        if (d != null) {
+            double gleich = zahl(d.getAttribute("value"), 0);
+            reak = zahl(d.getAttribute("forward"), gleich);
+            reakRueck = zahl(d.getAttribute("backward"), d.getAttribute("forward") != null ? reak : gleich);
+            if ("s".equals(d.getAttribute("unit"))) {
+                reak *= 1000;
+                reakRueck *= 1000;
+            }
+        }
         // Offset der Rückmeldung (Lok > Rückmeldung): front = Fahrt vorwärts, rear = Fahrt rückwärts
         double off = 0;
         double offHinten = 0;
@@ -719,7 +736,7 @@ public final class Bremsweg {
         }
         int beschSchritt = acc == null ? 1 : (int) Math.max(1, zahl(acc.getAttribute("step"), 1));
         return new Lok(l.getAttribute("name"), profil, verz, schritt, reak, off, offHinten, o != null,
-                limit == null || limit <= 0 ? null : limit, besch, beschSchritt);
+                limit == null || limit <= 0 ? null : limit, besch, beschSchritt, reakRueck);
     }
 
     /**

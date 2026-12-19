@@ -153,4 +153,23 @@ class BremswegTest {
                 || BlockpruefungFenster.offsetText("L", 0, 1.5).startsWith("An offset of 0"));
         assertEquals("", BlockpruefungFenster.offsetText("L", 1.5, 1.5));
     }
+
+    /** Reaktionsverzögerung in beiden Schreibweisen von iTrain (Anwender 19.12.2026: value="1000" wurde 0 ms). */
+    @Test
+    void reaktionsverzoegerungAlleSchreibweisen(@TempDir Path dir) throws IOException {
+        String basis = tcd(200, -5, "brake=\"0.0\"", "6.0.4");
+        String alt = "<delay forward=\"300\" backward=\"300\" unit=\"ms\"/>";
+        assertTrue(basis.contains(alt));
+        Bremsweg.Lok a = rechne(dir, basis.replace(alt, "<delay value=\"1000\" unit=\"ms\"/>"))
+                .richtungen("H").get(0).schlechtester().e().zug().lok();
+        assertEquals(1000, a.reaktion(true), 0.01);
+        assertEquals(1000, a.reaktion(false), 0.01);
+        Bremsweg.Lok b = rechne(dir, basis.replace(alt, "<delay forward=\"400\" backward=\"100\" unit=\"ms\"/>"))
+                .richtungen("H").get(0).schlechtester().e().zug().lok();
+        assertEquals(400, b.reaktion(true), 0.01);
+        assertEquals(100, b.reaktion(false), 0.01);
+        Bremsweg.Lok c = rechne(dir, basis.replace(alt, "<delay value=\"0.5\" unit=\"s\"/>"))
+                .richtungen("H").get(0).schlechtester().e().zug().lok();
+        assertEquals(500, c.reaktion(true), 0.01);
+    }
 }

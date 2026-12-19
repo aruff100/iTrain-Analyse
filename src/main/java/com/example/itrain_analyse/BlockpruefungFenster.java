@@ -2225,7 +2225,9 @@ final class BlockpruefungFenster {
 
             // 4. Fahrzeugparameter
             Slider verz = slider(50, Math.max(2000, e0.verzMs()), e0.verzMs());
-            Slider reak = slider(0, Math.max(2000, e0.reaktionMs()), e0.reaktionMs());
+            // Reaktionsverzögerung je Fahrtrichtung der Lok (forward/backward in der Datei)
+            double reak0 = vorwaerts ? e0.reaktionMs() : e0.zug().lok().reaktion(false);
+            Slider reak = slider(0, Math.max(2000, Math.max(reak0, e0.zug().lok().reaktion(!vorwaerts))), reak0);
             Label lVerz = new Label();
             Label lReak = new Label();
             Label lBesch = info("");
@@ -2566,7 +2568,15 @@ final class BlockpruefungFenster {
             });
             dynamisch.setOnAction(e -> rechnen.run());
             weichenWahl.forEach(w -> w.auswahl.setOnAction(e -> rechnen.run()));
-            lokRichtung.setOnAction(e -> rechnen.run());
+            lokRichtung.setOnAction(e -> {
+                // Andere Fahrtrichtung: Reaktionsverzögerung dieser Richtung aus der Datei übernehmen, wenn sie abweicht
+                Bremsweg.Lok lkR = basis(rr, f0, zug.getValue()).e().zug().lok();
+                boolean vw = lokRichtung.getSelectionModel().getSelectedIndex() != 1;
+                if (Math.abs(lkR.reaktion(true) - lkR.reaktion(false)) > 0.5) {
+                    reak.setValue(lkR.reaktion(vw));
+                }
+                rechnen.run();
+            });
             for (Slider sl : List.of(bremse, stopp, grenz, v, vb, verz, reak)) {
                 sl.valueProperty().addListener((o, a, nw) -> rechnen.run());
             }
