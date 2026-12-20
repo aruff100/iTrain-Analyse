@@ -561,11 +561,6 @@ final class BlockpruefungFenster {
         javafx.scene.control.CheckBox routen = new javafx.scene.control.CheckBox(Tr.t("Routen mit einbeziehen",
                 "Include routes"));
         routen.setSelected(mitRouten);
-        javafx.scene.control.Tooltip.install(routen, new javafx.scene.control.Tooltip(Tr.t("An: Auch Fehler der "
-                + "Kurzprüfung über Routen (z. B. „Route durch Erlaubnis gesperrt“) umranden die Blöcke der Route rot. "
-                + "Aus: nur Fehler am Block selbst und ein zu kurzer Halt.", "On: errors of the quick check about routes "
-                + "(e.g. “Route blocked by permission”) also give the blocks of the route a red border. Off: only "
-                + "errors of the block itself and a stop that is too short.")));
         routen.setOnAction(e -> {
             mitRouten = routen.isSelected();
             Einstellungen.setBool(MIT_ROUTEN, mitRouten);
@@ -583,11 +578,17 @@ final class BlockpruefungFenster {
         Region luecke = new Region();
         HBox.setHgrow(luecke, Priority.ALWAYS);
         // Legende in zwei Zeilen, damit nichts abgeschnitten wird: Dreiecke je Richtung, Farben der Blöcke
+        // Anwender 20.12.2026: die Erklärungen erscheinen einzeln, wenn die Maus auf dem Symbol steht
+        HBox legOrange = legende(ANMERKUNG, Tr.t("Anmerkung: knapp oder stärker bremsen", "note: tight or harder braking"));
+        HBox legRot = legende(HINWEIS, Tr.t("Hinweis: Halt zu kurz", "warning: stop too short"));
+        javafx.scene.shape.Polygon pfeil = new javafx.scene.shape.Polygon(0, 0, 0, 12, 10, 6);
+        pfeil.setFill(Color.web("#4b5563"));
+        HBox legPfeil = new HBox(5, pfeil, new Label(Tr.t("Pfeile im Block", "arrows in the block")));
+        legPfeil.setAlignment(Pos.CENTER_LEFT);
+        HBox legGrau = legende(Color.web("#dcdcdc"), Tr.t("Drehscheibe, Schiebebühne", "turntable, transfer table"));
         javafx.scene.layout.FlowPane flaechen = new javafx.scene.layout.FlowPane(14, 4,
-                legende(OK, Tr.t("Bremsweg passt", "braking distance fits")),
-                legende(ANMERKUNG, Tr.t("Anmerkung: knapp oder stärker bremsen", "note: tight or harder braking")),
-                legende(HINWEIS, Tr.t("Hinweis: Halt zu kurz", "warning: stop too short")),
-                legende(null, Tr.t("nicht gerechnet", "not calculated")));
+                legende(OK, Tr.t("Bremsweg passt", "braking distance fits")), legOrange, legRot,
+                legende(null, Tr.t("nicht gerechnet", "not calculated")), legPfeil, legGrau);
         HBox.setHgrow(flaechen, Priority.ALWAYS);
         javafx.scene.control.ComboBox<String> zugBox = zugAuswahl(zugWahl);
         zugBox.setOnAction(e -> {
@@ -748,7 +749,14 @@ final class BlockpruefungFenster {
                 }
             }
         });
-        VBox root = new VBox(6, kopfZeile, anleitung, legende, kasten3d(farbenText), kasten3d(routenText),
+        // Anwender 20.12.2026: statt der Textfelder Erklärungen beim Zeigen mit der Maus
+        erklaerung(routen, routenText.getText());
+        String[] farbZeilen = farbenText.getText().split("\n");
+        erklaerung(legOrange, farbZeilen[0]);
+        erklaerung(legRot, farbZeilen[1]);
+        erklaerung(legPfeil, farbZeilen[2]);
+        erklaerung(legGrau, farbZeilen[3]);
+        VBox root = new VBox(6, kopfZeile, anleitung, legende,
                 klickHinweis, teilung, statusRahmen);
         VBox.setVgrow(teilung, Priority.ALWAYS);
         root.setPadding(new Insets(10));
@@ -836,6 +844,17 @@ final class BlockpruefungFenster {
         HBox h = new HBox(4, d, new Label(text));
         h.setAlignment(Pos.CENTER_LEFT);
         return h;
+    }
+
+    /** Erklärung als Tooltip: umbrochen, erscheint schnell und bleibt stehen, solange die Maus darauf ist. */
+    private static void erklaerung(javafx.scene.Node n, String text) {
+        javafx.scene.control.Tooltip t = new javafx.scene.control.Tooltip(text);
+        t.setWrapText(true);
+        t.setMaxWidth(460);
+        t.setShowDelay(javafx.util.Duration.millis(200));
+        t.setShowDuration(javafx.util.Duration.INDEFINITE);
+        t.setStyle("-fx-font-size: 12px;");
+        javafx.scene.control.Tooltip.install(n, t);
     }
 
     private static HBox legende(Color c, String text) {
