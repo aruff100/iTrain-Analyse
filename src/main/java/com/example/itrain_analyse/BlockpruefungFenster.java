@@ -2174,16 +2174,20 @@ final class BlockpruefungFenster {
             info.showAndWait();
             return;
         }
+        // Anwender 20.12.2026 (Uwe: „alle übertragen“): genau zeigen, welche Abschnitte und Objekte geschrieben werden;
+        // Änderungen an Vorblock oder Weiche betreffen auch Fahrten in andere Blöcke
+        String gruenNamen = String.join(", ", gruen.stream().map(x -> x.block).toList());
+        String objekte = String.join(", ", l.stream().map(TcdSchreiber.Aenderung::objekt).distinct().toList());
         int andere = anzahlUebernommen();
         javafx.scene.control.ButtonType ja = new javafx.scene.control.ButtonType(Tr.t("Ja", "Yes"),
                 javafx.scene.control.ButtonBar.ButtonData.YES);
         javafx.scene.control.ButtonType nein = new javafx.scene.control.ButtonType(Tr.t("Nein", "No"),
                 javafx.scene.control.ButtonBar.ButtonData.NO);
         javafx.scene.control.Alert frage = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION,
-                Tr.t(gruen.size() + " Blöcke, " + l.size() + " Änderungen in\n" + datei + "\n\nVorher wird eine "
-                + "Sicherung angelegt." + (andere == 0 ? "" : "\n\n" + andere + " andere übernommene Änderungen aus "
+                Tr.t(gruen.size() + " Blöcke, " + l.size() + " Änderungen in\n" + datei + "\n\nGrüne Abschnitte: "
+                + gruenNamen + "\nGeändert werden: " + objekte + "\n\nVorher wird eine Sicherung angelegt." + (andere == 0 ? "" : "\n\n" + andere + " andere übernommene Änderungen aus "
                 + "der Einzelprüfung werden dabei verworfen."), gruen.size() + " blocks, " + l.size() + " changes in\n"
-                + datei + "\n\nA backup is made first." + (andere == 0 ? "" : "\n\n" + andere + " other changes taken "
+                + datei + "\n\nGreen sections: " + gruenNamen + "\nChanged: " + objekte + "\n\nA backup is made first." + (andere == 0 ? "" : "\n\n" + andere + " other changes taken "
                 + "over in the single check are discarded.")), ja, nein);
         frage.initOwner(stage);
         frage.setTitle(Tr.t("Übernehmen", "Apply"));
@@ -2195,17 +2199,7 @@ final class BlockpruefungFenster {
         if (frage.showAndWait().orElse(nein) != ja) {
             return;
         }
-        if (itrainLaeuft()) {
-            javafx.scene.control.Alert lauf = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
-            lauf.initOwner(stage);
-            lauf.setHeaderText(Tr.t("iTrain läuft: nichts geschrieben", "iTrain is running: nothing written"));
-            lauf.setContentText(Tr.t("Solange iTrain läuft, schreibt das Programm nichts in die Datei. iTrain würde "
-                    + "die Änderungen beim nächsten Speichern überschreiben.\n\nBitte iTrain beenden (bei der Frage "
-                    + "nach dem Speichern „Nein“) und dann erneut „Übernehmen“ drücken. Die grünen Abschnitte bleiben "
-                    + "erhalten.", "While iTrain is running, the program writes nothing to the file. iTrain would "
-                    + "overwrite the changes the next time it saves.\n\nPlease close iTrain and then press “Apply” "
-                    + "again. The green sections are kept."));
-            lauf.showAndWait();
+        if (itrainLaeuftMelden(stage)) {
             return;
         }
         try {
@@ -2242,6 +2236,27 @@ final class BlockpruefungFenster {
                     + ex.getMessage());
             fehler.showAndWait();
         }
+    }
+
+    /**
+     * Läuft iTrain, Meldung zeigen und true liefern: dann wird nichts geschrieben (Uwe, 20.12.2026: über „Parameter in
+     * die iTrain-Datei schreiben“ ließ sich bei laufendem iTrain schreiben, bei „Übernehmen“ nicht).
+     */
+    private boolean itrainLaeuftMelden(Window owner) {
+        if (!itrainLaeuft()) {
+            return false;
+        }
+        javafx.scene.control.Alert lauf = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+        lauf.initOwner(owner);
+        lauf.setHeaderText(Tr.t("iTrain läuft: nichts geschrieben", "iTrain is running: nothing written"));
+        lauf.setContentText(Tr.t("Solange iTrain läuft, schreibt das Programm nichts in die Datei. iTrain würde "
+                + "die Änderungen beim nächsten Speichern überschreiben.\n\nBitte iTrain beenden (bei der Frage "
+                + "nach dem Speichern „Nein“) und dann erneut schreiben. Die Änderungen bleiben erhalten.",
+                "While iTrain is running, the program writes nothing to the file. iTrain would overwrite the "
+                + "changes the next time it saves.\n\nPlease close iTrain and then write again. The changes are "
+                + "kept."));
+        lauf.showAndWait();
+        return true;
     }
 
     /** Wert einer Geschwindigkeitsänderung zum Vergleichen; null (Freie Fahrt) = keine Grenze. */
@@ -2304,6 +2319,9 @@ final class BlockpruefungFenster {
                     + "writing yet. Click a block, set it in “What if” and press “Use changes for direction …”; this works "
                     + "for any number of blocks and both directions."));
             info.showAndWait();
+            return false;
+        }
+        if (itrainLaeuftMelden(stage)) {
             return false;
         }
         javafx.scene.control.Alert warnung = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING,
@@ -2389,6 +2407,9 @@ final class BlockpruefungFenster {
         Button abbruch = Oberflaeche.farbe(new Button(Tr.t("Abbrechen", "Cancel")), Oberflaeche.ROSA);
         abbruch.setOnAction(e -> st.close());
         jetzt.setOnAction(e -> {
+            if (itrainLaeuftMelden(st)) {
+                return;
+            }
             try {
                 java.nio.file.Path ordner = Einstellungen.arbeitsordner().resolve(Tr.t("Sicherungen", "Backups"));
                 if (!platzFuerSicherung(st, ordner)) {
