@@ -1016,6 +1016,15 @@ final class BlockpruefungFenster {
             Label zugLabel = new Label(Tr.t("Zug, der hier halten soll:", "Train that is to stop here:"));
             // Anwender 19.12.2026: Optionen des Blocks neben der Zugauswahl
             Label optionen = new Label(blockOptionenText());
+            if (b.optionen.contains("hidden")) {
+                // Ludwig, 20.12.2026: der Hinweis in der Zeile der Fahrtrichtung entfällt; Handbuch S. 112 als Tooltip
+                erklaerung(optionen, Tr.t("„Verborgen“: Laut Handbuch (S. 112) senkt iTrain in verborgenen Blöcken "
+                        + "die Massensimulation erheblich, damit Züge in Schattenbahnhöfen schneller anfahren und "
+                        + "bremsen. Die Rechnung hier berücksichtigt das nicht.", "“Hidden”: according to the manual "
+                        + "(p. 112) iTrain lowers the inertia simulation considerably in hidden blocks so that trains "
+                        + "in fiddle yards accelerate and brake faster. The calculation here does not take this into "
+                        + "account."));
+            }
             optionen.setWrapText(true);
             optionen.setStyle("-fx-font-size: 11px;");
             HBox zugZeile = new HBox(8, zugLabel, zugBox, optionen);
@@ -2654,6 +2663,10 @@ final class BlockpruefungFenster {
             }
             sb.append(i == 0 ? Tr.t("Fahrt nach „Nächste“", "Travel to “Next”") : Tr.t("Fahrt nach „Vorherige“",
                     "Travel to “Previous”")).append(": ").append(rechnung(f.aktuell[i])).append("\n");
+            String bs = bahnsteigSatz(f.aktuell[i]);
+            if (bs != null) {
+                sb.append("   ").append(bs).append("\n");
+            }
         }
         if (ergebnis(f.zug).richtungen(f.name).isEmpty()) {
             sb.append(Tr.t("Für diesen Block wurde kein Bremsweg gerechnet (keine Länge, kein Nachbar an der "
@@ -2728,6 +2741,22 @@ final class BlockpruefungFenster {
             z[en.getValue().art() == Vorpruefung.Art.FEHLER ? 0 : en.getValue().art() == Vorpruefung.Art.HINWEIS ? 1 : 2]++;
         }
         return z;
+    }
+
+    /**
+     * Ludwig, 20.12.2026: Bahnsteig vorhanden, der gewählte Zug richtet sich aber nicht aus – sagen, warum er an der
+     * Stopp-Position hält und wie man den Halt am Bahnsteig sieht (Handbuch S. 55, S. 121).
+     */
+    static String bahnsteigSatz(Bremsweg.Fall f) {
+        Bremsweg.Bahnsteig bs = f.e().bahnsteig();
+        Bremsweg.Zug z = f.e().zug();
+        if (bs == null || bs.laenge() <= 0 || z == null || z.amBahnsteig()) {
+            return null;
+        }
+        return Tr.t(z.name() + " hält an der Stopp-Position (Zuggattung ohne „Zug am Bahnsteig ausrichten“). Züge "
+                + "mit dieser Option halten am Bahnsteig; dafür oben einen solchen Zug wählen.", z.name() + " stops at "
+                + "the stop position (train type without “Align train at platform”). Trains with this option stop "
+                + "at the platform; choose such a train at the top.");
     }
 
     /** Schwere eines Falls: 0 passt, 1 Anmerkung Trägheit, 2 Anmerkung Halt knapp, 3 Hinweis Halt zu kurz. */
@@ -3608,7 +3637,7 @@ final class BlockpruefungFenster {
                 : b.vorblock() == null ? b.vQuelle() : Tr.tr("„Halt erwarten“ in {0}", b.vorblock());
         Bremsweg.Eingabe n = new Bremsweg.Eingabe(b.block(), b.nachNext(), b.laenge(), b.ein(), neuBremse,
                 neuStopp, ein, quelle, b.vorblock(), vbW, b.letzterMelder(), b.zug(),
-                verzW, schrittW, reakW, off, b.massstab(), grenzW, b.bahnsteig());
+                verzW, schrittW, reakW, off, b.massstab(), grenzW, b.bahnsteig(), b.melderAnfaenge());
         return Bremsweg.rechne(n, b.zug().routenBloecke().contains(b.block()));
     }
 

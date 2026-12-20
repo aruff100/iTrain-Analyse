@@ -178,7 +178,33 @@ public final class Bremsweg {
     public record Eingabe(String block, boolean nachNext, double laenge, double ein, Double bremse, Double stopp,
                           double v, String vQuelle, String vorblock, double vb, double letzterMelder, Zug zug,
                           double verzMs, int schritt, double reaktionMs, double offset, double massstab,
-                          double grenz, Bahnsteig bahnsteig) {
+                          double grenz, Bahnsteig bahnsteig, double[] melderAnfaenge) {
+
+        public Eingabe(String block, boolean nachNext, double laenge, double ein, Double bremse, Double stopp,
+                       double v, String vQuelle, String vorblock, double vb, double letzterMelder, Zug zug,
+                       double verzMs, int schritt, double reaktionMs, double offset, double massstab,
+                       double grenz, Bahnsteig bahnsteig) {
+            this(block, nachNext, laenge, ein, bremse, stopp, v, vQuelle, vorblock, vb, letzterMelder, zug, verzMs,
+                    schritt, reaktionMs, offset, massstab, grenz, bahnsteig, null);
+        }
+
+        /**
+         * Letzter Melder, dessen Anfang (ab Einfahrt in Fahrtrichtung) vor {@code pos} liegt; -1 = keiner außer der
+         * Einfahrt. Ludwig, 20.12.2026: iTrain schätzt die Position ab dem letzten belegten Melder vor dem Halt, nicht
+         * ab dem letzten Melder im Block (Hbf5: Hbf5c bei 240 cm statt Hbf5n bei 392 cm hinter dem Halt).
+         */
+        public double letzterVor(double pos) {
+            if (melderAnfaenge == null) {
+                return letzterMelder >= 0 && letzterMelder < pos ? letzterMelder : -1;
+            }
+            double best = -1;
+            for (double a : melderAnfaenge) {
+                if (a > ein + 0.05 && a < pos - 0.05 && a > best) {
+                    best = a;
+                }
+            }
+            return best;
+        }
 
         public Eingabe(String block, boolean nachNext, double laenge, double ein, Double bremse, Double stopp,
                        double v, String vQuelle, String vorblock, double vb, double letzterMelder, Zug zug,
@@ -197,12 +223,12 @@ public final class Bremsweg {
 
         public Eingabe mit(Double bremse, Double stopp, double v, double verzMs, double reaktionMs) {
             return new Eingabe(block, nachNext, laenge, ein, bremse, stopp, v, vQuelle, vorblock, vb, letzterMelder,
-                    zug, verzMs, schritt, reaktionMs, offset, massstab, grenz, bahnsteig);
+                    zug, verzMs, schritt, reaktionMs, offset, massstab, grenz, bahnsteig, melderAnfaenge);
         }
 
         public Eingabe mitZug(Zug z, double neuV, double neuVerz, int neuSchritt, double neuReak, double neuOff) {
             return new Eingabe(block, nachNext, laenge, ein, bremse, stopp, neuV, vQuelle, vorblock, vb,
-                    letzterMelder, z, neuVerz, neuSchritt, neuReak, neuOff, massstab, grenz, bahnsteig);
+                    letzterMelder, z, neuVerz, neuSchritt, neuReak, neuOff, massstab, grenz, bahnsteig, melderAnfaenge);
         }
     }
 
@@ -566,6 +592,11 @@ public final class Bremsweg {
                 Double stopp = p == null ? null : p[2];
                 double ein = 0;
                 double letzter = -1;
+                double[] anfaenge = new double[b.melderListe.size()];
+                for (int mi = 0; mi < b.melderListe.size(); mi++) {
+                    Melder m = b.melderListe.get(mi);
+                    anfaenge[mi] = nachNext ? m.position() : Math.max(0, b.laenge - m.bis());
+                }
                 if (!b.melderListe.isEmpty()) {
                     double minPos = Double.MAX_VALUE;
                     double maxPos = 0;
@@ -596,7 +627,7 @@ public final class Bremsweg {
                             ve < v - 1e-6 ? Tr.tr("Höchstgeschwindigkeit des Zuges") : quelle, vorblock, vb, letzter,
                             z, z.lok().verzoegerungMs(), z.lok().schritt(), z.lok().reaktionMs(), z.lok().offsetVorn(),
                             massstab, p == null || p[0] == null ? 0 : Math.max(0, p[0]),
-                            bahnsteig(blockKnoten.get(b.name), nachNext));
+                            bahnsteig(blockKnoten.get(b.name), nachNext), b.melderListe.size() > 1 ? anfaenge : null);
                     faelle.add(rechne(e, zugName == null ? ausRouten : z.routenBloecke().contains(b.name)));
                 }
                 if (!faelle.isEmpty()) {
@@ -656,7 +687,8 @@ public final class Bremsweg {
         double wegVb = lok.bremsweg(vb, ms, e.verzMs(), e.schritt());
         double reakVb = vb / 3.6 * 100 / ms * e.reaktionMs() / 1000;
         double bedarfStopp = wegVb + reakVb + e.offset();
-        Double platzLetzter = e.letzterMelder() >= 0 && e.letzterMelder() < st ? st - e.letzterMelder() : null;
+        double lm = e.letzterVor(st);
+        Double platzLetzter = lm >= 0 ? st - lm : null;
         boolean letzterZuKurz = platzLetzter != null && bedarfStopp > platzLetzter;
         Vorpruefung.Art art = null;
         Grund grund = null;
@@ -690,7 +722,8 @@ public final class Bremsweg {
         // Toleranz hält der Zug irgendwo zwischen Stopp − d und Stopp + d. Ragt das über das Blockende oder ist keine
         // Stopp-Position gesetzt (Halt am Blockende), besteht Durchrutschgefahr.
         double stW = Math.min(st, grenzPos);
-        double korrektur = e.letzterMelder() >= 0 && e.letzterMelder() < stW ? e.letzterMelder() : Math.min(e.ein(), stW);
+        double lmW = e.letzterVor(stW);
+        double korrektur = lmW >= 0 ? lmW : Math.min(e.ein(), stW);
         double th = toleranzHalt();
         double durch = th * Math.max(0, stW - korrektur);
         double ueber = Math.max(0, stW + durch - l);

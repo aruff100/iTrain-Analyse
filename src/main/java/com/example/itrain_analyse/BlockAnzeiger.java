@@ -572,16 +572,11 @@ public final class BlockAnzeiger {
             hinweis = Tr.tr("Nur Ausfahrt (Stumpfgleis): Bremsweg ohne Bedeutung; Stopp-Position und Grenzzeichen gelten "
                     + "(z. B. Halt vor rotem Signal).");
         }
-        // Anwender 17.12.2026: Blockoptionen „nicht halten“ und „Versteckt“
+        // Anwender 17.12.2026: Blockoption „nicht halten“ (Hinweis „Verborgen“ entfällt, Ludwig 20.12.2026)
         if (b.keinHalt[s]) {
             hinweis = Tr.t("Halten in dieser Richtung nicht erlaubt (Blockoption): kein Halt, Bremsweg und "
                     + "Stopp-Position ohne Bedeutung.", "Stopping not allowed in this direction (block option): no stop, "
                     + "braking distance and stop position do not apply.");
-        } else if (b.optionen.contains("hidden")) {
-            // Anwender 17.12.2026: an Andres Anlage (iTrain 6.0.5) ohne messbare Wirkung auf Anfahren und Bremsen
-            hinweis += "  " + Tr.t("Versteckt: laut Handbuch senkt iTrain hier die Massesimulation; ob das wirkt, "
-                    + "auf der Anlage nachmessen.", "Hidden: according to the manual iTrain lowers the inertia simulation "
-                    + "here; measure on the layout whether it has an effect.");
         }
         g.setFill(schrift);
         g.setTextAlign(TextAlignment.LEFT);
