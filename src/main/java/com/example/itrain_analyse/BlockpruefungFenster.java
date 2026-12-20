@@ -2023,6 +2023,9 @@ final class BlockpruefungFenster {
             gewaehlt = a.block;
             ansichten.forEach(BlockplanAnsicht::neuZeichnen);
         });
+        // a.knoten erst hier setzen: abschnittFarbe braucht ihn (vorher NullPointerException, Anwender 20.12.2026:
+        // „Empfehlungen macht gar nichts“)
+        a.knoten = v;
         abschnittFarbe(a);
         return hellesFeld(v);
     }
