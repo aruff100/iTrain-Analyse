@@ -112,6 +112,33 @@ public final class BlockplanAnsicht {
             }
         });
         neuZeichnen();
+        // Anwender 20.12.2026: beim Öffnen den ganzen Gleisplan eingepasst zeigen (einmal, sobald der Bereich
+        // seine Größe hat; jeder Reiter für sich)
+        scroll.viewportBoundsProperty().addListener(new javafx.beans.value.ChangeListener<>() {
+            @Override
+            public void changed(javafx.beans.value.ObservableValue<? extends javafx.geometry.Bounds> o,
+                                javafx.geometry.Bounds a, javafx.geometry.Bounds b) {
+                if (b.getWidth() > 20 && b.getHeight() > 20) {
+                    scroll.viewportBoundsProperty().removeListener(this);
+                    einpassen();
+                }
+            }
+        });
+    }
+
+    /** Zoom so, dass der ganze Gleisplan in den sichtbaren Bereich passt (Anwender 20.12.2026). */
+    public void einpassen() {
+        javafx.geometry.Bounds v = scroll.getViewportBounds();
+        double w = flaeche.getPrefWidth();
+        double h = flaeche.getPrefHeight();
+        if (v == null || v.getWidth() <= 0 || v.getHeight() <= 0 || w <= 0 || h <= 0) {
+            return;
+        }
+        double z = Math.max(0.1, Math.min(3.0, Math.min(v.getWidth() / w, v.getHeight() / h) * 0.98));
+        scale.setX(z);
+        scale.setY(z);
+        scroll.setHvalue(0);
+        scroll.setVvalue(0);
     }
 
     public Node getView() {
@@ -119,7 +146,7 @@ public final class BlockplanAnsicht {
     }
 
     public void zoom(double faktor) {
-        double z = Math.max(0.3, Math.min(3.0, scale.getX() * faktor));
+        double z = Math.max(0.1, Math.min(3.0, scale.getX() * faktor));
         scale.setX(z);
         scale.setY(z);
     }

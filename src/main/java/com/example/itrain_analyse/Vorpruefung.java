@@ -2118,13 +2118,13 @@ public final class Vorpruefung {
                             + "mit der Bremsverzögerung der Lok anzuhalten (dazu Reaktionsverzögerung und "
                             + "Rückmeldungs-Offset). Der Zug hält dann zu spät. Gerechnet mit dem Geschwindigkeitsprofil "
                             + "der Hauptlok und dem Maßstab 1:" + zahl(e.massstab()) + ", Toleranz 20 %; je Block und "
-                            + "Richtung der ungünstigste Zug. Die Visuelle Blockprüfung zeigt jeden Block mit Reglern.",
+                            + "Richtung der ungünstigste Zug. Die Blockprüfung zeigt jeden Block mit Reglern.",
                             "From the start of braking to the stop position the space is not sufficient to stop from "
                                     + "the brake speed with the deceleration of the locomotive (plus reaction delay "
                                     + "and feedback offset). The train then stops too late. Calculated with the speed "
                                     + "profile of the main locomotive and scale 1:" + zahl(e.massstab())
                                     + ", tolerance 20 %; per block and direction the least favourable train. The "
-                                    + "visual block check shows each block with sliders."),
+                                    + "block check shows each block with sliders."),
                     "S. 48–49, S. 116–118, S. 122; Forum (Ludwig, Xander)", true, new Tabelle(kopf, stopp));
         }
         if (!traeg.isEmpty()) {

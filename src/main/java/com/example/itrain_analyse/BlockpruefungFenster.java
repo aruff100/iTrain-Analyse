@@ -538,6 +538,11 @@ final class BlockpruefungFenster {
         plus.setOnAction(e -> ansichten.forEach(a -> a.zoom(1.2)));
         Button minus = Oberflaeche.farbe(new Button("−"), Oberflaeche.BLAU);
         minus.setOnAction(e -> ansichten.forEach(a -> a.zoom(1 / 1.2)));
+        // Anwender 20.12.2026: ganzen Gleisplan einpassen (geschieht auch beim Öffnen)
+        Button einpassen = Oberflaeche.farbe(new Button("⤢"), Oberflaeche.BLAU);
+        einpassen.setOnAction(e -> ansichten.forEach(BlockplanAnsicht::einpassen));
+        javafx.scene.control.Tooltip.install(einpassen, new javafx.scene.control.Tooltip(Tr.t("Gleisplan einpassen",
+                "Fit track plan")));
         Label anleitung = new Label();
         Runnable anleitungText = () -> anleitung.setText(Tr.t("Block anklicken: Der Block öffnet sich in einem eigenen "
                 + "Fenster. Mehrere Blöcke lassen sich nebeneinander öffnen. Das Dreieck an jedem Blockende zeigt die "
@@ -593,13 +598,17 @@ final class BlockpruefungFenster {
             status(Tr.t("Gerechnet für: ", "Calculated for: ") + (zugWahl == null ? Tr.t("ungünstigsten Zug je Block",
                     "least favourable train per block") : zugWahl) + "  –  " + defekt.size() + Tr.t(" Blöcke rot",
                     " blocks red"));
+            // Anwender 20.12.2026: offene Empfehlungsliste für den neu gewählten Zug neu rechnen
+            if (empfModus != null) {
+                empfehlungenRechnen(empfModus);
+            }
         });
         javafx.scene.control.Tooltip.install(zugBox, new javafx.scene.control.Tooltip(Tr.t("Zug, für den Bremsweg und "
                 + "Halt in allen Blöcken gerechnet werden. Ein langsamer Zug passt in mehr Blöcke als ein schneller.",
                 "Train for which braking distance and stop are calculated in all blocks. A slow train fits into more "
                 + "blocks than a fast one.")));
         Label zugLabel = new Label(Tr.t("Zug:", "Train:"));
-        HBox zeile1 = new HBox(14, rotLegende, luecke, zugLabel, zugBox, routen, minus, plus);
+        HBox zeile1 = new HBox(14, rotLegende, luecke, zugLabel, zugBox, routen, minus, plus, einpassen);
         zeile1.setAlignment(Pos.CENTER_LEFT);
         Label routenText = new Label(Tr.t("„Routen mit einbeziehen“: Die Kurzprüfung findet auch Fehler in Routen, "
                 + "z. B. „Route durch Erlaubnis gesperrt“ oder „Route nicht durchführbar“. Ein solcher Fehler betrifft "
@@ -639,8 +648,8 @@ final class BlockpruefungFenster {
         farbenText.setMinHeight(Region.USE_PREF_SIZE);
         farbenText.setStyle("-fx-font-size: 11px;");
         // Anwender 16.12.2026: „Zurück zur visuellen Blockprüfung“ statt „Fertig“
-        Button schliessen = Oberflaeche.farbe(new Button("←  " + Tr.t("Zurück zur visuellen Blockprüfung",
-                "Back to the visual block check")), Oberflaeche.ROSA);
+        Button schliessen = Oberflaeche.farbe(new Button("←  " + Tr.t("Zurück zur Blockprüfung",
+                "Back to the block check")), Oberflaeche.ROSA);
         schliessen.setOnAction(e -> {
             if (schliessenErlaubt()) {
                 stage.close();
@@ -709,13 +718,14 @@ final class BlockpruefungFenster {
         aenderungsListe.setWrapText(true);
         aenderungsListe.setStyle("-fx-font-size: 11px;");
         aenderungsListe.setMinWidth(120);
-        Label aenderungsTitel = new Label(Tr.t("Änderungen zum Schreiben", "Changes to write"));
+        aenderungsTitel.setText(Tr.t("Änderungen zum Schreiben", "Changes to write"));
         aenderungsTitel.setFont(Font.font(null, FontWeight.BOLD, 12));
-        VBox links = new VBox(4, aenderungsTitel, aenderungsListe);
+        links = new VBox(4, aenderungsTitel, aenderungsListe);
         VBox.setVgrow(aenderungsListe, Priority.ALWAYS);
         links.setMinWidth(120);
-        // Anwender 19.12.2026: rechts neben dem Gleisbild die globalen Geschwindigkeiten der Anlage zum Ändern
-        VBox rechts = globaleGeschwindigkeiten();
+        // Anwender 19.12.2026: rechts neben dem Gleisbild die globalen Geschwindigkeiten der Anlage zum Ändern;
+        // Anwender 20.12.2026: darüber die Knöpfe Empfehlungen, Nur Rote ändern, Einzelprüfung
+        VBox rechts = new VBox(6, empfehlungsKnoepfe(), Oberflaeche.linie3d(), globaleGeschwindigkeiten());
         javafx.scene.control.SplitPane teilung = new javafx.scene.control.SplitPane(links, tabs, rechts);
         javafx.scene.control.SplitPane.setResizableWithParent(links, false);
         javafx.scene.control.SplitPane.setResizableWithParent(rechts, false);
@@ -1711,6 +1721,450 @@ final class BlockpruefungFenster {
         }
     }
 
+    // ---------------------------------------------------------------------------------------------------------------
+    // Empfehlungen für alle Blöcke (Anwender 20.12.2026): drei Knöpfe rechts neben dem Gleisplan. „Empfehlungen“
+    // rechnet jeden Block wie „Empfehlungen“ im „Was wäre wenn“, „Nur Rote ändern“ nur die roten Blöcke,
+    // „Einzelprüfung“ ist der bisherige Ablauf über die Blockfenster. Links steht je Block ein Abschnitt, der Anwender
+    // bestätigt ihn mit einem Klick (hellgrün); „Übernehmen“ schreibt nur die grünen Abschnitte.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /** Empfehlung einer Fahrtrichtung. */
+    private record EmpfRichtung(boolean nachNext, Bremsweg.Fall alt, Bremsweg.Fall neu, String aenderungen,
+                                List<TcdSchreiber.Aenderung> l, List<String> vonHand) {
+    }
+
+    /** Ein Abschnitt der Liste: ein Block mit seinen Fahrtrichtungen. */
+    private static final class EmpfAbschnitt {
+        final String block;
+        final List<EmpfRichtung> richtungen;
+        boolean bestaetigt;
+        VBox knoten;
+        int nr;
+
+        EmpfAbschnitt(String block, List<EmpfRichtung> richtungen) {
+            this.block = block;
+            this.richtungen = richtungen;
+        }
+    }
+
+    private static final String EMPF_WEISS = "#ffffff";
+    private static final String EMPF_HELLBLAU = "#e3f0fb";
+    private static final String EMPF_HELLGRUEN = "#cdeccf";
+
+    private VBox links;
+    private final Label aenderungsTitel = new Label();
+    private final List<EmpfAbschnitt> empfAbschnitte = new ArrayList<>();
+    private Button empfUebernehmen;
+    /** Angezeigte Liste: null = Einzelprüfung, false = Empfehlungen, true = Nur Rote ändern. */
+    private Boolean empfModus;
+
+    /** Rechnung der Datei ohne übernommene Änderungen für den gewählten Zug (null = ungünstigster Zug je Block). */
+    private Bremsweg.Ergebnis ergebnisDatei() {
+        if (zugWahl == null || wurzel == null) {
+            return ergAlle;
+        }
+        return ergJeZug.computeIfAbsent(zugWahl, z -> Bremsweg.analysiere(wurzel, z));
+    }
+
+    /** Knöpfe rechts oben neben dem Gleisplan. */
+    private VBox empfehlungsKnoepfe() {
+        Label titel = new Label(Tr.t("Blöcke einstellen", "Set up blocks"));
+        titel.setFont(Font.font(null, FontWeight.BOLD, 12));
+        Button alle = Oberflaeche.farbe(new Button("★  " + Tr.t("Empfehlungen", "Recommendations")),
+                Oberflaeche.GRUEN);
+        Button rote = Oberflaeche.farbe(new Button("●  " + Tr.t("Nur Rote ändern", "Change red only")),
+                Oberflaeche.ROSA);
+        Button einzeln = Oberflaeche.farbe(new Button("▦  " + Tr.t("Einzelprüfung", "Single check")),
+                Oberflaeche.BLAU);
+        for (Button b : List.of(alle, rote, einzeln)) {
+            b.setMaxWidth(Double.MAX_VALUE);
+            b.setFont(Font.font(null, FontWeight.BOLD, 12));
+        }
+        alle.setOnAction(e -> empfehlungenRechnen(false));
+        rote.setOnAction(e -> empfehlungenRechnen(true));
+        einzeln.setOnAction(e -> einzelpruefung());
+        javafx.scene.control.Tooltip.install(alle, new javafx.scene.control.Tooltip(Tr.t("Rechnet alle Blöcke und "
+                + "schlägt Bremsposition, Stopp-Position und Geschwindigkeiten (Block, Vorblock, Weiche) vor.",
+                "Calculates all blocks and proposes brake position, stop position and speeds (block, previous "
+                + "block, turnout).")));
+        javafx.scene.control.Tooltip.install(rote, new javafx.scene.control.Tooltip(Tr.t("Wie „Empfehlungen“, aber "
+                + "nur für rote Blöcke; grüne und orange Blöcke bleiben unverändert.", "Like “Recommendations”, but "
+                + "only for red blocks; green and orange blocks stay unchanged.")));
+        javafx.scene.control.Tooltip.install(einzeln, new javafx.scene.control.Tooltip(Tr.t("Jeden Block einzeln "
+                + "über das Blockfenster und „Was wäre wenn“ einstellen.", "Set up each block individually via the "
+                + "block window and “What if”.")));
+        VBox v = new VBox(6, titel, alle, rote, einzeln);
+        v.setPadding(new Insets(4, 6, 4, 6));
+        return v;
+    }
+
+    /** „Einzelprüfung“: zurück zur Liste der übernommenen Änderungen und zum Klick auf einen Block. */
+    private void einzelpruefung() {
+        empfModus = null;
+        empfAbschnitte.clear();
+        listeNormal();
+        if (klickHinweis != null) {
+            klickHinweis.setVisible(true);
+            klickHinweis.setManaged(true);
+        }
+        status(Tr.t("Einzelprüfung: Block anklicken, im Blockfenster „Was wäre wenn“ öffnen.", "Single check: "
+                + "click a block, open “What if” in the block window."));
+    }
+
+    /** Linke Spalte mit der Liste der übernommenen Änderungen (bisherige Ansicht). */
+    private void listeNormal() {
+        if (links == null) {
+            return;
+        }
+        aenderungsTitel.setText(Tr.t("Änderungen zum Schreiben", "Changes to write"));
+        links.getChildren().setAll(aenderungsTitel, aenderungsListe);
+        VBox.setVgrow(aenderungsListe, Priority.ALWAYS);
+        aenderungsListeFuellen();
+    }
+
+    /** Rechnet die Empfehlungen und zeigt sie links als Liste; {@code nurRote}: nur rote Blöcke. */
+    private void empfehlungenRechnen(boolean nurRote) {
+        empfModus = nurRote;
+        Bremsweg.Ergebnis eo = ergebnisDatei();
+        List<String> namen = new ArrayList<>(eo.bloecke().keySet());
+        namen.sort(String.CASE_INSENSITIVE_ORDER);
+        empfAbschnitte.clear();
+        int rot = 0;
+        for (String name : namen) {
+            Block b = eo.plan().block(name);
+            if (b == null || "turnout".equals(b.typ) || BlockplanAnsicht.unveraenderlich(b)) {
+                continue;
+            }
+            Vorpruefung.Art art = eo.art(name);
+            boolean istRot = art == Vorpruefung.Art.HINWEIS || art == Vorpruefung.Art.FEHLER;
+            if (istRot) {
+                rot++;
+            }
+            if (nurRote && !istRot) {
+                continue;
+            }
+            List<EmpfRichtung> rl = new ArrayList<>();
+            for (Bremsweg.Richtung rr : eo.richtungen(name)) {
+                Bremsweg.Fall f0 = rr.schlechtester();
+                int s = rr.nachNext() ? 1 : 0;
+                // Richtungen, die schon passen, bleiben unverändert (auch bei „Empfehlungen“)
+                if (f0 == null || b.keinHalt[s] || schwere(f0) == 0) {
+                    continue;
+                }
+                try {
+                    rl.add(empfehlungFuer(eo, b, rr.nachNext(), f0));
+                } catch (RuntimeException ex) {
+                    // Block nicht rechenbar: ohne Abschnitt weiter
+                }
+            }
+            if (!rl.isEmpty()) {
+                empfAbschnitte.add(new EmpfAbschnitt(name, rl));
+            }
+        }
+        empfehlungsListeZeigen(nurRote);
+        status((nurRote ? Tr.t("Nur Rote ändern: ", "Change red only: ") : Tr.t("Empfehlungen: ", "Recommendations: "))
+                + empfAbschnitte.size() + Tr.t(" Blöcke zum Prüfen", " blocks to check") + (nurRote ? " (" + rot
+                + Tr.t(" rot)", " red)") : ""));
+    }
+
+    /** Empfehlung für einen Block und eine Fahrtrichtung, wie „Empfehlungen“ im „Was wäre wenn“. */
+    private EmpfRichtung empfehlungFuer(Bremsweg.Ergebnis eo, Block b, boolean nachNext, Bremsweg.Fall f0) {
+        Bremsweg.Eingabe e0 = f0.e();
+        int s = nachNext ? 1 : 0;
+        Blockplan.Seite einfahrt = nachNext ? Blockplan.Seite.PREV : Blockplan.Seite.NEXT;
+        String vorblock = e0.vorblock();
+        Blockplan.Endpunkt vorEnde = vorblock == null ? null : eo.plan().nachbarn(new Blockplan.Endpunkt(b.name,
+                einfahrt)).stream().filter(x -> x.block().equals(vorblock)).findFirst().orElse(null);
+        double vorHe = vorEnde == null ? e0.v() : eo.tempo(vorblock, vorEnde.seite(), "expected-stop");
+        List<Bremsweg.WeichenAngabe> weg = vorEnde == null ? List.of() : eo.weichenAufWeg(b.name, einfahrt, vorEnde);
+        double ermaessigt = vorEnde == null ? 0 : eo.ermaessigt(vorEnde);
+        String vorSignal = null;
+        if (vorEnde != null) {
+            XmlNode vk = eo.blockKnoten().get(vorblock);
+            XmlNode vs = vk == null ? null : vk.findChild(vorEnde.seite().xml);
+            XmlNode sg = vs == null ? null : vs.findChild("signal");
+            vorSignal = sg == null || sg.getAttribute("name") == null ? "" : sg.getAttribute("name");
+        }
+        List<WeichenWahl> weichenWahl = new ArrayList<>();
+        for (Bremsweg.WeichenAngabe w : weg) {
+            if (w.zustand() != null) {
+                weichenWahl.add(new WeichenWahl(w, ermaessigt, false));
+            }
+        }
+        double l = e0.laenge();
+        double stoppVor = e0.stopp() == null || e0.stopp() == 0 ? 0 : e0.stopp() < 0 ? -e0.stopp() : l - e0.stopp();
+        stoppVor = Math.max(0, Math.min(Math.max(1, l), stoppVor));
+        Double[] pos = b.positionen[s];
+        double grenzDatei = pos == null || pos[0] == null ? 0 : pos[0];
+        double vAlt = Math.max(5, vorHe);
+        double vbAlt = Math.max(5, e0.vb());
+        double off = e0.zug().lok().offsetVorn();
+        EmpfProbe p = (st, vv, vbb, w) -> probeRechnen(e0, off, false, 0, st, vv, vbb, e0.verzMs(), e0.reaktionMs(),
+                w, grenzDatei, e0.schritt());
+        Vorschlag vs = empfehlungRechnen(b.laenge, Math.max(1, l), stoppVor, vAlt, vbAlt, weichenWahl, p);
+        if (vs.weicheCode() != null) {
+            vs.weiche().setzen(vs.weicheCode());
+        }
+        Bremsweg.Fall neu = vs.f();
+        List<String> vonHand = new ArrayList<>();
+        List<TcdSchreiber.Aenderung> auftraege = schreibauftraege(f0, neu, neu.e(), vorblock, vorHe, vs.v(),
+                grenzDatei, grenzDatei, weichenWahl, vorSignal, vorEnde, vonHand, true);
+        String text = aenderungen(f0, neu, neu.e(), vorblock, vorHe, vs.v(), grenzDatei, grenzDatei, weichenWahl,
+                vorSignal, vorEnde, true);
+        return new EmpfRichtung(nachNext, f0, neu, text, auftraege, vonHand);
+    }
+
+    /** Zeigt die Abschnitte links, abwechselnd weiß und hellblau, darunter „Übernehmen“. */
+    private void empfehlungsListeZeigen(boolean nurRote) {
+        if (links == null) {
+            return;
+        }
+        if (klickHinweis != null) {
+            klickHinweis.setVisible(false);
+            klickHinweis.setManaged(false);
+        }
+        aenderungsTitel.setText(nurRote ? Tr.t("Nur Rote ändern", "Change red only")
+                : Tr.t("Empfehlungen", "Recommendations"));
+        // Für welchen Zug gerechnet wurde, deutlich oben (Anwender 20.12.2026)
+        Label zugText = new Label(zugWahl == null
+                ? Tr.t("Gerechnet für den ungünstigsten Zug je Block (längster Bremsweg). Andere Züge halten damit "
+                + "früher. Einen bestimmten Zug wählen Sie oben bei „Zug:“, dann den Knopf erneut drücken.",
+                "Calculated for the least favourable train per block (longest braking distance). Other trains stop "
+                + "earlier with it. Choose a specific train at the top under “Train:”, then press the button again.")
+                : Tr.t("Gerechnet nur für den Zug „" + zugWahl + "“ (oben bei „Zug:“ gewählt). Andere Züge können "
+                + "damit zu spät halten.", "Calculated only for the train “" + zugWahl + "” (chosen at the top under "
+                + "“Train:”). Other trains may stop too late with it."));
+        zugText.setWrapText(true);
+        zugText.setMinHeight(Region.USE_PREF_SIZE);
+        zugText.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #1f1f1f; -fx-padding: 6; "
+                + "-fx-background-color: #ffe0b2; -fx-background-radius: 4; -fx-border-color: #e65100; "
+                + "-fx-border-radius: 4; -fx-border-width: 2;");
+        Label anleitungText = new Label(Tr.t("Jeden Abschnitt lesen und anklicken: Er wird hellgrün. Ein zweiter "
+                + "Klick nimmt die Bestätigung zurück. Nur grüne Abschnitte werden geschrieben.", "Read each section "
+                + "and click it: it turns light green. A second click takes the confirmation back. Only green "
+                + "sections are written."));
+        anleitungText.setWrapText(true);
+        anleitungText.setMinHeight(Region.USE_PREF_SIZE);
+        anleitungText.setStyle("-fx-font-size: 11px;");
+        VBox box = new VBox(0);
+        int nr = 0;
+        for (EmpfAbschnitt a : empfAbschnitte) {
+            a.nr = nr++;
+            a.knoten = abschnittKnoten(a);
+            box.getChildren().add(a.knoten);
+        }
+        if (empfAbschnitte.isEmpty()) {
+            Label leer = new Label(nurRote ? Tr.t("Kein roter Block: nichts zu ändern.", "No red block: nothing to "
+                    + "change.") : Tr.t("Alle Blöcke passen: keine Änderung nötig.", "All blocks fit: no change "
+                    + "needed."));
+            leer.setWrapText(true);
+            leer.setPadding(new Insets(8));
+            box.getChildren().add(leer);
+        }
+        ScrollPane sp = new ScrollPane(box);
+        sp.setFitToWidth(true);
+        sp.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        empfUebernehmen = Oberflaeche.farbe(new Button(), Oberflaeche.GRUEN);
+        empfUebernehmen.setMaxWidth(Double.MAX_VALUE);
+        empfUebernehmen.setFont(Font.font(null, FontWeight.BOLD, 13));
+        empfUebernehmen.setMinHeight(34);
+        empfUebernehmen.setOnAction(e -> empfehlungenSchreiben());
+        empfUebernehmen.setDisable(empfAbschnitte.isEmpty());
+        empfKnopfText();
+        links.getChildren().setAll(aenderungsTitel, zugText, anleitungText, sp, empfUebernehmen);
+        VBox.setVgrow(sp, Priority.ALWAYS);
+        Oberflaeche.pastellAlle(links);
+    }
+
+    /** Ein Abschnitt: Block, je Richtung Urteil vorher/nachher, Änderungen, maximale Zuglänge, Arbeiten von Hand. */
+    private VBox abschnittKnoten(EmpfAbschnitt a) {
+        Label kopf = new Label(Tr.t("Block ", "Block ") + a.block);
+        kopf.setFont(Font.font(null, FontWeight.BOLD, 13));
+        VBox v = new VBox(3, kopf);
+        for (EmpfRichtung r : a.richtungen) {
+            String richtung = r.nachNext() ? Tr.t("Fahrt nach „Nächste“", "Travel to “Next”")
+                    : Tr.t("Fahrt nach „Vorherige“", "Travel to “Previous”");
+            Label rk = new Label(richtung + " – " + Tr.t("Zug ", "train ") + r.alt().e().zug().name()
+                    + (zugWahl == null ? Tr.t(" (ungünstigster)", " (least favourable)") : ""));
+            rk.setFont(Font.font(null, FontWeight.BOLD, 11));
+            rk.setWrapText(true);
+            StringBuilder sb = new StringBuilder();
+            sb.append(Tr.t("Bisher: ", "Before: ")).append(kurzUrteil(r.alt())).append("\n");
+            sb.append(Tr.t("Danach: ", "After: ")).append(kurzUrteil(r.neu())).append("\n");
+            sb.append(r.l().isEmpty() && r.vonHand().isEmpty() ? Tr.t("Keine Änderung möglich.", "No change possible.")
+                    : r.aenderungen());
+            if (r.neu().art() != null && r.neu().grund() == Bremsweg.Grund.STOPP) {
+                sb.append("\n").append(Tr.t("Mit diesen Werten allein passt es nicht: Block verlängern oder die "
+                        + "Bremsverzögerung der Lok prüfen (Einzelprüfung).", "These values alone are not enough: "
+                        + "lengthen the block or check the deceleration of the loco (single check)."));
+            }
+            Double zl = r.neu().e().zug() == null ? null : r.neu().e().zug().laenge();
+            sb.append("\n").append(Tr.t("Max. Zuglänge (Grenzzeichen bis Halt): ", "Max. train length (clearance "
+                    + "to stop): ")).append(cm(r.neu().nutzbar()));
+            if (zl != null) {
+                sb.append(Tr.t(", Zug ", ", train ")).append(cm(zl));
+            }
+            for (String x : r.vonHand()) {
+                sb.append("\n").append(Tr.t("Von Hand in iTrain: ", "By hand in iTrain: ")).append(x);
+            }
+            Label t = new Label(sb.toString());
+            t.setWrapText(true);
+            t.setStyle("-fx-font-size: 11px;");
+            t.setMinHeight(Region.USE_PREF_SIZE);
+            v.getChildren().addAll(rk, t);
+        }
+        v.setPadding(new Insets(6, 8, 8, 8));
+        v.setCursor(javafx.scene.Cursor.HAND);
+        v.setOnMouseClicked(e -> {
+            a.bestaetigt = !a.bestaetigt;
+            abschnittFarbe(a);
+            empfKnopfText();
+            // Block im Gleisplan markieren
+            gewaehlt = a.block;
+            ansichten.forEach(BlockplanAnsicht::neuZeichnen);
+        });
+        abschnittFarbe(a);
+        return hellesFeld(v);
+    }
+
+    private void abschnittFarbe(EmpfAbschnitt a) {
+        String farbe = a.bestaetigt ? EMPF_HELLGRUEN : a.nr % 2 == 0 ? EMPF_WEISS : EMPF_HELLBLAU;
+        a.knoten.setStyle("-fx-background-color: " + farbe + "; -fx-border-color: transparent transparent #c8ced6 "
+                + "transparent; -fx-border-width: 0 0 1 0; -fx-text-background-color: #1f1f1f;");
+    }
+
+    private void empfKnopfText() {
+        if (empfUebernehmen == null) {
+            return;
+        }
+        long n = empfAbschnitte.stream().filter(x -> x.bestaetigt).count();
+        empfUebernehmen.setText("✔  " + Tr.t("Übernehmen", "Apply") + " (" + n + Tr.t(" von ", " of ")
+                + empfAbschnitte.size() + ")");
+    }
+
+    /**
+     * „Übernehmen“: alle grünen Abschnitte in die iTrain-Datei schreiben. Läuft iTrain, schreibt das Programm nichts
+     * (Anfänger, Anwender 20.12.2026). Danach wird die Datei neu eingelesen.
+     */
+    private void empfehlungenSchreiben() {
+        List<EmpfAbschnitt> gruen = empfAbschnitte.stream().filter(x -> x.bestaetigt).toList();
+        javafx.scene.control.Alert info = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+        info.initOwner(stage);
+        if (gruen.isEmpty()) {
+            info.setHeaderText(Tr.t("Kein Abschnitt bestätigt", "No section confirmed"));
+            info.setContentText(Tr.t("Bitte die Abschnitte lesen und anklicken; nur grüne Abschnitte werden "
+                    + "geschrieben.", "Please read and click the sections; only green sections are written."));
+            info.showAndWait();
+            return;
+        }
+        // Gleiche Stelle aus mehreren Blöcken (z. B. derselbe Vorblock): die kleinere Geschwindigkeit gilt
+        Map<String, TcdSchreiber.Aenderung> eindeutig = new LinkedHashMap<>();
+        List<String> vonHand = new ArrayList<>();
+        for (EmpfAbschnitt a : gruen) {
+            for (EmpfRichtung r : a.richtungen) {
+                for (TcdSchreiber.Aenderung x : r.l()) {
+                    String k = x.art() + "|" + x.objekt() + "|" + x.seite() + "|" + x.attribut();
+                    TcdSchreiber.Aenderung da = eindeutig.get(k);
+                    boolean tempo = x.art() == TcdSchreiber.Art.BLOCK_TEMPO || x.art() == TcdSchreiber.Art.WEICHE_TEMPO;
+                    if (da == null || !tempo || wert(x) < wert(da)) {
+                        eindeutig.put(k, x);
+                    }
+                }
+                r.vonHand().stream().filter(x -> !vonHand.contains(x)).forEach(vonHand::add);
+            }
+        }
+        List<TcdSchreiber.Aenderung> l = new ArrayList<>(eindeutig.values());
+        if (datei == null) {
+            info.setHeaderText(Tr.t("Keine Projektdatei bekannt", "No project file known"));
+            info.setContentText(Tr.t("Die Verkehrsleitung wurde ohne Projektdatei geöffnet.", "Traffic control was "
+                    + "opened without a project file."));
+            info.showAndWait();
+            return;
+        }
+        if (l.isEmpty()) {
+            info.setHeaderText(Tr.t("Nichts zu schreiben", "Nothing to write"));
+            info.setContentText(Tr.t("Die grünen Abschnitte enthalten keine Änderung, die das Programm schreiben "
+                    + "kann.", "The green sections contain no change the program can write.")
+                    + (vonHand.isEmpty() ? "" : "\n\n" + Tr.t("Von Hand in iTrain:", "By hand in iTrain:") + "\n• "
+                    + String.join("\n• ", vonHand)));
+            info.showAndWait();
+            return;
+        }
+        int andere = anzahlUebernommen();
+        javafx.scene.control.ButtonType ja = new javafx.scene.control.ButtonType(Tr.t("Ja", "Yes"),
+                javafx.scene.control.ButtonBar.ButtonData.YES);
+        javafx.scene.control.ButtonType nein = new javafx.scene.control.ButtonType(Tr.t("Nein", "No"),
+                javafx.scene.control.ButtonBar.ButtonData.NO);
+        javafx.scene.control.Alert frage = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION,
+                Tr.t(gruen.size() + " Blöcke, " + l.size() + " Änderungen in\n" + datei + "\n\nVorher wird eine "
+                + "Sicherung angelegt." + (andere == 0 ? "" : "\n\n" + andere + " andere übernommene Änderungen aus "
+                + "der Einzelprüfung werden dabei verworfen."), gruen.size() + " blocks, " + l.size() + " changes in\n"
+                + datei + "\n\nA backup is made first." + (andere == 0 ? "" : "\n\n" + andere + " other changes taken "
+                + "over in the single check are discarded.")), ja, nein);
+        frage.initOwner(stage);
+        frage.setTitle(Tr.t("Übernehmen", "Apply"));
+        frage.setHeaderText(Tr.t("Sollen alle grünen Änderungen in die iTrain-Datei geschrieben werden?",
+                "Should all green changes be written to the iTrain file?"));
+        Oberflaeche.farbe((Button) frage.getDialogPane().lookupButton(ja), Oberflaeche.GRUEN);
+        Oberflaeche.farbe((Button) frage.getDialogPane().lookupButton(nein), Oberflaeche.ROSA);
+        Farben.anwenden(frage);
+        if (frage.showAndWait().orElse(nein) != ja) {
+            return;
+        }
+        if (itrainLaeuft()) {
+            javafx.scene.control.Alert lauf = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+            lauf.initOwner(stage);
+            lauf.setHeaderText(Tr.t("iTrain läuft: nichts geschrieben", "iTrain is running: nothing written"));
+            lauf.setContentText(Tr.t("Solange iTrain läuft, schreibt das Programm nichts in die Datei. iTrain würde "
+                    + "die Änderungen beim nächsten Speichern überschreiben.\n\nBitte iTrain beenden (bei der Frage "
+                    + "nach dem Speichern „Nein“) und dann erneut „Übernehmen“ drücken. Die grünen Abschnitte bleiben "
+                    + "erhalten.", "While iTrain is running, the program writes nothing to the file. iTrain would "
+                    + "overwrite the changes the next time it saves.\n\nPlease close iTrain and then press “Apply” "
+                    + "again. The green sections are kept."));
+            lauf.showAndWait();
+            return;
+        }
+        try {
+            java.nio.file.Path ordner = Einstellungen.arbeitsordner().resolve(Tr.t("Sicherungen", "Backups"));
+            if (!platzFuerSicherung(stage, ordner)) {
+                return;
+            }
+            TcdSchreiber.Ergebnis er = TcdSchreiber.schreiben(datei, l, TcdSchreiber.sicherungsName(datei, ordner, l));
+            info.setHeaderText(Tr.t("Änderungen geschrieben", "Changes written"));
+            info.setContentText(Tr.t(er.protokoll().size() + " Änderungen stehen jetzt in " + datei.getFileName()
+                    + ".\nSicherung: " + er.sicherung(), er.protokoll().size() + " changes are now in "
+                    + datei.getFileName() + ".\nBackup: " + er.sicherung())
+                    + (vonHand.isEmpty() ? "" : "\n\n" + Tr.t("Bitte noch von Hand in iTrain:", "Please also do by "
+                    + "hand in iTrain:") + "\n• " + String.join("\n• ", vonHand))
+                    + "\n\n" + (neuLaden != null ? Tr.t("Die Datei wird jetzt neu eingelesen.", "The file is now "
+                    + "reloaded.") : Tr.t("Für den neuen Stand „Gleisplan neu einlesen“ drücken.", "Press “Reload "
+                    + "track plan” for the new state.")));
+            info.showAndWait();
+            empfAbschnitte.clear();
+            uebernahmen.clear();
+            uebernahmenGeaendert();
+            schreibKnopfText();
+            if (neuLaden != null) {
+                neuEinlesen(false);
+            } else {
+                listeNormal();
+                ansichten.forEach(BlockplanAnsicht::neuZeichnen);
+            }
+        } catch (java.io.IOException | RuntimeException ex) {
+            javafx.scene.control.Alert fehler = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+            fehler.initOwner(stage);
+            fehler.setHeaderText(Tr.t("Nicht geschrieben", "Not written"));
+            fehler.setContentText(Tr.t("Die Datei wurde nicht geändert: ", "The file was not changed: ")
+                    + ex.getMessage());
+            fehler.showAndWait();
+        }
+    }
+
+    /** Wert einer Geschwindigkeitsänderung zum Vergleichen; null (Freie Fahrt) = keine Grenze. */
+    private static double wert(TcdSchreiber.Aenderung a) {
+        return a.wert() == null ? Double.MAX_VALUE : a.wert();
+    }
+
     /** Läuft iTrain? (Prozess mit „itrain“ im Befehl, ohne iTrain-Analyse und andere Zusatzprogramme.) */
     private static boolean itrainLaeuft() {
         try {
@@ -2670,24 +3124,9 @@ final class BlockpruefungFenster {
             // Rechnung mit beliebigen Werten (für die Regler und für „Empfehlungen“)
             Probe probe = (dyn, bremsW, stoppW, vW, vbW, verzW, reakW, weicheW) -> {
                 Bremsweg.Fall basis = basis(rr, f0, zug.getValue());
-                Bremsweg.Eingabe b = basis.e();
-                Bremsweg.Lok lk = b.zug().lok();
-                Double neuBremse = dyn ? null : bremsW < 0.05 ? 0.0 : bremsW;
-                // Stopp genau am Ende: den Wert der Datei behalten (z. B. positiv = Blocklänge), sonst „nicht gesetzt“
-                Double neuStopp = stoppW >= 0.05 ? -stoppW
-                        : b.stopp() != null && b.stopp() != 0 ? b.stopp() : null;
-                double off = vorwaerts ? lk.offsetVorn() : lk.offsetHinten();
-                // Einfahrt = „Halt erwarten“ im Vorblock, begrenzt durch den Zug und die Lok (wie in der Rechnung)
-                double grenzeZug = Math.min(b.zug().limit() == null ? Double.MAX_VALUE : b.zug().limit(), lk.hoechste());
-                double ein = Math.min(Math.min(vW, weicheW.kmh()), grenzeZug);
-                String quelle = ein < Math.min(vW, weicheW.kmh()) - 1e-6 ? Tr.tr("Höchstgeschwindigkeit des Zuges")
-                        : weicheW.text() != null && weicheW.kmh() < vW - 1e-6 ? weicheW.text()
-                        : b.vorblock() == null ? b.vQuelle() : Tr.tr("„Halt erwarten“ in {0}", b.vorblock());
-                Bremsweg.Eingabe n = new Bremsweg.Eingabe(b.block(), b.nachNext(), b.laenge(), b.ein(), neuBremse,
-                        neuStopp, ein, quelle, b.vorblock(), vbW, b.letzterMelder(), b.zug(),
-                        verzW, (int) Math.round(schritt.getValue()), reakW, off, b.massstab(), grenz.getValue(),
-                        b.bahnsteig());
-                return Bremsweg.rechne(n, b.zug().routenBloecke().contains(b.block()));
+                Bremsweg.Lok lk = basis.e().zug().lok();
+                return probeRechnen(basis.e(), vorwaerts ? lk.offsetVorn() : lk.offsetHinten(), dyn, bremsW, stoppW,
+                        vW, vbW, verzW, reakW, weicheW, grenz.getValue(), (int) Math.round(schritt.getValue()));
             };
             Runnable rechnen = () -> {
                 if (still[0]) {
@@ -2802,63 +3241,25 @@ final class BlockpruefungFenster {
                 block.aktualisieren();
             };
             empfehlung.setOnAction(e -> {
-                // Reihenfolge wie die Tipps der Kurzprüfung (Ludwig, PM 10.12.2026): Bremsposition 0, dann die
-                // Bremsgeschwindigkeit für den Halt, dann „Halt erwarten“ im Vorblock für die Trägheit. Stopp-Position,
-                // Grenzzeichen und Fahrzeugwerte bleiben, wie sie sind.
+                // Rechnung wie „Empfehlungen“ der Verkehrsleitung (Anwender 20.12.2026: gemeinsame Methode)
                 double vbAlt = vb.getValue();
                 double vAlt = v.getValue();
-                // 0. Stopp-Position weit genug vor das Blockende (Durchrutschweg, Anwender 12.12.2026)
                 double stoppAlt = stopp.getValue();
-                // Halt im ersten Drittel (z. B. +1 statt −1, Anwender 16.12.2026): erst die Stopp-Position an das
-                // andere Ende spiegeln, sonst bleibt kein Platz zum Bremsen und alle anderen Werte helfen nicht
-                double lBlock = block.b.laenge;
-                if (lBlock > 0 && stoppAlt > 0.05 && lBlock - stoppAlt < lBlock / 3) {
-                    still[0] = true;
-                    mStopp.markiere(stoppAlt);
-                    stopp.setValue(Math.max(1, lBlock - stoppAlt));
-                    still[0] = false;
-                }
-                Bremsweg.Fall f0p = probe.rechne(false, 0, stopp.getValue(), vAlt, vbAlt, verz.getValue(), reak.getValue(),
-                        weichenGrenze(weichenWahl, null, null));
-                if ((f0p.durchrutschGefahr() || f0p.ueberDasEnde()) && f0p.vorschlagStopp() != null
-                        && f0p.vorschlagStopp() > stopp.getValue()) {
-                    still[0] = true;
-                    mStopp.markiere(stoppAlt);
-                    stopp.setValue(Math.max(f0p.vorschlagStopp(), stopp.getValue()));
-                    still[0] = false;
-                }
                 double bAlt = bremse.getValue();
                 boolean dynAlt = dynamisch.isSelected();
-                double sv = stopp.getValue();
-                double neuVb = vbAlt;
-                double neuV = vAlt;
-                Grenze wg0 = weichenGrenze(weichenWahl, null, null);
-                Bremsweg.Fall f = probe.rechne(false, 0, sv, neuV, neuVb, verz.getValue(), reak.getValue(), wg0);
-                while (f.bedarfStopp() > f.platz() + 1e-9 && neuVb > 5) {
-                    neuVb -= 1;
-                    f = probe.rechne(false, 0, sv, neuV, neuVb, verz.getValue(), reak.getValue(), wg0);
+                Vorschlag vs = empfehlungRechnen(block.b.laenge, stopp.getMax(), stoppAlt, vAlt, vbAlt, weichenWahl,
+                        (st, vv, vbb, w) -> probe.rechne(false, 0, st, vv, vbb, verz.getValue(), reak.getValue(), w));
+                if (Math.abs(vs.stopp() - stoppAlt) > 0.05) {
+                    still[0] = true;
+                    mStopp.markiere(stoppAlt);
+                    stopp.setValue(vs.stopp());
+                    still[0] = false;
                 }
-                // Höchste Einfahrt, mit der es ganz passt (ohne die Toleranz zu nutzen)
-                double einOk = f.e().v();
-                Bremsweg.Fall fe = f;
-                while ((fe.art() != null || fe.bedarf() > fe.platz() + 1e-9) && einOk > 5) {
-                    einOk -= 1;
-                    fe = probe.rechne(false, 0, sv, einOk, neuVb, verz.getValue(), reak.getValue(),
-                            new Grenze(Double.MAX_VALUE, null));
-                }
-                // Bevorzugt die Weiche direkt vor dem Block (betrifft nur Fahrten über diese Lage), sonst „Halt
-                // erwarten“ im Vorblock
-                WeichenWahl naechste = weichenWahl.isEmpty() ? null : weichenWahl.get(weichenWahl.size() - 1);
-                int code = (int) Math.floor(einOk / 10 + 1e-9);
-                Integer weicheNeu = null;
-                if (fe != f && naechste != null && code >= 1) {
-                    weicheNeu = Math.min(code, 13);
-                    f = probe.rechne(false, 0, sv, neuV, neuVb, verz.getValue(), reak.getValue(),
-                            weichenGrenze(weichenWahl, naechste, weicheNeu));
-                } else if (fe != f) {
-                    neuV = einOk;
-                    f = fe;
-                }
+                double neuVb = vs.vb();
+                double neuV = vs.v();
+                Integer weicheNeu = vs.weicheCode();
+                WeichenWahl naechste = vs.weiche();
+                Bremsweg.Fall f = vs.f();
                 still[0] = true;
                 dynVorher[0] = dynAlt;
                 mBremse.markiere(dynAlt || Math.abs(bAlt) < 0.05 ? null : bAlt);
@@ -2934,8 +3335,92 @@ final class BlockpruefungFenster {
                              double verzMs, double reaktionMs, Grenze weiche);
     }
 
+    /**
+     * Rechnung mit beliebigen Werten (für die Regler im „Was wäre wenn“ und für „Empfehlungen“). {@code off} = Offset
+     * der Lok in der gewählten Fahrtrichtung.
+     */
+    static Bremsweg.Fall probeRechnen(Bremsweg.Eingabe b, double off, boolean dyn, double bremsW, double stoppW,
+                                      double vW, double vbW, double verzW, double reakW, Grenze weicheW,
+                                      double grenzW, int schrittW) {
+        Bremsweg.Lok lk = b.zug().lok();
+        Double neuBremse = dyn ? null : bremsW < 0.05 ? 0.0 : bremsW;
+        // Stopp genau am Ende: den Wert der Datei behalten (z. B. positiv = Blocklänge), sonst „nicht gesetzt“
+        Double neuStopp = stoppW >= 0.05 ? -stoppW
+                : b.stopp() != null && b.stopp() != 0 ? b.stopp() : null;
+        // Einfahrt = „Halt erwarten“ im Vorblock, begrenzt durch den Zug und die Lok (wie in der Rechnung)
+        double grenzeZug = Math.min(b.zug().limit() == null ? Double.MAX_VALUE : b.zug().limit(), lk.hoechste());
+        double ein = Math.min(Math.min(vW, weicheW.kmh()), grenzeZug);
+        String quelle = ein < Math.min(vW, weicheW.kmh()) - 1e-6 ? Tr.tr("Höchstgeschwindigkeit des Zuges")
+                : weicheW.text() != null && weicheW.kmh() < vW - 1e-6 ? weicheW.text()
+                : b.vorblock() == null ? b.vQuelle() : Tr.tr("„Halt erwarten“ in {0}", b.vorblock());
+        Bremsweg.Eingabe n = new Bremsweg.Eingabe(b.block(), b.nachNext(), b.laenge(), b.ein(), neuBremse,
+                neuStopp, ein, quelle, b.vorblock(), vbW, b.letzterMelder(), b.zug(),
+                verzW, schrittW, reakW, off, b.massstab(), grenzW, b.bahnsteig());
+        return Bremsweg.rechne(n, b.zug().routenBloecke().contains(b.block()));
+    }
+
+    /** Rechnung für „Empfehlungen“: Bremsposition 0, Fahrzeugwerte fest; Stopp, Einfahrt, Bremse und Weiche frei. */
+    @FunctionalInterface
+    interface EmpfProbe {
+        Bremsweg.Fall rechne(double stoppVorEnde, double haltErwarten, double bremseKmh, Grenze weiche);
+    }
+
+    /** Ergebnis von {@link #empfehlungRechnen}; {@code weiche}/{@code weicheCode} nur, wenn eine Weiche geändert wird. */
+    record Vorschlag(double stopp, double v, double vb, WeichenWahl weiche, Integer weicheCode, Bremsweg.Fall f) {
+    }
+
+    /**
+     * Empfehlung für eine Fahrtrichtung. Reihenfolge wie die Tipps der Kurzprüfung (Ludwig, PM 10.12.2026):
+     * Bremsposition 0, dann die Bremsgeschwindigkeit für den Halt, dann „Halt erwarten“ im Vorblock bzw. die Weiche
+     * davor für die Trägheit. Die Stopp-Position rückt nur bei Halt im ersten Drittel (Vorzeichen) und bei
+     * Durchrutschgefahr; Grenzzeichen und Fahrzeugwerte bleiben, wie sie sind.
+     */
+    static Vorschlag empfehlungRechnen(double lBlock, double stoppMax, double stoppAlt, double vAlt, double vbAlt,
+                                       List<WeichenWahl> weichenWahl, EmpfProbe p) {
+        double stopp = stoppAlt;
+        // Halt im ersten Drittel (z. B. +1 statt −1, Anwender 16.12.2026): erst die Stopp-Position an das andere
+        // Ende spiegeln, sonst bleibt kein Platz zum Bremsen und alle anderen Werte helfen nicht
+        if (lBlock > 0 && stoppAlt > 0.05 && lBlock - stoppAlt < lBlock / 3) {
+            stopp = Math.min(stoppMax, Math.max(1, lBlock - stoppAlt));
+        }
+        // Stopp-Position weit genug vor das Blockende (Durchrutschweg, Anwender 12.12.2026)
+        Bremsweg.Fall f0p = p.rechne(stopp, vAlt, vbAlt, weichenGrenze(weichenWahl, null, null));
+        if ((f0p.durchrutschGefahr() || f0p.ueberDasEnde()) && f0p.vorschlagStopp() != null
+                && f0p.vorschlagStopp() > stopp) {
+            stopp = Math.min(stoppMax, Math.max(f0p.vorschlagStopp(), stopp));
+        }
+        double neuVb = vbAlt;
+        double neuV = vAlt;
+        Grenze wg0 = weichenGrenze(weichenWahl, null, null);
+        Bremsweg.Fall f = p.rechne(stopp, neuV, neuVb, wg0);
+        while (f.bedarfStopp() > f.platz() + 1e-9 && neuVb > 5) {
+            neuVb -= 1;
+            f = p.rechne(stopp, neuV, neuVb, wg0);
+        }
+        // Höchste Einfahrt, mit der es ganz passt (ohne die Toleranz zu nutzen)
+        double einOk = f.e().v();
+        Bremsweg.Fall fe = f;
+        while ((fe.art() != null || fe.bedarf() > fe.platz() + 1e-9) && einOk > 5) {
+            einOk -= 1;
+            fe = p.rechne(stopp, einOk, neuVb, new Grenze(Double.MAX_VALUE, null));
+        }
+        // Bevorzugt die Weiche direkt vor dem Block (betrifft nur Fahrten über diese Lage), sonst „Halt erwarten“
+        // im Vorblock
+        WeichenWahl naechste = weichenWahl.isEmpty() ? null : weichenWahl.get(weichenWahl.size() - 1);
+        int code = (int) Math.floor(einOk / 10 + 1e-9);
+        Integer weicheNeu = null;
+        if (fe != f && naechste != null && code >= 1) {
+            weicheNeu = Math.min(code, 13);
+            f = p.rechne(stopp, neuV, neuVb, weichenGrenze(weichenWahl, naechste, weicheNeu));
+        } else if (fe != f) {
+            neuV = einOk;
+            f = fe;
+        }
+        return new Vorschlag(stopp, neuV, neuVb, weicheNeu == null ? null : naechste, weicheNeu, f);
+    }
+
     /** Grenze durch die Weichen: km/h (MAX_VALUE = keine) und Text für die Quelle der Einfahrt. */
-    private record Grenze(double kmh, String text) {
+    record Grenze(double kmh, String text) {
     }
 
     /** Grenze aus den Auswahlfeldern; {@code ersetzt}/{@code code} prüft einen anderen Wert für eine Weiche. */
@@ -2958,15 +3443,29 @@ final class BlockpruefungFenster {
      * Auswahlfeld für die Geschwindigkeit einer Weiche in ihrer Lage auf dem Weg, wie in iTrain unter „Länge +
      * Geschwindigkeit“: Freie Fahrt, Ermäßigt, 1 = 10 … 13 = 130.
      */
-    private static final class WeichenWahl {
+    static final class WeichenWahl {
         final Bremsweg.WeichenAngabe angabe;
         final double ermaessigt;
-        final ComboBox<String> auswahl = new ComboBox<>();
-        final Label bisher = new Label();
+        /** Auswahlfeld und Anzeige „bisher“; null ohne Anzeige (Empfehlungen der Verkehrsleitung). */
+        final ComboBox<String> auswahl;
+        final Label bisher;
+        private Integer wahl;
 
         WeichenWahl(Bremsweg.WeichenAngabe angabe, double ermaessigt) {
+            this(angabe, ermaessigt, true);
+        }
+
+        WeichenWahl(Bremsweg.WeichenAngabe angabe, double ermaessigt, boolean anzeige) {
             this.angabe = angabe;
             this.ermaessigt = ermaessigt;
+            this.wahl = angabe.code();
+            if (!anzeige) {
+                auswahl = null;
+                bisher = null;
+                return;
+            }
+            auswahl = new ComboBox<>();
+            bisher = new Label();
             auswahl.getItems().add(Bremsweg.WeichenAngabe.codeText(null, ermaessigt));
             auswahl.getItems().add(Bremsweg.WeichenAngabe.codeText(0, ermaessigt));
             for (int i = 1; i <= 13; i++) {
@@ -2982,11 +3481,18 @@ final class BlockpruefungFenster {
         }
 
         Integer code() {
+            if (auswahl == null) {
+                return wahl;
+            }
             int i = auswahl.getSelectionModel().getSelectedIndex();
             return i <= 0 ? null : i == 1 ? 0 : i - 1;
         }
 
         void setzen(int code) {
+            if (auswahl == null) {
+                wahl = code;
+                return;
+            }
             auswahl.getSelectionModel().select(index(code));
         }
 
@@ -2995,6 +3501,9 @@ final class BlockpruefungFenster {
         }
 
         void bisherZeigen() {
+            if (bisher == null) {
+                return;
+            }
             bisher.setText(geaendert() ? Tr.t("(bisher ", "(before ") + angabe.codeText() + ")" : "");
             bisher.setVisible(geaendert());
             bisher.setManaged(geaendert());

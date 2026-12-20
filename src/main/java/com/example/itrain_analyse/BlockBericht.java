@@ -171,8 +171,8 @@ final class BlockBericht {
     static Path ergebnisse(Bremsweg.Ergebnis erg, Set<String> defekt, String layout) throws IOException {
         Path ziel = ordner().resolve(Tr.t("Blockpruefung_", "Block_check_") + basis(layout) + ".pdf");
         try (PdfSchreiber p = new PdfSchreiber(true)) {
-            p.titel(Tr.t("Visuelle Blockprüfung – Berechnung der Blockparameter",
-                    "Visual block check – calculation of the block parameters"));
+            p.titel(Tr.t("Blockprüfung – Berechnung der Blockparameter",
+                    "Block check – calculation of the block parameters"));
             p.klein(Tr.t("Layout-Datei: ", "Layout file: ") + layout + " · " + Tr.t("Maßstab 1:", "scale 1:")
                     + String.format(Locale.GERMANY, "%.0f", erg.massstab()) + " · " + datum() + " · iTrain-Analyse "
                     + AppVersion.text());

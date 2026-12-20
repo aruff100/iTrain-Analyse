@@ -90,8 +90,8 @@ public final class VoreinstellungenDialog {
         parameterTab.add(vlHinweis, 0, 0, 3, 1);
         // Anwender 19.12.2026: Einmessen nur nach Freigabe, Hinweis vor dem ersten Einmessen wieder einschaltbar
         javafx.scene.control.CheckBox einmessen = new javafx.scene.control.CheckBox(Tr.t("Einmessen ermöglichen "
-                + "(Knopf „Auf der Anlage nachmessen“ in der Visuellen Blockprüfung)", "Enable measuring (button "
-                + "“Measure on the layout” in the visual block check)"));
+                + "(Knopf „Auf der Anlage nachmessen“ in der Blockprüfung)", "Enable measuring (button "
+                + "“Measure on the layout” in the block check)"));
         einmessen.setSelected(Einstellungen.getBool(Einstellungen.EINMESSEN, false));
         javafx.scene.control.CheckBox einmessHinweis = new javafx.scene.control.CheckBox(Tr.t("Hinweis vor dem "
                 + "Einmessen anzeigen („iTrain-Datei vorher speichern und neu laden“)", "Show hint before measuring "
@@ -107,9 +107,9 @@ public final class VoreinstellungenDialog {
         varianz.setValue(Einstellungen.varianzProzent() + " %");
         parameterTab.addRow(2, new Label(Tr.t("Varianz der Halteposition", "Variance of the stop position")), varianz);
         parameterTab.add(hinweis(Tr.t("Anteil der Strecke seit dem letzten Rückmelder, um den der Zug vor oder hinter der "
-                + "Stopp-Position halten kann (gelber Bereich in der Visuellen Blockprüfung, Befund „Durchrutschweg“).",
+                + "Stopp-Position halten kann (gelber Bereich in der Blockprüfung, Befund „Durchrutschweg“).",
                 "Share of the distance since the last feedback by which the train may stop before or behind the stop "
-                + "position (yellow area in the visual block check, finding “overrun distance”)."), 720), 0, 3, 3, 1);
+                + "position (yellow area in the block check, finding “overrun distance”)."), 720), 0, 3, 3, 1);
         TextField messOrdner = feld(Einstellungen.messOrdner().toString());
         arbeitsTab.addRow(2, new Label(Tr.t("Ordner für Bremsmessungen", "Folder for braking measurements")), messOrdner,
                 waehlen(owner, messOrdner));
