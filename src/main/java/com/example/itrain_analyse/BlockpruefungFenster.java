@@ -1025,7 +1025,10 @@ final class BlockpruefungFenster {
             uebernommenText.setMinHeight(Region.USE_PREF_SIZE);
             uebernommenText.setMaxWidth(Double.MAX_VALUE);
             uebernommenAnzeigen();
-            VBox root = new VBox(6, titel, zugZeile, new ScrollPane(grafik), text, uebernommenText, knoepfe);
+            untertitel.setWrapText(true);
+            untertitel.setStyle("-fx-font-size: 12px;");
+            VBox root = new VBox(6, titel, untertitel, zugZeile, new ScrollPane(grafik), text, uebernommenText,
+                    knoepfe);
             VBox.setVgrow(text, Priority.ALWAYS);
             root.setPadding(new Insets(10));
             Scene sc = new Scene(root, BlockAnzeiger.BREITE + 40, BlockAnzeiger.HOEHE + 295);
@@ -1136,6 +1139,8 @@ final class BlockpruefungFenster {
         }
 
         final Label titel = new Label();
+        /** Zweite Zeile: für welchen Zug gerechnet, Befunde der Kurzprüfung, Rangierblock (Lorenz, 20.12.2026). */
+        final Label untertitel = new Label();
         /** Zuletzt in „Was wäre wenn“ eingestellte Änderungen je Fahrtrichtung, noch nicht übernommen. */
         final Map<String, Uebernahme> ausstehend = new LinkedHashMap<>();
 
@@ -1204,7 +1209,11 @@ final class BlockpruefungFenster {
 
         /** Überschrift nach dem aktuellen Stand (Regler, übernommene Änderungen). */
         void titelAktualisieren() {
-            boolean schlecht = blockFehler.contains(name);
+            // Lorenz, 20.12.2026: Bremsweg und übrige Befunde getrennt zeigen; die Überschrift urteilt nur über den
+            // Bremsweg, die zweite Zeile nennt Zug, Befunde der Kurzprüfung und Rangierblock
+            boolean schlecht = false;
+            int maxSchwere = 0;
+            List<String> zuege = new ArrayList<>();
             for (int i = 0; i < 2; i++) {
                 int sIdx = i == 0 ? 1 : 0;
                 Bremsweg.Fall f = aktuell[i];
@@ -1212,21 +1221,64 @@ final class BlockpruefungFenster {
                     schlecht |= schwere(f) >= 3 || f.stoppVomAnfang();
                     schlecht |= richtungsFehler.contains(name + "|" + sIdx) && !uebernommen(name, sIdx)
                             && f == original[i];
+                    maxSchwere = Math.max(maxSchwere, schwere(f));
+                    String zn = f.e().zug().name();
+                    if (!zuege.contains(zn)) {
+                        zuege.add(zn);
+                    }
                 } else if (DREIECK_FEHLER.equals(richtungsFarbe(name, sIdx))) {
                     schlecht = true;
                 }
             }
             String basis = name + (b.laenge <= 0 ? "" : String.format(Locale.GERMANY, "  –  %.1f cm", b.laenge));
             if (schlecht) {
-                titel.setText(basis + "  –  " + Tr.t("funktioniert so nicht", "does not work like this"));
+                titel.setText(basis + "  –  " + Tr.t("Bremsweg: funktioniert so nicht", "braking distance: does not "
+                        + "work like this"));
                 titel.setTextFill(Color.web("#c62828"));
-            } else if (warDefekt) {
-                titel.setText(basis + "  –  " + Tr.t("so funktioniert es", "this works"));
+            } else if (warDefekt && !zuege.isEmpty()) {
+                titel.setText(basis + "  –  " + Tr.t("Bremsweg: so funktioniert es", "braking distance: this works"));
+                titel.setTextFill(Color.web("#2e7d32"));
+            } else if (!zuege.isEmpty() && maxSchwere > 0) {
+                titel.setText(basis + "  –  " + Tr.t("Bremsweg passt, mit Anmerkung", "braking distance fits, with "
+                        + "a note"));
+                titel.setTextFill(Color.web("#e65100"));
+            } else if (!zuege.isEmpty()) {
+                titel.setText(basis + "  –  " + Tr.t("Bremsweg passt", "braking distance fits"));
                 titel.setTextFill(Color.web("#2e7d32"));
             } else {
                 titel.setText(basis);
                 titel.setTextFill(Einstellungen.dunkel() ? Color.web("#e0e0e0") : Color.web("#1a1a1a"));
             }
+            StringBuilder u = new StringBuilder();
+            if (zuege.isEmpty()) {
+                u.append(Tr.t("Kein Bremsweg gerechnet.", "No braking distance calculated."));
+            } else {
+                u.append(Tr.t("Gerechnet für ", "Calculated for ")).append(String.join(", ", zuege))
+                        .append(zug == null ? Tr.t(" (ungünstigster Zug, der hier halten darf)", " (least favourable "
+                        + "train allowed to stop here)") : Tr.t(" (gewählter Zug)", " (selected train)")).append(".");
+            }
+            int[] z = kurzZaehlen(name);
+            if (z[0] + z[1] + z[2] > 0) {
+                u.append(Tr.t("  Kurzprüfung zu diesem Block: ", "  Quick check for this block: "));
+                List<String> t = new ArrayList<>();
+                if (z[0] > 0) {
+                    t.add(z[0] + Tr.t(z[0] == 1 ? " Fehler" : " Fehler", z[0] == 1 ? " error" : " errors"));
+                }
+                if (z[1] > 0) {
+                    t.add(z[1] + Tr.t(z[1] == 1 ? " Hinweis" : " Hinweise", z[1] == 1 ? " warning" : " warnings"));
+                }
+                if (z[2] > 0) {
+                    t.add(z[2] + Tr.t(z[2] == 1 ? " Anmerkung" : " Anmerkungen", z[2] == 1 ? " note" : " notes"));
+                }
+                u.append(String.join(", ", t)).append(Tr.t(" (Liste unten).", " (list below)."));
+            }
+            if ("shunt".equals(b.typ)) {
+                u.append(Tr.t("  Rangierblock: gerechnet, weil Züge hier halten können (z. B. beim Pendeln).",
+                        "  Shunting block: calculated because trains can stop here (e.g. when shuttling)."));
+            }
+            untertitel.setText(u.toString());
+            untertitel.setTextFill(z[0] > 0 ? Color.web("#c62828")
+                    : Einstellungen.dunkel() ? Color.web("#d0d0d0") : Color.web("#333333"));
         }
 
         /** Knöpfe über der Grafik („Was wäre wenn“ je Richtung, „Details“ je Balken), nach jedem Zeichnen neu. */
@@ -1541,6 +1593,36 @@ final class BlockpruefungFenster {
         return box;
     }
 
+    /**
+     * Erlaubnisse von Zug, Zuggattung, Loks und Wagen (Handbuch S. 47, S. 55): darf der Zug den Block in mindestens
+     * einer Richtung befahren ({@code seite} null = beide)?
+     */
+    static boolean zugDarf(Anlage a, Anlage.Zug z, String block, String seite) {
+        List<Anlage.Erlaubnis> erl = new ArrayList<>();
+        if (z.erlaubnis() != null) {
+            erl.add(z.erlaubnis());
+        }
+        if (z.gattung() != null && a.gattungen.get(z.gattung()) != null
+                && a.gattungen.get(z.gattung()).erlaubnis() != null) {
+            erl.add(a.gattungen.get(z.gattung()).erlaubnis());
+        }
+        for (Anlage.Teil t : z.teile()) {
+            Anlage.Erlaubnis e = "LOK".equals(t.art()) ? (a.loks.get(t.name()) == null ? null : a.loks.get(t.name()).erlaubnis())
+                    : "WAGEN".equals(t.art()) ? (a.wagen.get(t.name()) == null ? null : a.wagen.get(t.name()).erlaubnis())
+                    : null;
+            if (e != null) {
+                erl.add(e);
+            }
+        }
+        List<String> seiten = seite == null ? java.util.Arrays.asList("next", "prev") : List.of(seite);
+        for (String si : seiten) {
+            if (erl.stream().allMatch(e -> e.erlaubt(block, si))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Halte laut Routen sammeln: aktive Routen und Züge; ein Zug durchfährt kürzere Blöcke, hält dort aber nicht. */
     void haltendeZuegeLesen(Anlage a) {
         for (Anlage.Zug z : a.zuege) {
@@ -1568,6 +1650,10 @@ final class BlockpruefungFenster {
                         continue;
                     }
                     for (Anlage.BlockSeite bs : e.bloecke()) {
+                        // Ohne Erlaubnis hält der Zug hier nie (Lorenz, 20.12.2026)
+                        if (!zugDarf(a, z, bs.block(), bs.seite())) {
+                            continue;
+                        }
                         List<String[]> liste = haltendeZuege.computeIfAbsent(bs.block(), k -> new ArrayList<>());
                         String ln = zahlText(l);
                         if (liste.stream().noneMatch(x -> x[0].equals(z.name()))) {
@@ -2005,10 +2091,10 @@ final class BlockpruefungFenster {
                 : Tr.t("Empfehlungen", "Recommendations"));
         // Für welchen Zug gerechnet wurde, deutlich oben (Anwender 20.12.2026)
         Label zugText = new Label(zugWahl == null
-                ? Tr.t("Gerechnet für den ungünstigsten Zug je Block (längster Bremsweg). Andere Züge halten damit "
-                + "früher. Einen bestimmten Zug wählen Sie oben bei „Zug:“, dann den Knopf erneut drücken.",
-                "Calculated for the least favourable train per block (longest braking distance). Other trains stop "
-                + "earlier with it. Choose a specific train at the top under “Train:”, then press the button again.")
+                ? Tr.t("Gerechnet für den ungünstigsten Zug je Block (längster Bremsweg), nur Züge, die laut Erlaubnis "
+                + "hier halten dürfen. Andere Züge halten damit früher. Einen bestimmten Zug wählen Sie oben bei „Zug:“, dann den Knopf erneut drücken.",
+                "Calculated for the least favourable train per block (longest braking distance), only trains allowed "
+                + "here by permission. Other trains stop earlier with it. Choose a specific train at the top under “Train:”, then press the button again.")
                 : Tr.t("Gerechnet nur für den Zug „" + zugWahl + "“ (oben bei „Zug:“ gewählt). Andere Züge können "
                 + "damit zu spät halten.", "Calculated only for the train “" + zugWahl + "” (chosen at the top under "
                 + "“Train:”). Other trains may stop too late with it."));
@@ -2056,7 +2142,9 @@ final class BlockpruefungFenster {
 
     /** Ein Abschnitt: Block, je Richtung Urteil vorher/nachher, Änderungen, maximale Zuglänge, Arbeiten von Hand. */
     private VBox abschnittKnoten(EmpfAbschnitt a) {
-        Label kopf = new Label(Tr.t("Block ", "Block ") + a.block);
+        Block bk = erg.plan().block(a.block);
+        Label kopf = new Label(Tr.t("Block ", "Block ") + a.block + (bk != null && "shunt".equals(bk.typ)
+                ? Tr.t(" (Rangierblock)", " (shunting block)") : ""));
         kopf.setFont(Font.font(null, FontWeight.BOLD, 13));
         VBox v = new VBox(3, kopf);
         for (EmpfRichtung r : a.richtungen) {
@@ -2090,6 +2178,33 @@ final class BlockpruefungFenster {
             t.setStyle("-fx-font-size: 11px;");
             t.setMinHeight(Region.USE_PREF_SIZE);
             v.getChildren().addAll(rk, t);
+        }
+        // Lorenz, 20.12.2026: übrige Befunde der Kurzprüfung zum Block nennen, damit klar ist, was die Empfehlung
+        // nicht löst
+        List<String> weitere = new ArrayList<>();
+        int anm = 0;
+        for (Map.Entry<Integer, Vorpruefung.Befund> en : kurzTreffer(a.block)) {
+            Vorpruefung.Befund bf = en.getValue();
+            if (bf.titel().startsWith(Tr.t("Trägheit reicht", "Inertia")) || bf.titel().startsWith(Tr.t("Bremsweg",
+                    "Braking")) || bf.titel().startsWith(Tr.t("Durchrutschweg", "Overrun"))) {
+                continue;
+            }
+            if (bf.art() == Vorpruefung.Art.ANMERKUNG) {
+                anm++;
+            } else {
+                weitere.add((bf.art() == Vorpruefung.Art.FEHLER ? "‼ " : "• ") + Tr.t("Nr. ", "No. ") + en.getKey()
+                        + " " + bf.titel());
+            }
+        }
+        if (!weitere.isEmpty() || anm > 0) {
+            Label w = new Label(Tr.t("Nicht Teil dieser Empfehlung (Kurzprüfung, von Hand prüfen):", "Not part of this "
+                    + "recommendation (quick check, check by hand):") + (weitere.isEmpty() ? "" : "\n"
+                    + String.join("\n", weitere)) + (anm == 0 ? "" : "\n" + anm + Tr.t(" Anmerkung(en) zur Information",
+                    " note(s) for information")));
+            w.setWrapText(true);
+            w.setMinHeight(Region.USE_PREF_SIZE);
+            w.setStyle("-fx-font-size: 11px; -fx-text-fill: #8a4b00;");
+            v.getChildren().add(w);
         }
         v.setPadding(new Insets(6, 8, 8, 8));
         v.setCursor(javafx.scene.Cursor.HAND);
@@ -2557,22 +2672,21 @@ final class BlockpruefungFenster {
         }
         sb.append(haltText(f));
         if (kurz != null) {
+            // Lorenz, 20.12.2026: nach Gewicht geordnet – Fehler, Hinweise, Anmerkungen
             List<String> treffer = new ArrayList<>();
-            int nr = 0;
-            for (Vorpruefung.Befund bf : kurz.befunde()) {
-                nr++;
-                boolean nennt = enthaelt(bf.text(), f.name);
-                if (!nennt && bf.tabelle() != null) {
-                    for (List<String> z : bf.tabelle().zeilen()) {
-                        if (!z.isEmpty() && (z.get(0).equals(f.name) || z.stream().anyMatch(x -> enthaelt(x, f.name)))) {
-                            nennt = true;
-                            break;
-                        }
+            for (Vorpruefung.Art art : new Vorpruefung.Art[]{Vorpruefung.Art.FEHLER, Vorpruefung.Art.HINWEIS,
+                    Vorpruefung.Art.ANMERKUNG}) {
+                List<String> teil = new ArrayList<>();
+                for (Map.Entry<Integer, Vorpruefung.Befund> en : kurzTreffer(f.name)) {
+                    Vorpruefung.Befund bf = en.getValue();
+                    if (bf.art() == art) {
+                        teil.add((art == Vorpruefung.Art.FEHLER ? "‼ " : "• ") + Tr.t("Nr. ", "No. ") + en.getKey()
+                                + " " + bf.titel());
                     }
                 }
-                if (nennt) {
-                    treffer.add((bf.art() == Vorpruefung.Art.FEHLER ? "‼ " : "• ") + Tr.t("Nr. ", "No. ") + nr + " "
-                            + Vorpruefung.art(bf.art(), Tr.deutsch()) + ": " + bf.titel());
+                if (!teil.isEmpty()) {
+                    treffer.add(Vorpruefung.art(art, Tr.deutsch()) + ":");
+                    treffer.addAll(teil);
                 }
             }
             sb.append("\n").append(Tr.t("Befunde der Kurzprüfung zu diesem Block (Stand der Datei):", "Findings of the "
@@ -2580,6 +2694,40 @@ final class BlockpruefungFenster {
             sb.append(treffer.isEmpty() ? Tr.t("keine", "none") : String.join("\n", treffer));
         }
         return sb.toString();
+    }
+
+    /** Befunde der Kurzprüfung, die den Block nennen, mit ihrer Nummer (1-basiert). */
+    private List<Map.Entry<Integer, Vorpruefung.Befund>> kurzTreffer(String block) {
+        List<Map.Entry<Integer, Vorpruefung.Befund>> l = new ArrayList<>();
+        if (kurz == null) {
+            return l;
+        }
+        int nr = 0;
+        for (Vorpruefung.Befund bf : kurz.befunde()) {
+            nr++;
+            boolean nennt = enthaelt(bf.text(), block);
+            if (!nennt && bf.tabelle() != null) {
+                for (List<String> z : bf.tabelle().zeilen()) {
+                    if (!z.isEmpty() && (z.get(0).equals(block) || z.stream().anyMatch(x -> enthaelt(x, block)))) {
+                        nennt = true;
+                        break;
+                    }
+                }
+            }
+            if (nennt) {
+                l.add(Map.entry(nr, bf));
+            }
+        }
+        return l;
+    }
+
+    /** Anzahl Fehler, Hinweise, Anmerkungen der Kurzprüfung zu einem Block. */
+    private int[] kurzZaehlen(String block) {
+        int[] z = new int[3];
+        for (Map.Entry<Integer, Vorpruefung.Befund> en : kurzTreffer(block)) {
+            z[en.getValue().art() == Vorpruefung.Art.FEHLER ? 0 : en.getValue().art() == Vorpruefung.Art.HINWEIS ? 1 : 2]++;
+        }
+        return z;
     }
 
     /** Schwere eines Falls: 0 passt, 1 Anmerkung Trägheit, 2 Anmerkung Halt knapp, 3 Hinweis Halt zu kurz. */

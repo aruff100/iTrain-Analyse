@@ -1052,10 +1052,13 @@ public final class Vorpruefung {
                     "S. 50, S. 54, S. 56, S. 60, S. 159, S. 162", false, new Tabelle(ekopf, erlaubnisFehler));
         }
         if (!erlaubnisTeil.isEmpty()) {
-            befund(4, Art.HINWEIS, t("Routenauswahl durch Erlaubnis eingeschränkt",
+            // Lorenz, 20.12.2026: meist gewollt, deshalb nur Anmerkung (zur Information)
+            befund(0, Art.ANMERKUNG, t("Routenauswahl durch Erlaubnis eingeschränkt",
                     "Route selection restricted by permission"),
-                    t("Ein Teil der Alternativen eines Routeneintrags ist für diese Züge gesperrt.",
-                            "Some of the alternatives of a route item are blocked for these trains.")
+                    t("Zur Information: Ein Teil der Alternativen eines Routeneintrags ist für diese Züge gesperrt. "
+                            + "Ist das so gewollt, ist nichts zu tun.",
+                            "For information: some of the alternatives of a route item are blocked for these trains. "
+                                    + "If this is intended, nothing needs to be done.")
                             + (nurEiner ? t(" Bleibt nur ein Block frei, wartet der Zug, solange dieser Block "
                                     + "belegt ist, und startet die Route scheinbar nicht. Die Blocklänge spielt dabei "
                                     + "keine Rolle; bei der Auswahl \"Reihenfolge\" prüft iTrain keine Längen.",
@@ -1474,21 +1477,29 @@ public final class Vorpruefung {
                 .anyMatch(b -> b.prev().bahnsteig() != null || b.next().bahnsteig() != null);
         if (mitBahnsteig) {
             List<String> ohne = new ArrayList<>();
+            // Schattenbahnhof und verborgene Blöcke sind bewusst ohne Bahnsteig (Lorenz, 20.12.2026)
+            Set<String> schatten = new HashSet<>();
+            for (Anlage.Bahnhof bh : a.bahnhoefe) {
+                if ("shadow".equals(bh.typ())) {
+                    bh.bloecke().forEach(x -> schatten.add(x.block()));
+                }
+            }
             for (Anlage.Block b : a.bloecke.values()) {
                 if (b.aktiv() && "station".equals(b.typ()) && b.prev().bahnsteig() == null
-                        && b.next().bahnsteig() == null) {
+                        && b.next().bahnsteig() == null && !schatten.contains(b.name())
+                        && !b.optionen().contains("hidden")) {
                     ohne.add(b.name());
                 }
             }
             if (!ohne.isEmpty()) {
                 befund(0, Art.ANMERKUNG, t("Bahnhofsblöcke ohne Bahnsteig", "Station blocks without platform"),
                         t("Die Anlage hat Bahnsteige, diese Blöcke vom Typ „Bahnhof“ aber in keiner Richtung. Ohne "
-                                + "Bahnsteig halten die Züge an der Stopp-Position. Schatten- und Abstellgleise können "
-                                + "bewusst ohne Bahnsteig sein. Handlung: im Blockeditor unter „Bahnsteig“ je "
+                                + "Bahnsteig halten die Züge an der Stopp-Position. Blöcke in Schattenbahnhöfen und verborgene "
+                                + "Blöcke sind hier nicht aufgeführt; Abstellgleise können bewusst ohne Bahnsteig sein. Handlung: im Blockeditor unter „Bahnsteig“ je "
                                 + "Richtung Anfang und Länge eintragen: ",
                                 "The layout has platforms, but these blocks of type “Station” have none in either "
-                                        + "direction. Without a platform trains stop at the stop position. Fiddle "
-                                        + "yard and storage tracks may be without platform on purpose. Action: enter "
+                                        + "direction. Without a platform trains stop at the stop position. Blocks in "
+                                        + "fiddle yards and hidden blocks are not listed; storage tracks may be without platform on purpose. Action: enter "
                                         + "start and length under “Platform” per direction in the block editor: ")
                                 + liste(ohne) + ".", "S. 55, S. 121", false, null);
             }

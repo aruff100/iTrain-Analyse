@@ -46,7 +46,7 @@ V36 | 3 | HINWEIS | Wagen in aktiven Zügen ohne Länge | S. 52 | F, A
 V37 | 1 | FEHLER | Routen nicht durchführbar | S. 155, S. 158 | F, A
 V38 | 4 | HINWEIS | Routen vermutlich nicht durchführbar | S. 155, S. 159, S. 161 | F, A
 V39 | 1 | FEHLER | Route durch Erlaubnis gesperrt | S. 50, S. 54, S. 56, S. 60, S. 159, S. 162 | F, A
-V40 | 4 | HINWEIS | Routenauswahl durch Erlaubnis eingeschränkt | S. 50, S. 54, S. 56, S. 60, S. 159, S. 162 | F, A
+V40 | 0 | ANMERKUNG | Routenauswahl durch Erlaubnis eingeschränkt | S. 50, S. 54, S. 56, S. 60, S. 159, S. 162 | F, A
 V41 | 4 | HINWEIS | Wiederholte Route endet nicht am Anfang | S. 155 | F, A
 V42 | 4 | HINWEIS | Routenblöcke mit verschiedener Spurweite | S. 111 | F, A
 V43 | 4 | HINWEIS | "Kritisch" an Routeneinträgen mit Wartezeit ist wirkungslos | S. 158, S. 119 | F, A

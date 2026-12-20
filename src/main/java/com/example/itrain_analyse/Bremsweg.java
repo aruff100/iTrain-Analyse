@@ -105,10 +105,54 @@ public final class Bremsweg {
      * (null, wenn eine Länge fehlt), {@code amBahnsteig} = Zuggattung mit „Zug am Bahnsteig ausrichten“.
      */
     public record Zug(String name, Lok lok, Double limit, Set<String> routenBloecke, Double laenge,
-                      boolean amBahnsteig) {
+                      boolean amBahnsteig, Set<String> verboten, Set<String> nurErlaubt) {
 
         public Zug(String name, Lok lok, Double limit, Set<String> routenBloecke) {
             this(name, lok, limit, routenBloecke, null, false);
+        }
+
+        public Zug(String name, Lok lok, Double limit, Set<String> routenBloecke, Double laenge, boolean amBahnsteig) {
+            this(name, lok, limit, routenBloecke, laenge, amBahnsteig, Set.of(), null);
+        }
+
+        /**
+         * Darf der Zug in den Block? Erlaubnisse von Zug, Zuggattung, Loks und Wagen (Handbuch S. 47, S. 55; Lorenz,
+         * 20.12.2026: Züge ohne Erlaubnis wurden mitgerechnet). „Keine Erlaubnis zu“ mit Seite zählt hier nicht, weil
+         * die Seite nur eine Fahrtrichtung sperrt; „Nur Erlaubnis zu“ gilt für den Block in jeder Richtung.
+         */
+        public boolean darf(String block) {
+            return !verboten.contains(block) && (nurErlaubt == null || nurErlaubt.contains(block));
+        }
+    }
+
+    /** Liest {@code <permissions>} eines Elements in die beiden Mengen (verboten / nur erlaubt). */
+    static void erlaubnisLesen(XmlNode e, Set<String> verboten, Set<String>[] nur) {
+        XmlNode p = e == null ? null : e.findChild("permissions");
+        if (p == null || p.getAttribute("allowance") != null) {
+            return;
+        }
+        boolean exklusiv = "exclusive".equals(p.getAttribute("access-type"));
+        boolean verbot = "forbidden".equals(p.getAttribute("access-type"))
+                || "true".equals(p.getAttribute("access-forbidden"));
+        if (!exklusiv && !verbot) {
+            return;
+        }
+        Set<String> bl = new LinkedHashSet<>();
+        for (XmlNode b : p.getChildren()) {
+            if ("block".equals(b.getTagName()) && b.getAttribute("name") != null) {
+                if (exklusiv || b.getAttribute("side") == null) {
+                    bl.add(b.getAttribute("name"));
+                }
+            }
+        }
+        if (exklusiv) {
+            if (nur[0] == null) {
+                nur[0] = new LinkedHashSet<>(bl);
+            } else {
+                nur[0].retainAll(bl);
+            }
+        } else {
+            verboten.addAll(bl);
         }
     }
 
@@ -344,10 +388,15 @@ public final class Bremsweg {
             }
         }
         Map<String, Double> fzLaenge = new HashMap<>();
+        Map<String, XmlNode> fzKnoten = new HashMap<>();
+        Map<String, XmlNode> gattungKnoten = new HashMap<>();
         for (String tag : new String[]{"locomotives", "wagons"}) {
             XmlNode n = ci == null ? null : ci.findChild(tag);
             if (n != null) {
                 for (XmlNode f : n.getChildren()) {
+                    if (f.getAttribute("name") != null) {
+                        fzKnoten.put(f.getTagName() + ":" + f.getAttribute("name"), f);
+                    }
                     XmlNode ln = f.findChild("length");
                     if (f.getAttribute("name") != null && ln != null && zahl(ln.getTextContent(), 0) > 0) {
                         fzLaenge.put(f.getTagName() + ":" + f.getAttribute("name"), zahl(ln.getTextContent(), 0));
@@ -360,6 +409,9 @@ public final class Bremsweg {
         XmlNode types = ci == null ? null : ci.findChild("train-types");
         if (types != null) {
             for (XmlNode t : types.getChildren()) {
+                if (t.getAttribute("name") != null) {
+                    gattungKnoten.put(t.getAttribute("name"), t);
+                }
                 XmlNode sl = t.findChild("speed-limit");
                 if (t.getAttribute("name") != null && sl != null) {
                     gattungLimit.put(t.getAttribute("name"), zahl(sl.getAttribute("value"), 0));
@@ -432,7 +484,20 @@ public final class Bremsweg {
                     }
                 }
                 boolean amBs = tt != null && gattungBahnsteig.contains(tt.getAttribute("name"));
-                zuege.add(new Zug(t.getAttribute("name"), haupt, limit, rb, zl == null || zl <= 0 ? null : zl, amBs));
+                Set<String> verboten = new LinkedHashSet<>();
+                @SuppressWarnings("unchecked")
+                Set<String>[] nur = new Set[1];
+                erlaubnisLesen(t, verboten, nur);
+                if (tt != null) {
+                    erlaubnisLesen(gattungKnoten.get(tt.getAttribute("name")), verboten, nur);
+                }
+                if (comp != null) {
+                    for (XmlNode c : comp.getChildren()) {
+                        erlaubnisLesen(fzKnoten.get(c.getTagName() + ":" + c.getAttribute("name")), verboten, nur);
+                    }
+                }
+                zuege.add(new Zug(t.getAttribute("name"), haupt, limit, rb, zl == null || zl <= 0 ? null : zl, amBs,
+                        verboten, nur[0]));
             }
         }
 
@@ -518,10 +583,12 @@ public final class Bremsweg {
                     }
                 }
                 List<Fall> faelle = new ArrayList<>();
-                List<Zug> relevant = zuege.stream().filter(z -> z.routenBloecke().contains(b.name)).toList();
+                // Nur Züge, die laut Erlaubnis in den Block dürfen (Lorenz, 20.12.2026)
+                List<Zug> erlaubt = zuege.stream().filter(z -> z.darf(b.name)).toList();
+                List<Zug> relevant = erlaubt.stream().filter(z -> z.routenBloecke().contains(b.name)).toList();
                 boolean ausRouten = !relevant.isEmpty();
-                List<Zug> kandidaten = zugName == null ? (ausRouten ? relevant : zuege)
-                        : zuege.stream().filter(z -> z.name().equals(zugName)).toList();
+                List<Zug> kandidaten = zugName == null ? (ausRouten ? relevant : erlaubt)
+                        : erlaubt.stream().filter(z -> z.name().equals(zugName)).toList();
                 for (Zug z : kandidaten) {
                     double ve = Math.min(v, z.limit() == null ? v : z.limit());
                     ve = Math.min(ve, z.lok().hoechste());
