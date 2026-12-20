@@ -247,7 +247,11 @@ public final class TcdSchreiber {
             Matcher m = p.matcher(t);
             m.region(von, bis);
             while (m.find()) {
-                if (pflichtAttribut != null && !m.group(1).contains(pflichtAttribut + "=")) {
+                // Definition statt Verweis: mit Pflichtattribut (z. B. type) oder, wenn iTrain es weglässt (normaler
+                // Block ohne type, Anwender 20.12.2026: „block „BM010“ nicht gefunden“), ein Element mit Inhalt
+                // ohne side= (Verweise wie <block name="…" side="next"/> sind leer)
+                if (pflichtAttribut != null && !m.group(1).contains(pflichtAttribut + "=")
+                        && (m.group(1).endsWith("/") || m.group(1).contains("side="))) {
                     continue;
                 }
                 int start = m.start();
