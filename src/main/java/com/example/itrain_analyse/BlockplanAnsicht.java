@@ -81,6 +81,48 @@ public final class BlockplanAnsicht {
         neuZeichnen();
     }
 
+    /**
+     * Maximale Zuglänge je Block in cm (null = keine Angabe); gezeichnet als Maßlinie mit Zahl über dem Kasten
+     * (Anwender 20.12.2026).
+     */
+    private java.util.function.Function<String, Double> masslinie;
+
+    public void setMasslinie(java.util.function.Function<String, Double> f) {
+        this.masslinie = f;
+        neuZeichnen();
+    }
+
+    /** Hervorgehobener Block (Maus über einem Abschnitt der Empfehlungsliste, Anwender 20.12.2026) oder null. */
+    private String hervor;
+    private Rectangle hervorRahmen;
+
+    /** Hebt einen Block hervor, ohne den Plan neu zu zeichnen; null nimmt die Hervorhebung zurück. */
+    public void hervorheben(String block) {
+        hervor = block;
+        if (hervorRahmen != null) {
+            flaeche.getChildren().remove(hervorRahmen);
+            hervorRahmen = null;
+        }
+        double[] k = block == null ? null : kaesten.get(block);
+        if (k == null) {
+            return;
+        }
+        hervorRahmen = new Rectangle(k[0] - 6, k[1] - 6, k[2] + 12, k[3] + 12);
+        hervorRahmen.setArcWidth(14);
+        hervorRahmen.setArcHeight(14);
+        hervorRahmen.setFill(Color.web("#ff9800", 0.18));
+        hervorRahmen.setStroke(Color.web("#ff6f00"));
+        hervorRahmen.setStrokeWidth(4);
+        hervorRahmen.setEffect(new javafx.scene.effect.DropShadow(12, Color.web("#ff9800")));
+        hervorRahmen.setMouseTransparent(true);
+        flaeche.getChildren().add(hervorRahmen);
+    }
+
+    /** Liegt der Block in diesem Gleisbild? */
+    public boolean zeigt(String block) {
+        return kaesten.containsKey(block);
+    }
+
     public void setDefekt(java.util.function.Predicate<String> defekt) {
         this.defekt = defekt == null ? n -> false : defekt;
         neuZeichnen();
@@ -433,6 +475,7 @@ public final class BlockplanAnsicht {
                 richtungsPfeil(b, px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, umgekehrt);
                 if (hauptTeil) {
                     endenBeschriften(b, px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, umgekehrt);
+                    masslinieZeichnen(b, px(m[0]) - w / 2, px(m[1]) - h / 2, w, h, waag, schrift);
                 }
                 if (hauptTeil && !b.melderListe.isEmpty()) {
                     // Melder in Fahrrichtung prev → next; die Kette läuft in Richtung des Blocksymbols
@@ -462,6 +505,46 @@ public final class BlockplanAnsicht {
         // Automatiken und Bahnhöfe werden nicht umrandet, sondern über die Farben der Blöcke gezeigt
         // (Legende unter der Verkehrsleitung).
         flaeche.setPrefSize(maxX + RAND * 2, maxY + RAND * 2);
+        hervorRahmen = null;
+        hervorheben(hervor);
+    }
+
+    /** Maßlinie |—| mit der maximalen Zuglänge über (waagerecht) bzw. links neben (senkrecht) dem Kasten. */
+    private void masslinieZeichnen(Block b, double x, double y, double w, double h, boolean waag, Color schrift) {
+        Double laenge = masslinie == null ? null : masslinie.apply(b.name);
+        if (laenge == null) {
+            return;
+        }
+        Color c = schrift.deriveColor(0, 1, 1, 0.8);
+        List<javafx.scene.shape.Line> linien = new ArrayList<>();
+        Text t = new Text(String.format(Locale.GERMANY, "%.0f cm", laenge));
+        t.setFont(Font.font(null, FontWeight.BOLD, 9));
+        t.setFill(c);
+        double tw = t.getLayoutBounds().getWidth();
+        if (waag) {
+            double ly = y - 5;
+            linien.add(new javafx.scene.shape.Line(x + 2, ly, x + w - 2, ly));
+            linien.add(new javafx.scene.shape.Line(x + 2, ly - 3, x + 2, ly + 3));
+            linien.add(new javafx.scene.shape.Line(x + w - 2, ly - 3, x + w - 2, ly + 3));
+            t.setX(x + w / 2 - tw / 2);
+            t.setY(ly - 3);
+        } else {
+            double lx = x - 5;
+            linien.add(new javafx.scene.shape.Line(lx, y + 2, lx, y + h - 2));
+            linien.add(new javafx.scene.shape.Line(lx - 3, y + 2, lx + 3, y + 2));
+            linien.add(new javafx.scene.shape.Line(lx - 3, y + h - 2, lx + 3, y + h - 2));
+            t.setX(lx - 3 - tw / 2 - 4);
+            t.setY(y + h / 2 + 3);
+            t.setRotate(-90);
+        }
+        for (javafx.scene.shape.Line l : linien) {
+            l.setStroke(c);
+            l.setStrokeWidth(1);
+            l.setMouseTransparent(true);
+        }
+        Tooltip.install(t, new Tooltip(Tr.tr("Maximale Zuglänge (Grenzzeichen bis Halt)")));
+        flaeche.getChildren().addAll(linien);
+        flaeche.getChildren().add(t);
     }
 
     /**
@@ -845,8 +928,9 @@ public final class BlockplanAnsicht {
         }
         flaeche.getChildren().addAll(r, t);
         if (bearbeitet.test(b.name)) {
-            double hx = x + w / 2;
-            double hy = y - 10;
+            // rechts oben, damit die Maßlinie über dem Kasten frei bleibt (Anwender 20.12.2026)
+            double hx = x + w;
+            double hy = y - 2;
             javafx.scene.shape.Circle kreis = new javafx.scene.shape.Circle(hx, hy, 8, Color.web("#2e9d4f"));
             kreis.setStroke(Color.WHITE);
             kreis.setStrokeWidth(1.2);

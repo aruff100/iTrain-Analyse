@@ -504,7 +504,7 @@ final class BlockpruefungFenster {
 
     private void aufbauen(Window owner) {
         Blockplan plan = erg.plan();
-        TabPane tabs = new TabPane();
+        tabs = new TabPane();
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         BlockplanAnsicht.Ereignisse ev = new BlockplanAnsicht.Ereignisse() {
             @Override
@@ -523,6 +523,7 @@ final class BlockpruefungFenster {
             an.setDefekt(defekt::contains);
             an.setBearbeitet(n -> uebernahmen.values().stream().anyMatch(u -> u.block().equals(n)));
             an.setRichtungsFarbe(this::richtungsFarbe);
+            an.setMasslinie(this::maxZuglaenge);
             ansichten.add(an);
             tabs.getTabs().add(new Tab(bilder.get(i), an.getView()));
         }
@@ -531,6 +532,7 @@ final class BlockpruefungFenster {
             an.setDefekt(defekt::contains);
             an.setBearbeitet(n -> uebernahmen.values().stream().anyMatch(u -> u.block().equals(n)));
             an.setRichtungsFarbe(this::richtungsFarbe);
+            an.setMasslinie(this::maxZuglaenge);
             ansichten.add(an);
             tabs.getTabs().add(new Tab(Tr.t("Blöcke", "Blocks"), an.getView()));
         }
@@ -776,6 +778,18 @@ final class BlockpruefungFenster {
             }
         });
         stage.show();
+        // Anwender 20.12.2026: beim Erscheinen immer „Gleisplan einpassen“ – nach dem Anzeigen und noch einmal,
+        // wenn das Fenster seine gespeicherte Größe hat; beim Wechsel des Reiters ebenso
+        javafx.application.Platform.runLater(() -> ansichten.forEach(BlockplanAnsicht::einpassen));
+        javafx.animation.PauseTransition spaeter = new javafx.animation.PauseTransition(javafx.util.Duration.millis(400));
+        spaeter.setOnFinished(e -> ansichten.forEach(BlockplanAnsicht::einpassen));
+        spaeter.play();
+        tabs.getSelectionModel().selectedIndexProperty().addListener((o, a, n) -> {
+            int i = n.intValue();
+            if (i >= 0 && i < ansichten.size()) {
+                javafx.application.Platform.runLater(() -> ansichten.get(i).einpassen());
+            }
+        });
     }
 
     /**
@@ -1758,6 +1772,51 @@ final class BlockpruefungFenster {
     /** Angezeigte Liste: null = Einzelprüfung, false = Empfehlungen, true = Nur Rote ändern. */
     private Boolean empfModus;
 
+    private TabPane tabs;
+
+    /** Hebt einen Block in allen Gleisbildern hervor und wechselt bei Bedarf auf den Reiter, der ihn zeigt. */
+    private void blockHervorheben(String block) {
+        ansichten.forEach(an -> an.hervorheben(block));
+        if (block == null || tabs == null || ansichten.size() != tabs.getTabs().size()) {
+            return;
+        }
+        int sel = tabs.getSelectionModel().getSelectedIndex();
+        if (sel >= 0 && ansichten.get(sel).zeigt(block)) {
+            return;
+        }
+        for (int i = 0; i < ansichten.size(); i++) {
+            if (ansichten.get(i).zeigt(block)) {
+                tabs.getSelectionModel().select(i);
+                return;
+            }
+        }
+    }
+
+    /**
+     * Maximale Zuglänge eines Blocks für die Maßlinie im Gleisplan (Anwender 20.12.2026): vom Grenzzeichen bis zum
+     * Halt (Handbuch S. 117), bei zwei Fahrtrichtungen der kleinere Wert; nach dem Stand mit übernommenen Änderungen.
+     */
+    private Double maxZuglaenge(String name) {
+        Block b = erg.plan().block(name);
+        if (b == null || "turnout".equals(b.typ) || BlockplanAnsicht.unveraenderlich(b) || b.laenge <= 0) {
+            return null;
+        }
+        Double min = null;
+        for (int s = 0; s < 2; s++) {
+            if (s == 0 && "single".equals(b.richtung) || b.keinHalt[s]) {
+                continue;
+            }
+            Double[] p = b.positionen[s];
+            double g = p == null || p[0] == null ? 0 : p[0];
+            Double st = p == null ? null : p[2];
+            double stopp = st == null || st == 0 ? b.laenge : st > 0 ? st : b.laenge + st;
+            stopp = Math.max(0, Math.min(b.laenge, stopp));
+            double n = Math.max(0, stopp - g);
+            min = min == null ? n : Math.min(min, n);
+        }
+        return min;
+    }
+
     /** Rechnung der Datei ohne übernommene Änderungen für den gewählten Zug (null = ungünstigster Zug je Block). */
     private Bremsweg.Ergebnis ergebnisDatei() {
         if (zugWahl == null || wurzel == null) {
@@ -2015,6 +2074,9 @@ final class BlockpruefungFenster {
         }
         v.setPadding(new Insets(6, 8, 8, 8));
         v.setCursor(javafx.scene.Cursor.HAND);
+        // Anwender 20.12.2026: Maus über dem Abschnitt hebt den Block im Gleisplan hervor
+        v.setOnMouseEntered(e -> blockHervorheben(a.block));
+        v.setOnMouseExited(e -> blockHervorheben(null));
         v.setOnMouseClicked(e -> {
             a.bestaetigt = !a.bestaetigt;
             abschnittFarbe(a);
