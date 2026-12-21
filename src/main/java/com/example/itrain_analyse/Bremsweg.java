@@ -542,7 +542,9 @@ public final class Bremsweg {
         weichen(ci, weichenTempo);
         Map<String, List<Richtung>> ergebnis = new LinkedHashMap<>();
         for (Block b : plan.bloecke().values()) {
-            if (b.laenge <= 0 || "turnout".equals(b.typ) || "turntable".equals(b.typ)) {
+            // Drehscheibe, Schiebebühne und Zugmagazin halten mittig: kein Bremsweg (Christoph, 21.12.2026)
+            if (b.laenge <= 0 || "turnout".equals(b.typ) || "turntable".equals(b.typ)
+                    || "transfer_table".equals(b.typ) || "shift_table".equals(b.typ)) {
                 continue;
             }
             List<Richtung> rl = new ArrayList<>();

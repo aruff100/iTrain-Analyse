@@ -850,7 +850,8 @@ public final class BlockplanAnsicht {
      * sind im Blockeditor nicht sichtbar (Handbuch iTrain 6.0); die Visuelle Blockprüfung zeigt sie nur grau an.
      */
     static boolean unveraenderlich(Block b) {
-        return b != null && ("turntable".equals(b.typ) || "transfer_table".equals(b.typ) || "transfer".equals(b.typ));
+        return b != null && ("turntable".equals(b.typ) || "transfer_table".equals(b.typ) || "transfer".equals(b.typ)
+                || "shift_table".equals(b.typ));
     }
 
     private void kasten(Block b, double x, double y, double w, double h, boolean waag, Color schrift, boolean gestrichelt) {

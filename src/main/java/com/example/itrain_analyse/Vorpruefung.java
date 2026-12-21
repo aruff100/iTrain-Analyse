@@ -1242,7 +1242,9 @@ public final class Vorpruefung {
         List<List<String>> fehlt = new ArrayList<>();
         List<List<String>> hinter = new ArrayList<>();
         for (Anlage.Block b : a.bloecke.values()) {
-            if (!b.aktiv() || "turntable".equals(b.typ()) || "transfer".equals(b.typ())) {
+            // Drehscheibe, Schiebebühne und Zugmagazin halten mittig, ohne Stopp-Position (Christoph, 21.12.2026)
+            if (!b.aktiv() || "turntable".equals(b.typ()) || "transfer".equals(b.typ())
+                    || "transfer_table".equals(b.typ()) || "shift_table".equals(b.typ())) {
                 continue;
             }
             for (Anlage.Richtung r : List.of(b.prev(), b.next())) {
@@ -1270,11 +1272,11 @@ public final class Vorpruefung {
             befund(2, Art.HINWEIS, t("Stopp-Position fehlt", "Stop position missing"),
                     t("In diesen Blockrichtungen können Züge ankommen, die Stopp-Position ist aber 0 oder leer. Sie "
                             + "ist die letzte Stelle, an der ein Zug im Block halten darf, kurz vor dem Signal am "
-                            + "Blockende. Handlung: Block doppelklicken und die Stopp-Position eintragen, z. B. als "
+                            + "Blockende. Handlung: Im Gleisbild mit der rechten Maustaste auf den Block klicken, „Eigenschaften“ wählen und die Stopp-Position eintragen, z. B. als "
                             + "negativen Wert vom Blockende aus.",
                             "Trains can arrive in these block directions, but the stop position is 0 or empty. It is "
                                     + "the last point where a train may stop in the block, shortly before the signal "
-                                    + "at the end of the block. Action: double-click the block and enter the stop "
+                                    + "at the end of the block. Action: right-click the block in the track diagram, choose “Properties” and enter the stop "
                                     + "position, e.g. as a negative value from the end of the block."),
                     "S. 117", false, new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction"),
                             t("Stopp-Position", "Stop position")), fehlt));
@@ -2265,12 +2267,12 @@ public final class Vorpruefung {
                             + "Blockrichtungen liegt der Halt im ersten Drittel des Blocks, oft nur 1 cm nach der "
                             + "Einfahrt. Der Zug kann dann nicht bremsen und hält zu spät oder fährt in den nächsten "
                             + "Block. Vermutlich ist der Wert mit Minus gemeint (Abstand vor dem Blockende). Handlung: "
-                            + "Block doppelklicken, Registerkarte der Fahrtrichtung, Stopp-Position mit Minus eintragen.",
+                            + "Im Gleisbild mit der rechten Maustaste auf den Block klicken, „Eigenschaften“ wählen, Registerkarte der Fahrtrichtung, Stopp-Position mit Minus eintragen.",
                             "Positive stop positions count from the block start, negative ones from the block end. For "
                                     + "these block directions the stop lies in the first third of the block, often "
                                     + "only 1 cm after the entry. The train cannot brake and stops too late or runs "
                                     + "into the next block. The value is probably meant with a minus (distance before "
-                                    + "the block end). Action: double-click the block, tab of the direction, enter "
+                                    + "the block end). Action: right-click the block in the track diagram, choose “Properties”, tab of the direction, enter "
                                     + "the stop position with a minus."),
                     "S. 117", false,
                     new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction"), t("Länge (cm)", "Length (cm)"),

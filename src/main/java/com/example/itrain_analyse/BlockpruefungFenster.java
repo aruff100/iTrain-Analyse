@@ -585,7 +585,7 @@ final class BlockpruefungFenster {
         pfeil.setFill(Color.web("#4b5563"));
         HBox legPfeil = new HBox(5, pfeil, new Label(Tr.t("Pfeile im Block", "arrows in the block")));
         legPfeil.setAlignment(Pos.CENTER_LEFT);
-        HBox legGrau = legende(Color.web("#dcdcdc"), Tr.t("Drehscheibe, Schiebebühne", "turntable, transfer table"));
+        HBox legGrau = legende(Color.web("#dcdcdc"), Tr.t("Drehscheibe, Schiebebühne, Zugmagazin", "turntable, transfer table, train magazine"));
         javafx.scene.layout.FlowPane flaechen = new javafx.scene.layout.FlowPane(14, 4,
                 legende(OK, Tr.t("Bremsweg passt", "braking distance fits")), legOrange, legRot,
                 legende(null, Tr.t("nicht gerechnet", "not calculated")), legPfeil, legGrau);
