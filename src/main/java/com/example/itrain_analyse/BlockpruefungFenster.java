@@ -2304,8 +2304,18 @@ final class BlockpruefungFenster {
         // nicht löst
         List<String> weitere = new ArrayList<>();
         int anm = 0;
+        // Setzt die Empfehlung in jeder Richtung ohne Stopp-Position eine, sind diese beiden Befunde damit gelöst
+        boolean stoppGeloest = a.richtungen.stream().anyMatch(r -> stoppGeaendert(r.alt(), r.neu()))
+                && ergebnisDatei().richtungen(a.block).stream().filter(r -> r.schlechtester() != null
+                && r.schlechtester().durchrutschGefahr()).allMatch(r -> a.richtungen.stream().anyMatch(x ->
+                x.nachNext() == r.nachNext() && stoppGeaendert(x.alt(), x.neu())));
+        Set<String> stoppTitel = Set.of(Tr.t("Stopp-Position fehlt", "Stop position missing"),
+                Tr.t("Stopp-Position am Blockende (Durchrutschgefahr)", "Stop position at the block end (risk of overrunning)"));
         for (Map.Entry<Integer, Vorpruefung.Befund> en : kurzTreffer(a.block)) {
             Vorpruefung.Befund bf = en.getValue();
+            if (stoppGeloest && stoppTitel.contains(bf.titel())) {
+                continue;
+            }
             if (bf.titel().startsWith(Tr.t("Trägheit reicht", "Inertia")) || bf.titel().startsWith(Tr.t("Bremsweg",
                     "Braking")) || bf.titel().startsWith(Tr.t("Durchrutschweg", "Overrun"))) {
                 continue;
@@ -4019,6 +4029,15 @@ final class BlockpruefungFenster {
      * gegliedert (Anwender 12.12.2026): dieser Block, der Vorblock, die Lok.
      */
     /**
+     * Eingetragene Stopp-Position geändert? Nicht {@code stopp()} vergleichen: Bei Zügen, die am Bahnsteig halten, ist
+     * das der Halt am Bahnsteig; eine empfohlene Stopp-Position ging dadurch verloren (22.12.2026, CS_B3 der
+     * Beispielanlage: „Danach: passt“ und „Keine Änderung möglich“).
+     */
+    static boolean stoppGeaendert(Bremsweg.Fall alt, Bremsweg.Fall neu) {
+        return Math.abs(alt.stoppEingetragen() - neu.stoppEingetragen()) > 0.05;
+    }
+
+    /**
      * Dieselben Änderungen wie {@link #aenderungen}, als Aufträge für {@link TcdSchreiber}. Was sich nicht in die
      * Datei schreiben lässt (Einstellungen des Programms, Signal vor der Weiche), landet in {@code vonHand}.
      */
@@ -4040,7 +4059,7 @@ final class BlockpruefungFenster {
                     : String.format(Locale.GERMANY, "%.1f cm", n.bremse()))
                     + Tr.t(" (bisher ", " (before ") + BlockBericht.bremsposition(a) + ")"));
         }
-        if (Math.abs(alt.stopp() - neu.stopp()) > 0.05) {
+        if (stoppGeaendert(alt, neu)) {
             double st = n.stopp() == null ? 0 : n.stopp();
             l.add(new TcdSchreiber.Aenderung(TcdSchreiber.Art.BLOCK_POSITION, n.block(), seite, "stop", st,
                     imBlock + Tr.t("Stopp-Position ", "stop position ") + String.format(Locale.GERMANY, "%.1f cm", st)
@@ -4133,7 +4152,7 @@ final class BlockpruefungFenster {
                     : n.bremse() == 0 ? Tr.t("aktivieren mit 0", "activate with 0")
                     : String.format(Locale.GERMANY, "%.1f cm", n.bremse())));
         }
-        if (Math.abs(alt.stopp() - neu.stopp()) > 0.05) {
+        if (stoppGeaendert(alt, neu)) {
             block.add(Tr.t("Stopp-Position: ", "stop position: ") + (n.stopp() == null ? "0"
                     : String.format(Locale.GERMANY, "%.1f cm", n.stopp())));
         }

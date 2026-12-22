@@ -223,4 +223,21 @@ class BremswegTest {
         return Bremsweg.analysiere(XmlNode.aus(Anlage.lies(f).wurzel)).richtungen("H").stream()
                 .mapToLong(r -> r.faelle().size()).sum();
     }
+
+    /** Block mit Bahnsteig: neue Stopp-Position zählt als Änderung, auch wenn der Zug am Bahnsteig hält (22.12.2026). */
+    @Test
+    void stoppAenderungTrotzHaltAmBahnsteig(@TempDir Path dir) throws IOException {
+        Bremsweg.Eingabe e = rechne(dir, tcd(200, -5, "brake=\"0.0\"", "6.0.4")).richtungen("H").get(0).schlechtester().e();
+        Bremsweg.Zug z = new Bremsweg.Zug(e.zug().name(), e.zug().lok(), e.zug().limit(), e.zug().routenBloecke(), 50.0, true);
+        Bremsweg.Bahnsteig bs = new Bremsweg.Bahnsteig(0, 200, 100.0);
+        Bremsweg.Fall[] f = new Bremsweg.Fall[2];
+        Double[] stopp = {null, -21.0};
+        for (int i = 0; i < 2; i++) {
+            f[i] = Bremsweg.rechne(new Bremsweg.Eingabe(e.block(), e.nachNext(), e.laenge(), e.ein(), 0.0, stopp[i], e.v(),
+                    e.vQuelle(), e.vorblock(), e.vb(), e.letzterMelder(), z, e.verzMs(), e.schritt(), e.reaktionMs(),
+                    e.offset(), e.massstab(), e.grenz(), bs, e.melderAnfaenge()), true);
+        }
+        assertEquals(f[0].stopp(), f[1].stopp(), 0.01);
+        assertTrue(BlockpruefungFenster.stoppGeaendert(f[0], f[1]));
+    }
 }

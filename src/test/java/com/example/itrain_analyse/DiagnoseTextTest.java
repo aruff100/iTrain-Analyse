@@ -100,4 +100,17 @@ class DiagnoseTextTest {
         assertEquals(DiagnoseText.Art.MELDER_OHNE_LAENGE, m.get(4).art());
         assertEquals("Gleis2", m.get(2).objekt());
     }
+
+    /** Loks öffnet man im Lokeditor, nicht im Gleisbild-Editor (22.12.2026). */
+    @Test
+    void schnittstelleFehltNenntDenRichtigenEditor() {
+        I18n.setSprache("de");
+        java.util.Set<String> loks = java.util.Set.of("BR80");
+        String lok = AnfaengerRunde.schnittstelleFehlt(List.of("BR80"), loks);
+        assertTrue(lok.contains("Lokeditor") && !lok.contains("Gleisbild-Editor"), lok);
+        String weiche = AnfaengerRunde.schnittstelleFehlt(List.of("W1"), loks);
+        assertTrue(!weiche.contains("Lokeditor") && weiche.contains("Gleisbild-Editor"), weiche);
+        String beide = AnfaengerRunde.schnittstelleFehlt(List.of("BR80", "W1"), loks);
+        assertTrue(beide.contains("Loks (BR80)") && beide.contains("Gleisbild-Editor"), beide);
+    }
 }

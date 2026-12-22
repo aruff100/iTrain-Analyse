@@ -175,7 +175,7 @@ final class AnfaengerRunde {
         boolean deutsch = List.of("de", "nl").contains(I18n.sprache());
         Vorpruefung.Ergebnis vp = Vorpruefung.pruefe(a, deutsch, false, false);
         List<DiagnoseText.Meldung> meldungen = DiagnoseText.lies(diagnose);
-        List<Punkt> alle = punkte(DiagnoseText.gruppiere(meldungen), vp);
+        List<Punkt> alle = punkte(DiagnoseText.gruppiere(meldungen), vp, a.loks.keySet());
         return weiter(a, alle, meldungen.size(), diagnose);
     }
 
@@ -212,12 +212,12 @@ final class AnfaengerRunde {
      * Alle Punkte: Diagnose und Vorprüfung, sortiert nach Fehler, Warnung, Information; bei gleicher Stufe die
      * Diagnose zuerst. Befunde der Vorprüfung, die eine Meldung der Diagnose schon abdeckt, entfallen.
      */
-    static List<Punkt> punkte(List<DiagnoseText.Gruppe> gruppen, Vorpruefung.Ergebnis vp) {
+    static List<Punkt> punkte(List<DiagnoseText.Gruppe> gruppen, Vorpruefung.Ergebnis vp, Set<String> loks) {
         List<Punkt> liste = new ArrayList<>();
         Set<DiagnoseText.Art> arten = new java.util.HashSet<>();
         for (DiagnoseText.Gruppe g : gruppen) {
             arten.add(g.art());
-            liste.add(ausDiagnose(g));
+            liste.add(ausDiagnose(g, loks));
         }
         if (vp != null) {
             for (Vorpruefung.Befund b : vp.befunde()) {
@@ -259,7 +259,18 @@ final class AnfaengerRunde {
             Map.entry("Hauptsignal in mehreren Blöcken oder Richtungen", DiagnoseText.Art.SIGNAL_MEHRERE_BLOECKE),
             Map.entry("Home signal in several blocks or directions", DiagnoseText.Art.SIGNAL_MEHRERE_BLOECKE));
 
-    private static Punkt ausDiagnose(DiagnoseText.Gruppe g) {
+    /** „Schnittstelle fehlt“: Loks öffnet man im Lokeditor, alles andere im Gleisbild-Editor (BR80, Testkreis 1). */
+    static String schnittstelleFehlt(List<String> objekte, Set<String> loks) {
+        List<String> l = objekte.stream().filter(loks::contains).toList();
+        if (l.isEmpty()) {
+            return I18n.t("diag.schnittstelle_fehlt.text");
+        }
+        return l.size() == objekte.size() ? I18n.t("diag.schnittstelle_fehlt.lok")
+                : I18n.t("diag.schnittstelle_fehlt.text") + "\n" + I18n.t("diag.schnittstelle_fehlt.auchlok",
+                        String.join(", ", l));
+    }
+
+    private static Punkt ausDiagnose(DiagnoseText.Gruppe g, Set<String> loks) {
         Stufe s = switch (g.stufe()) {
             case FEHLER -> Stufe.FEHLER;
             case WARNUNG -> Stufe.WARNUNG;
@@ -269,6 +280,9 @@ final class AnfaengerRunde {
         String titel = g.art() == DiagnoseText.Art.SONSTIGE ? g.kategorie() : I18n.t(k + ".titel");
         String erklaerung = g.art() == DiagnoseText.Art.SONSTIGE ? I18n.t("diag.sonstige.text") : I18n.t(k + ".text");
         List<String> objekte = g.objekte();
+        if (g.art() == DiagnoseText.Art.SCHNITTSTELLE_FEHLT) {
+            erklaerung = schnittstelleFehlt(objekte, loks);
+        }
         StringBuilder befund = new StringBuilder(I18n.t("anf2.befund.diagnose", objekte.size()))
                 .append(' ').append(namen(objekte));
         // Mit Objektliste (z. B. die Blöcke eines Signals) oder unbekannter Art: die Zeilen wörtlich.
