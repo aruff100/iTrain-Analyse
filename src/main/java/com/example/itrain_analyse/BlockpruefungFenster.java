@@ -1263,8 +1263,8 @@ final class BlockpruefungFenster {
                 u.append(Tr.t("Kein Bremsweg gerechnet.", "No braking distance calculated."));
             } else {
                 u.append(Tr.t("Gerechnet für ", "Calculated for ")).append(String.join(", ", zuege))
-                        .append(zug == null ? Tr.t(" (ungünstigster Zug, der hier halten darf)", " (least favourable "
-                        + "train allowed to stop here)") : Tr.t(" (gewählter Zug)", " (selected train)")).append(".");
+                        .append(zug == null ? Tr.t(" (ungünstigster Zug, der laut Erlaubnis hierher darf)", " (least "
+                        + "favourable train allowed here by permission)") : Tr.t(" (gewählter Zug)", " (selected train)")).append(".");
             }
             int[] z = kurzZaehlen(name);
             if (z[0] + z[1] + z[2] > 0) {
@@ -1280,6 +1280,17 @@ final class BlockpruefungFenster {
                     t.add(z[2] + Tr.t(z[2] == 1 ? " Anmerkung" : " Anmerkungen", z[2] == 1 ? " note" : " notes"));
                 }
                 u.append(String.join(", ", t)).append(Tr.t(" (Liste unten).", " (list below)."));
+            }
+            // Ludwig, 22.12.2026: ein ausgewählter Zug wird auch ohne Erlaubnis gerechnet – dann deutlich sagen
+            for (int i = 0; i < 2; i++) {
+                Bremsweg.Fall f = aktuell[i];
+                if (zug != null && f != null && !f.e().zug().darf(name)) {
+                    u.append(Tr.t("  Achtung: " + zug + " hat laut Erlaubnis keinen Zugang zu diesem Block; iTrain "
+                            + "schickt ihn nicht hierher. Die Rechnung zeigt nur, ob er passen würde.", "  Note: "
+                            + zug + " has no permission for this block; iTrain does not send it here. The calculation "
+                            + "only shows whether it would fit."));
+                    break;
+                }
             }
             if ("shunt".equals(b.typ)) {
                 u.append(Tr.t("  Rangierblock: gerechnet, weil Züge hier halten können (z. B. beim Pendeln).",
@@ -2100,10 +2111,10 @@ final class BlockpruefungFenster {
                 : Tr.t("Empfehlungen", "Recommendations"));
         // Für welchen Zug gerechnet wurde, deutlich oben (Anwender 20.12.2026)
         Label zugText = new Label(zugWahl == null
-                ? Tr.t("Gerechnet für den ungünstigsten Zug je Block (längster Bremsweg), nur Züge, die laut Erlaubnis "
-                + "hier halten dürfen. Andere Züge halten damit früher. Einen bestimmten Zug wählen Sie oben bei „Zug:“, dann den Knopf erneut drücken.",
-                "Calculated for the least favourable train per block (longest braking distance), only trains allowed "
-                + "here by permission. Other trains stop earlier with it. Choose a specific train at the top under “Train:”, then press the button again.")
+                ? Tr.t("Gerechnet für den ungünstigsten Zug je Block (längster Bremsweg) unter allen Zügen, die laut "
+                + "Erlaubnis in den Block dürfen, auch wenn sie dort nur durchfahren. Andere Züge halten damit früher. Einen bestimmten Zug wählen Sie oben bei „Zug:“, dann den Knopf erneut drücken.",
+                "Calculated for the least favourable train per block (longest braking distance), among all trains allowed "
+                + "into the block by permission, even if they only pass through. Other trains stop earlier with it. Choose a specific train at the top under “Train:”, then press the button again.")
                 : Tr.t("Gerechnet nur für den Zug „" + zugWahl + "“ (oben bei „Zug:“ gewählt). Andere Züge können "
                 + "damit zu spät halten.", "Calculated only for the train “" + zugWahl + "” (chosen at the top under "
                 + "“Train:”). Other trains may stop too late with it."));

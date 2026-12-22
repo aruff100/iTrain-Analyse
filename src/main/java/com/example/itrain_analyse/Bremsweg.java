@@ -616,12 +616,12 @@ public final class Bremsweg {
                     }
                 }
                 List<Fall> faelle = new ArrayList<>();
-                // Nur Züge, die laut Erlaubnis in den Block dürfen (Lorenz, 20.12.2026)
-                List<Zug> erlaubt = zuege.stream().filter(z -> z.darf(b.name)).toList();
-                List<Zug> relevant = erlaubt.stream().filter(z -> z.routenBloecke().contains(b.name)).toList();
-                boolean ausRouten = !relevant.isEmpty();
-                List<Zug> kandidaten = zugName == null ? (ausRouten ? relevant : erlaubt)
-                        : erlaubt.stream().filter(z -> z.name().equals(zugName)).toList();
+                // Ungünstigster Zug: alle Züge, die laut Erlaubnis in den Block dürfen (Lorenz, 20.12.2026), auch ohne
+                // Halt laut Route – ein durchfahrender Zug muss bei Rot ebenfalls halten (Ludwig, 22.12.2026). Ein
+                // ausgewählter Zug wird immer gerechnet, auch ohne Erlaubnis, damit man ihn testen kann.
+                List<Zug> kandidaten = zugName == null
+                        ? zuege.stream().filter(z -> z.darf(b.name)).toList()
+                        : zuege.stream().filter(z -> z.name().equals(zugName)).toList();
                 for (Zug z : kandidaten) {
                     double ve = Math.min(v, z.limit() == null ? v : z.limit());
                     ve = Math.min(ve, z.lok().hoechste());
@@ -630,7 +630,7 @@ public final class Bremsweg {
                             z, z.lok().verzoegerungMs(), z.lok().schritt(), z.lok().reaktionMs(), z.lok().offsetVorn(),
                             massstab, p == null || p[0] == null ? 0 : Math.max(0, p[0]),
                             bahnsteig(blockKnoten.get(b.name), nachNext), b.melderListe.size() > 1 ? anfaenge : null);
-                    faelle.add(rechne(e, zugName == null ? ausRouten : z.routenBloecke().contains(b.name)));
+                    faelle.add(rechne(e, z.routenBloecke().contains(b.name)));
                 }
                 if (!faelle.isEmpty()) {
                     rl.add(new Richtung(b.name, nachNext, faelle));
