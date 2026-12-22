@@ -846,7 +846,8 @@ public final class Anlage {
                         continue;   // Links verbinden über das Gleisbild hinweg
                     }
                     Set<String> nachbarn = verbundeneNachbarn(f);
-                    boolean eigenerNachbar = nachbarn.stream().anyMatch(eigene::contains);
+                    boolean eigenerNachbar = nachbarn.stream().anyMatch(eigene::contains)
+                            || eigenerUeberLuecke(f, eigene);
                     if (eigenerNachbar) {
                         continue;
                     }
@@ -896,6 +897,32 @@ public final class Anlage {
                 frei.add(new String[]{titel == null ? "" : titel, String.valueOf(c[0]), String.valueOf(c[1]),
                         String.join(", ", andere)});
             }
+        }
+
+        /**
+         * Lorenz, 22.12.2026: Ein Gleisstrang darf im Gleisbild durch eine Beschriftung (oder ein leeres Feld)
+         * unterbrochen sein; iTrain verbindet die Gruppe trotzdem. Deshalb in Richtung der Elemente über Felder ohne
+         * Gleis hinweg (bis 4 Felder) nach einem Feld derselben Gruppe suchen. Ein Gleisfeld dazwischen beendet die
+         * Suche.
+         */
+        private boolean eigenerUeberLuecke(String f, Set<String> eigene) {
+            String[] xy = f.split(",");
+            int x0 = Integer.parseInt(xy[0]);
+            int y0 = Integer.parseInt(xy[1]);
+            for (int[] d : feldRichtung.getOrDefault(f, List.of())) {
+                for (int vz : new int[]{1, -1}) {
+                    for (int k = 1; k <= 4; k++) {
+                        String c = (x0 + vz * k * d[0]) + "," + (y0 + vz * k * d[1]);
+                        if (feldRichtung.containsKey(c)) {
+                            if (k > 1 && eigene.contains(c)) {
+                                return true;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            return false;
         }
 
         /** Nachbarfelder in den Richtungen der Elemente dieses Felds (beide Enden). */
