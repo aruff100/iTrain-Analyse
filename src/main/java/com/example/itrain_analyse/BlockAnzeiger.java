@@ -946,7 +946,7 @@ public final class BlockAnzeiger {
                     : "Einfahrt bis zur Höchstgeschwindigkeit der Lok ({0} km/h) möglich", vMax)
                     : Tr.tr(i == 0 ? "Bremse wäre bis {0} km/h möglich" : "Einfahrt wäre bis {0} km/h möglich", vMax));
             String zusatz = !zuKurz[i] ? bis
-                    : toleranz[i] ? "  –  " + Tr.tr("knapp, fehlen {0} (innerhalb der Toleranz)", cm(bedarf[i] - f.platz()))
+                    : toleranz[i] ? "  –  " + Tr.tr("knapp, fehlen {0} (innerhalb der Varianz)", cm(bedarf[i] - f.platz()))
                     : "  –  " + Tr.tr("fehlen {0}", cm(bedarf[i] - f.platz()));
             Color zusatzFarbe = !zuKurz[i] ? Color.web(i == 0 ? (dk ? "#7bd17b" : "#2e7d32") : (dk ? "#7fb8ff" : "#1f5fbf"))
                     : toleranz[i] ? GELB_TEXT.apply(dk) : i == 1 ? Color.web(dk ? "#f6b26b" : "#b35f00")

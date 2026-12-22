@@ -2857,7 +2857,7 @@ final class BlockpruefungFenster {
             case 0 -> Tr.t("passt", "fits");
             case 1 -> Tr.t("Anmerkung: Trägheit reicht nicht (iTrain bremst stärker, kann ruckeln)", "note: inertia "
                     + "not sufficient (iTrain brakes harder, may jerk)");
-            case 2 -> Tr.t("Anmerkung: Halt knapp (innerhalb der Toleranz)", "note: stop tight (within tolerance)");
+            case 2 -> Tr.t("Anmerkung: Halt knapp (innerhalb der Varianz)", "note: stop tight (within variance)");
             default -> Tr.t("Hinweis: Halt zu kurz", "warning: stop too short");
         };
     }

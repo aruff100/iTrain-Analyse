@@ -113,7 +113,7 @@ final class BlockBericht {
         String art = Vorpruefung.art(f.art(), Tr.deutsch());
         return art + ": " + (f.grund() == Bremsweg.Grund.STOPP
                 ? (f.art() == Vorpruefung.Art.HINWEIS ? Tr.t("Halt zu kurz", "stop too short")
-                : Tr.t("Halt knapp (Toleranz)", "stop tight (tolerance)"))
+                : Tr.t("Halt knapp (Varianz)", "stop tight (variance)"))
                 : Tr.t("Trägheit reicht nicht, iTrain bremst stärker (kann ruckeln)",
                 "inertia not sufficient, iTrain brakes harder (may jerk)"));
     }
@@ -222,10 +222,10 @@ final class BlockBericht {
                             + " with insufficient inertia only. Red border in the traffic control ([red]): "
                             + defekt.size() + " blocks."));
             p.klein(Tr.t("Farben im Feld Ergebnis: grün = passt, gelb = Anmerkung (Trägheit, kann ruckeln), orange = "
-                    + "Anmerkung (Halt knapp innerhalb der Toleranz oder Durchrutschweg über das Ende), rot = Hinweis "
+                    + "Anmerkung (Halt knapp innerhalb der Varianz oder Durchrutschweg über das Ende), rot = Hinweis "
                     + "(Halt zu kurz oder Stopp 0).",
                     "Colours in the result field: green = fits, yellow = note (inertia, may jerk), orange = note (stop "
-                    + "tight within tolerance), red = warning (stop too short)."));
+                    + "tight within variance), red = warning (stop too short)."));
             p.tabelle(List.of(Tr.t("Block / Richtung (Vorblock)", "Block / direction (previous block)"),
                             Tr.t("Brems- und Stopp-Position", "brake and stop position"),
                             Tr.t("Platz (cm)", "space (cm)"), Tr.t("Zug", "train"),

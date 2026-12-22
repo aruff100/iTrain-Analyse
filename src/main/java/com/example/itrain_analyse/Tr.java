@@ -56,7 +56,7 @@ final class Tr {
                 "Halt aus {0} km/h: {1}", "Stop from {0} km/h: {1}",
                 "Einfahrt mit {0} km/h, Trägheit der Lok: {1}", "Entry at {0} km/h, inertia of the loco: {1}",
                 "fehlen {0}", "missing {0}",
-                "knapp, fehlen {0} (innerhalb der Toleranz)", "tight, missing {0} (within tolerance)",
+                "knapp, fehlen {0} (innerhalb der Varianz)", "tight, missing {0} (within variance)",
                 "Reserve {0}", "reserve {0}",
                 "Reserve im Block {0}", "reserve in the block {0}",
                 "Vorherige", "Previous",
