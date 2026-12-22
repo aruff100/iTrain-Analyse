@@ -92,6 +92,32 @@ public final class BlockplanAnsicht {
         neuZeichnen();
     }
 
+    /** Länge des gewählten Zuges in cm; null = kein bestimmter Zug gewählt oder Länge unbekannt. */
+    private java.util.function.Supplier<Double> gewaehlteZuglaenge = () -> null;
+
+    public void setGewaehlteZuglaenge(java.util.function.Supplier<Double> s) {
+        gewaehlteZuglaenge = s;
+    }
+
+    /** Ist der gewählte Zug länger als die nutzbare Länge des Blocks (Anwender 22.12.2026: Maß dann rot)? */
+    private boolean zugZuLang(Double nutzbar) {
+        Double z = gewaehlteZuglaenge.get();
+        return z != null && nutzbar != null && !nutzbar.isNaN() && z > nutzbar + 0.05;
+    }
+
+    /** Tooltip der Maßangabe; bei zu langem Zug mit Erklärung. */
+    private String massTooltip(double nutzbar) {
+        String t = Tr.tr("Maximale Zuglänge (Grenzzeichen bis Halt)")
+                + String.format(Locale.GERMANY, ": %.0f cm", nutzbar);
+        if (zugZuLang(nutzbar)) {
+            t += "\n" + String.format(Locale.GERMANY, Tr.t("Rot: Der gewählte Zug ist mit %.0f cm länger. Er darf hier "
+                    + "halten, gibt aber die Weiche vor dem Block erst bei der Ausfahrt frei.", "Red: the selected "
+                    + "train is longer (%.0f cm). It may stop here but releases the turnout before the block only when "
+                    + "it leaves."), gewaehlteZuglaenge.get());
+        }
+        return t;
+    }
+
     /** Maßlinien ein-/ausblenden (Knopf „Maße“, Uwe 22.12.2026). */
     private boolean masseZeigen = true;
 
@@ -553,8 +579,11 @@ public final class BlockplanAnsicht {
                     + "allowed in this block in either direction. So there is no braking distance and no maximum train "
                     + "length.")));
             flaeche.getChildren().add(k);
-            masse.add(new Mass(b.name, x, y, w, h, waag, List.of(k), k.getText()));
+            masse.add(new Mass(b.name, x, y, w, h, waag, List.of(k), k.getText(), null));
             return;
+        }
+        if (zugZuLang(laenge)) {
+            c = Color.web(Einstellungen.dunkel() ? "#ff8a80" : "#d32f2f");
         }
         List<javafx.scene.shape.Line> linien = new ArrayList<>();
         Text t = new Text(String.format(Locale.GERMANY, "%.0f cm", laenge));
@@ -582,17 +611,17 @@ public final class BlockplanAnsicht {
             l.setStrokeWidth(1);
             l.setMouseTransparent(true);
         }
-        Tooltip.install(t, new Tooltip(Tr.tr("Maximale Zuglänge (Grenzzeichen bis Halt)")));
+        Tooltip.install(t, new Tooltip(massTooltip(laenge)));
         flaeche.getChildren().addAll(linien);
         flaeche.getChildren().add(t);
         List<javafx.scene.Node> knoten = new ArrayList<>(linien);
         knoten.add(t);
-        masse.add(new Mass(b.name, x, y, w, h, waag, knoten, t.getText()));
+        masse.add(new Mass(b.name, x, y, w, h, waag, knoten, t.getText(), laenge));
     }
 
     /** Maßangabe eines Blocks mit Lage des Kastens, damit sie bei Platzmangel ausweichen kann. */
     private record Mass(String block, double x, double y, double w, double h, boolean waag, List<javafx.scene.Node> knoten,
-                        String text) {
+                        String text, Double laenge) {
     }
 
     /**
@@ -665,8 +694,9 @@ public final class BlockplanAnsicht {
             return;
         }
         Text t = new Text(m.text());
-        t.setFont(Font.font(null, FontWeight.NORMAL, 9));
-        t.setFill(name.getFill());
+        boolean zuLang = zugZuLang(m.laenge());
+        t.setFont(Font.font(null, zuLang ? FontWeight.BOLD : FontWeight.NORMAL, 9));
+        t.setFill(zuLang ? Color.web("#c62828") : name.getFill());
         double nw = name.getLayoutBounds().getWidth();
         double tw = t.getLayoutBounds().getWidth();
         double luecke = 5;
@@ -695,7 +725,7 @@ public final class BlockplanAnsicht {
             t.setY(unten - nw - luecke - tw / 2 + 3);
             t.setRotate(-90);
         }
-        Tooltip.install(t, new Tooltip(Tr.tr("Maximale Zuglänge (Grenzzeichen bis Halt)") + ": " + m.text()));
+        Tooltip.install(t, new Tooltip(m.laenge() == null ? m.text() : massTooltip(m.laenge())));
         t.setOnMouseClicked(e -> ereignisse.klick(m.block()));
         flaeche.getChildren().add(t);
     }
@@ -1067,6 +1097,10 @@ public final class BlockplanAnsicht {
         if (zuglaenge != null && !zuglaenge.isNaN()) {
             tip.append("\n").append(Tr.t("Maximale Zuglänge:", "Maximum train length:"))
                     .append(String.format(Locale.GERMANY, " %.0f cm", zuglaenge));
+            if (zugZuLang(zuglaenge)) {
+                tip.append(String.format(Locale.GERMANY, Tr.t(" (gewählter Zug %.0f cm: zu lang)",
+                        " (selected train %.0f cm: too long)"), gewaehlteZuglaenge.get()));
+            }
         }
         if (b.rangierabstand != null) {
             tip.append("\n").append(Tr.tr("Rangierabstand:"))

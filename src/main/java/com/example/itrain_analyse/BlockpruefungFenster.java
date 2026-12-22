@@ -523,6 +523,7 @@ final class BlockpruefungFenster {
             an.setDefekt(defekt::contains);
             an.setBearbeitet(n -> uebernahmen.values().stream().anyMatch(u -> u.block().equals(n)));
             an.setRichtungsFarbe(this::richtungsFarbe);
+            an.setGewaehlteZuglaenge(this::gewaehlteZuglaenge);
             an.setMasslinie(this::maxZuglaenge);
             ansichten.add(an);
             tabs.getTabs().add(new Tab(bilder.get(i), an.getView()));
@@ -532,6 +533,7 @@ final class BlockpruefungFenster {
             an.setDefekt(defekt::contains);
             an.setBearbeitet(n -> uebernahmen.values().stream().anyMatch(u -> u.block().equals(n)));
             an.setRichtungsFarbe(this::richtungsFarbe);
+            an.setGewaehlteZuglaenge(this::gewaehlteZuglaenge);
             an.setMasslinie(this::maxZuglaenge);
             ansichten.add(an);
             tabs.getTabs().add(new Tab(Tr.t("Blöcke", "Blocks"), an.getView()));
@@ -555,9 +557,11 @@ final class BlockpruefungFenster {
             ansichten.forEach(a -> a.setMasseZeigen(an));
         });
         javafx.scene.control.Tooltip.install(masseKnopf, new javafx.scene.control.Tooltip(Tr.t("Maximale Zuglänge "
-                + "über den Blöcken zeigen oder ausblenden. Ist dort kein Platz, steht sie darunter oder neben dem Blocknamen.",
+                + "über den Blöcken zeigen oder ausblenden. Ist dort kein Platz, steht sie darunter oder neben dem Blocknamen. "
+                + "Ist oben bei „Zug:“ ein Zug gewählt, steht sie rot, wenn dieser Zug länger ist.",
                 "Show or hide the maximum train length above the blocks. Without space there, it is shown below "
-                + "or next to the block name.")));
+                + "or next to the block name. If a train is selected at “Train:”, it is red when this train is "
+                + "longer.")));
         Label anleitung = new Label();
         Runnable anleitungText = () -> anleitung.setText(Tr.t("Block anklicken: Der Block öffnet sich in einem eigenen "
                 + "Fenster. Mehrere Blöcke lassen sich nebeneinander öffnen. Das Dreieck an jedem Blockende zeigt die "
@@ -625,7 +629,7 @@ final class BlockpruefungFenster {
             ansichten.forEach(BlockplanAnsicht::neuZeichnen);
             status(Tr.t("Gerechnet für: ", "Calculated for: ") + (zugWahl == null ? Tr.t("ungünstigsten Zug je Block",
                     "least favourable train per block") : zugWahl) + "  –  " + defekt.size() + Tr.t(" Blöcke rot",
-                    " blocks red"));
+                    " blocks red") + zuLangText());
             // Anwender 20.12.2026: offene Empfehlungsliste für den neu gewählten Zug neu rechnen
             if (empfModus != null) {
                 empfehlungenRechnen(empfModus);
@@ -1996,6 +2000,30 @@ final class BlockpruefungFenster {
         }
         // NaN = Halt in jeder befahrbaren Richtung verboten, die Ansicht schreibt dann „kein Halt“ (Uwe 22.12.2026)
         return nurKeinHalt ? Double.NaN : min;
+    }
+
+    /** Länge des oben gewählten Zuges in cm (Lok und Wagen); null ohne Auswahl oder wenn eine Länge fehlt. */
+    private Double gewaehlteZuglaenge() {
+        if (zugWahl == null) {
+            return null;
+        }
+        return erg.bloecke().values().stream().flatMap(List::stream).flatMap(r -> r.faelle().stream())
+                .map(f -> f.e().zug()).filter(z -> z != null && zugWahl.equals(z.name())).map(Bremsweg.Zug::laenge)
+                .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
+    /** Statuszeile nach der Zugwahl: in wie vielen Blöcken der Zug länger als die nutzbare Länge ist. */
+    private String zuLangText() {
+        Double z = gewaehlteZuglaenge();
+        if (zugWahl == null) {
+            return "";
+        }
+        if (z == null) {
+            return Tr.t(", Zuglänge unbekannt", ", train length unknown");
+        }
+        long n = erg.plan().bloecke().keySet().stream().map(this::maxZuglaenge)
+                .filter(m -> m != null && !m.isNaN() && z > m + 0.05).count();
+        return Tr.t(", in " + n + " Blöcken zu lang (Maß rot)", ", too long for " + n + " blocks (length in red)");
     }
 
     /** Rechnung der Datei ohne übernommene Änderungen für den gewählten Zug (null = ungünstigster Zug je Block). */
