@@ -1,9 +1,9 @@
 # iTrain-Analyse 3.0.0 – Prüfkatalog der Kurzprüfung (ohne KI)
 # Erzeugt von "gradlew pruefKatalog" aus dem Programmcode – nicht von Hand ändern.
 # Zweck: Vergleich mit dem Prompt. Was hier fehlt, prüft nur die KI.
-# Modus: F = Fortgeschrittener Modus (Kurzprüfung mit Prüfbericht), A = Anfänger-Modus (Runden).
+# Modus: F = Fortgeschrittener Modus (Kurzprüfung mit Prüfbericht), A = Einsteiger-Modus (Runden).
 # Stufe 0 = Anmerkung, 1–4 = Stufen wie im Prompt; Handbuch = Seiten im PDF-Handbuch iTrain 6.0.
-# Anfänger-Modus: dieselben Prüfungen V.., höchstens drei Punkte je Runde, dazu die Prüfungen D.. aus
+# Einsteiger-Modus: dieselben Prüfungen V.., höchstens drei Punkte je Runde, dazu die Prüfungen D.. aus
 # der Diagnose von iTrain (Text, den der Anwender einfügt).
 
 Kennung | Stufe | Art | Prüfung | Handbuch | Modus

@@ -2,7 +2,7 @@
 
 Prüft iTrain-Projektdateien (.tcdz). Ab Version 2.0 in zwei Bereichen:
 
-- **Prüfung ohne KI**: Der Anfänger-Modus prüft ein neues Projekt in Runden mit höchstens drei Punkten und wertet dazu
+- **Prüfung ohne KI**: Der Einsteiger-Modus prüft ein neues Projekt in Runden mit höchstens drei Punkten und wertet dazu
   die kopierte iTrain-Diagnose aus (Deutsch, Englisch, Niederländisch, Französisch). Der Fortgeschrittene Modus prüft die
   ganze Layout-Datei auf einmal und erstellt einen Prüfbericht. Beides läuft lokal, ohne KI und ohne Upload.
 - **Weitere Prüfungen mit KI**: Stellt alle Dateien für den KI-Analyse-Prompt zusammen: Prompt (von itrainplus.de),

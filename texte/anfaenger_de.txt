@@ -1,13 +1,13 @@
-ANLEITUNG ANFÄNGER-MODUS
+ANLEITUNG EINSTEIGER-MODUS
 
-Wofür ist der Anfänger-Modus?
-Der Anfänger-Modus hilft Ihnen, ein neues iTrain-Projekt Schritt für Schritt richtig einzurichten.
+Wofür ist der Einsteiger-Modus?
+Der Einsteiger-Modus hilft Ihnen, ein neues iTrain-Projekt Schritt für Schritt richtig einzurichten.
 Er ist für kleinere Anlagen gedacht, bis etwa 30 Blöcke.
 Bei größeren Anlagen empfiehlt das Programm den Fortgeschrittenen-Modus.
-Sie können trotzdem im Anfänger-Modus weitermachen.
+Sie können trotzdem im Einsteiger-Modus weitermachen.
 
 Ohne KI
-Im Anfänger-Modus arbeitet keine KI.
+Im Einsteiger-Modus arbeitet keine KI.
 Das Programm prüft Ihre Layout-Datei selbst, auf Ihrem Rechner.
 Es wird nichts hochgeladen, Sie brauchen kein Konto und es entstehen keine Kosten.
 Die Prüfung mit KI finden Sie im eigenen Bereich „Weitere Prüfungen mit KI“ in der Leiste unter dem Menü.
@@ -19,7 +19,8 @@ Haben Sie ohne Diagnose geprüft, steht bei „Diagnose einfügen“ ein Strich:
 
 1. Layout-Datei wählen
 Das Programm zeigt die Dateien aus dem Ordner, der bei „Ordner (Vorgabe)“ steht.
-Unter Windows ist das normalerweise C:\Users\<Name>\iTrain\layouts.
+Wo Ihre Datei liegt, zeigt iTrain selbst: Bei geöffnetem Projekt steht der ganze Pfad oben in der Titelleiste von iTrain.
+Unter Windows ist es oft C:\Users\<Name>\iTrain\layouts, mit OneDrive kann der Ordner woanders liegen.
 Liegen Ihre Dateien woanders, klicken Sie auf „Ändern“ und wählen den Ordner.
 Das Programm merkt sich den Ordner.
 Mit „Suchen“ wählen Sie eine einzelne Datei aus einem anderen Ordner.
@@ -83,17 +84,17 @@ Unter den Knöpfen zeigt ein Balken mit 30 Feldern, wie viele Runden Sie durchge
 Durchgeführte Runden sind grün, die übrigen grau.
 Nach 30 Runden ist Ihr Projekt über den Anfang hinaus.
 Das Programm schlägt dann zwei Wege vor: den Fortgeschrittenen Modus, der die ganze Layout-Datei auf einmal prüft, oder die weiteren Prüfungen mit KI.
-Sie können auch im Anfänger-Modus bleiben und weitere Runden durchführen.
+Sie können auch im Einsteiger-Modus bleiben und weitere Runden durchführen.
 
 Fortschritt
 Das Feld „Fortschritt“ unten im Fenster listet, was Sie getan haben und was das Programm geprüft hat.
 
 Die Bereiche des Programms
 Die Leiste unter dem Menü teilt das Programm in zwei Bereiche.
-„Prüfung ohne KI“ enthält den Anfänger-Modus und den Fortgeschrittenen Modus.
+„Prüfung ohne KI“ enthält den Einsteiger-Modus und den Fortgeschrittenen Modus.
 Der Fortgeschrittene Modus ist die Kurzprüfung der ganzen Layout-Datei mit Prüfbericht.
 „Weitere Prüfungen mit KI“ stellt alles für eine KI zusammen, die zusätzlich Aktionen, Abläufe und eigene Fragen prüft.
 Ihre Eingaben bleiben erhalten, wenn Sie zwischen den Bereichen wechseln.
-Beim nächsten Start beginnt das Programm wieder im Anfänger-Modus.
+Beim nächsten Start beginnt das Programm wieder im Einsteiger-Modus.
 
 Diese Anleitung öffnen Sie jederzeit mit dem Knopf „Anleitung“ oder über das Menü Hilfe.

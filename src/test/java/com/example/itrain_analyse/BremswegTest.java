@@ -172,4 +172,17 @@ class BremswegTest {
                 .richtungen("H").get(0).schlechtester().e().zug().lok();
         assertEquals(500, c.reaktion(true), 0.01);
     }
+
+    /** Uwe, 22.12.2026: ohne Stopp-Position (0) stürzte „Was wäre wenn“ ab, „Empfehlungen“ überging den Block. */
+    @Test
+    void wasWaereWennOhneStoppPosition(@TempDir Path ordner) throws IOException {
+        Path f = ordner.resolve("ohneStopp.tcd");
+        Files.writeString(f, tcd(150, 0, "brake=\"0.0\"", "6.0.6"), StandardCharsets.UTF_8);
+        Bremsweg.Fall fall = Bremsweg.analysiere(XmlNode.aus(Anlage.lies(f).wurzel)).richtungen("H").getFirst()
+                .schlechtester();
+        Bremsweg.Eingabe e = fall.e();
+        Bremsweg.Fall neu = BlockpruefungFenster.probeRechnen(e, e.offset(), true, 0, 0, e.v(), e.vb(), e.verzMs(),
+                e.reaktionMs(), new BlockpruefungFenster.Grenze(Double.MAX_VALUE, null), e.grenz(), e.schritt());
+        assertNull(neu.e().stopp());
+    }
 }

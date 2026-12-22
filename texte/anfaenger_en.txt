@@ -19,7 +19,8 @@ If you checked without diagnostics, “Paste diagnostics” shows a dash: the st
 
 1. Choose the layout file
 The program lists the files from the folder shown under “Folder (default)”.
-On Windows this is usually C:\Users\<name>\iTrain\layouts.
+iTrain itself shows where your file is: with the project open, the full path is at the top in the title bar of iTrain.
+On Windows it is often C:\Users\<name>\iTrain\layouts; with OneDrive the folder may be elsewhere.
 If your files are elsewhere, click “Change” and choose the folder.
 The program remembers the folder.
 “Browse” picks a single file from another folder.

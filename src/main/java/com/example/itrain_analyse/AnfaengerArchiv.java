@@ -70,7 +70,7 @@ final class AnfaengerArchiv {
         }
         Path ziel = ordner.resolve(String.format("%04d.properties", nr));
         try (Writer w = Files.newBufferedWriter(ziel, StandardCharsets.UTF_8)) {
-            p.store(w, "iTrain-Analyse, Anfänger-Modus: Runde " + r.runde());
+            p.store(w, "iTrain-Analyse, Einsteiger-Modus: Runde " + r.runde());
         }
         return nr;
     }

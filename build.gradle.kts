@@ -148,9 +148,9 @@ tasks.register("pruefKatalog") {
         sb.append("# iTrain-Analyse ${project.version} – Prüfkatalog der Kurzprüfung (ohne KI)\n")
         sb.append("# Erzeugt von \"gradlew pruefKatalog\" aus dem Programmcode – nicht von Hand ändern.\n")
         sb.append("# Zweck: Vergleich mit dem Prompt. Was hier fehlt, prüft nur die KI.\n")
-        sb.append("# Modus: F = Fortgeschrittener Modus (Kurzprüfung mit Prüfbericht), A = Anfänger-Modus (Runden).\n")
+        sb.append("# Modus: F = Fortgeschrittener Modus (Kurzprüfung mit Prüfbericht), A = Einsteiger-Modus (Runden).\n")
         sb.append("# Stufe 0 = Anmerkung, 1–4 = Stufen wie im Prompt; Handbuch = Seiten im PDF-Handbuch iTrain 6.0.\n")
-        sb.append("# Anfänger-Modus: dieselben Prüfungen V.., höchstens drei Punkte je Runde, dazu die Prüfungen D.. aus\n")
+        sb.append("# Einsteiger-Modus: dieselben Prüfungen V.., höchstens drei Punkte je Runde, dazu die Prüfungen D.. aus\n")
         sb.append("# der Diagnose von iTrain (Text, den der Anwender einfügt).\n\n")
         sb.append("Kennung | Stufe | Art | Prüfung | Handbuch | Modus\n")
         liste.forEachIndexed { i, p ->

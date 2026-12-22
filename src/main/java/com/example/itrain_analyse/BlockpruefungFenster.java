@@ -1495,7 +1495,21 @@ final class BlockpruefungFenster {
                 waswaere = new WasWaereWenn(this);
             }
             waswaere.richtungIndex = idx;
-            waswaere.zeigen();
+            try {
+                waswaere.zeigen();
+            } catch (RuntimeException ex) {
+                // Uwe, 22.12.2026: ohne Meldung sah es aus, als reagiere der Knopf nicht
+                ex.printStackTrace();
+                waswaere = null;
+                javafx.scene.control.Alert a = new javafx.scene.control.Alert(
+                        javafx.scene.control.Alert.AlertType.ERROR, Tr.t("„Was wäre wenn“ lässt sich für Block ",
+                        "“What if” cannot be opened for block ") + name + Tr.t(" nicht öffnen (Programmfehler). Bitte "
+                        + "mit der Projektdatei melden.\n\n", " (program error). Please report it with the project "
+                        + "file.\n\n") + ex);
+                a.initOwner(stage);
+                Farben.anwenden(a);
+                a.show();
+            }
         }
 
         /**
@@ -2025,6 +2039,9 @@ final class BlockpruefungFenster {
         aenderungsListeFuellen();
     }
 
+    /** Blöcke, deren Empfehlung wegen eines Programmfehlers nicht gerechnet werden konnte. */
+    private final List<String> empfNichtGerechnet = new ArrayList<>();
+
     /** Rechnet die Empfehlungen und zeigt sie links als Liste; {@code nurRote}: nur rote Blöcke. */
     private void empfehlungenRechnen(boolean nurRote) {
         empfModus = nurRote;
@@ -2032,6 +2049,7 @@ final class BlockpruefungFenster {
         List<String> namen = new ArrayList<>(eo.bloecke().keySet());
         namen.sort(String.CASE_INSENSITIVE_ORDER);
         empfAbschnitte.clear();
+        empfNichtGerechnet.clear();
         int rot = 0;
         for (String name : namen) {
             Block b = eo.plan().block(name);
@@ -2057,7 +2075,11 @@ final class BlockpruefungFenster {
                 try {
                     rl.add(empfehlungFuer(eo, b, rr.nachNext(), f0));
                 } catch (RuntimeException ex) {
-                    // Block nicht rechenbar: ohne Abschnitt weiter
+                    // Nicht still übergehen (Uwe, 22.12.2026): Block unter der Liste nennen
+                    ex.printStackTrace();
+                    if (!empfNichtGerechnet.contains(name)) {
+                        empfNichtGerechnet.add(name);
+                    }
                 }
             }
             if (!rl.isEmpty()) {
@@ -2156,7 +2178,16 @@ final class BlockpruefungFenster {
             a.knoten = abschnittKnoten(a);
             box.getChildren().add(a.knoten);
         }
-        if (empfAbschnitte.isEmpty()) {
+        if (!empfNichtGerechnet.isEmpty()) {
+            Label fehl = new Label(Tr.t("Für diese Blöcke konnte das Programm keine Empfehlung rechnen (Programmfehler, "
+                    + "bitte mit der Projektdatei melden): ", "The program could not calculate a recommendation for "
+                    + "these blocks (program error, please report it with the project file): ")
+                    + String.join(", ", empfNichtGerechnet));
+            fehl.setWrapText(true);
+            fehl.setMinHeight(Region.USE_PREF_SIZE);
+            fehl.setStyle("-fx-font-weight: bold; -fx-text-fill: #c62828; -fx-padding: 8;");
+            box.getChildren().add(fehl);
+        } else if (empfAbschnitte.isEmpty()) {
             Label leer = new Label(nurRote ? Tr.t("Kein roter Block: nichts zu ändern.", "No red block: nothing to "
                     + "change.") : Tr.t("Alle Blöcke passen: keine Änderung nötig.", "All blocks fit: no change "
                     + "needed."));
@@ -3657,7 +3688,8 @@ final class BlockpruefungFenster {
         Bremsweg.Lok lk = b.zug().lok();
         Double neuBremse = dyn ? null : bremsW < 0.05 ? 0.0 : bremsW;
         // Stopp genau am Ende: den Wert der Datei behalten (z. B. positiv = Blocklänge), sonst „nicht gesetzt“
-        Double neuStopp = stoppW >= 0.05 ? -stoppW
+        // Uwe, 22.12.2026: Double.valueOf, sonst entpackt Java den null-Zweig (Block ohne Stopp-Position → Absturz)
+        Double neuStopp = stoppW >= 0.05 ? Double.valueOf(-stoppW)
                 : b.stopp() != null && b.stopp() != 0 ? b.stopp() : null;
         // Einfahrt = „Halt erwarten“ im Vorblock, begrenzt durch den Zug und die Lok (wie in der Rechnung)
         double grenzeZug = Math.min(b.zug().limit() == null ? Double.MAX_VALUE : b.zug().limit(), lk.hoechste());

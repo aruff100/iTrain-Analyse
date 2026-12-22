@@ -162,7 +162,7 @@ final class AnfaengerRunde {
             punkteSchreiben(p, "verlauf." + i + ".punkt.", e.punkte());
         }
         try (Writer w = Files.newBufferedWriter(datei, StandardCharsets.UTF_8)) {
-            p.store(w, "iTrain-Analyse, Anfänger-Modus: Stand der Runden");
+            p.store(w, "iTrain-Analyse, Einsteiger-Modus: Stand der Runden");
         }
     }
 

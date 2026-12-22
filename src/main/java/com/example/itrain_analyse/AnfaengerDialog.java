@@ -85,7 +85,8 @@ final class AnfaengerDialog {
             d.initOwner(owner);
         }
         d.setTitle(I18n.t("anf.titel"));
-        d.setHeaderText(I18n.t("anf.titel"));
+        // Überschrift nur in der Titelleiste, nicht doppelt (Uwe, 22.12.2026)
+        d.setHeaderText(null);
         d.setResizable(true);
         d.getDialogPane().setContent(sp);
         d.getDialogPane().getButtonTypes().add(ButtonType.OK);
