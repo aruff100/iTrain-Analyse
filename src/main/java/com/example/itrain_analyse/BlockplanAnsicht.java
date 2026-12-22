@@ -103,7 +103,9 @@ public final class BlockplanAnsicht {
     }
 
     /** Gezeichnete Maßangaben je Block; nach dem Zeichnen entfallen die, die einen anderen Block überdecken. */
-    private final List<Map.Entry<String, List<javafx.scene.Node>>> masse = new ArrayList<>();
+    private final List<Mass> masse = new ArrayList<>();
+    /** Beschriftung je Block, damit die Zuglänge im Kasten daneben passt. */
+    private final Map<String, Text> namen = new HashMap<>();
 
     /** Hervorgehobener Block (Maus über einem Abschnitt der Empfehlungsliste, Anwender 20.12.2026) oder null. */
     private String hervor;
@@ -219,6 +221,7 @@ public final class BlockplanAnsicht {
         flaeche.getChildren().clear();
         kaesten.clear();
         masse.clear();
+        namen.clear();
         boolean dunkel = Einstellungen.dunkel();
         Color gleis = dunkel ? Color.web("#7b8794") : Color.web("#9aa5b1");
         Color verbindung = dunkel ? Color.web("#9aa5b1") : Color.web("#6b7280");
@@ -550,7 +553,7 @@ public final class BlockplanAnsicht {
                     + "allowed in this block in either direction. So there is no braking distance and no maximum train "
                     + "length.")));
             flaeche.getChildren().add(k);
-            masse.add(Map.entry(b.name, List.of(k)));
+            masse.add(new Mass(b.name, x, y, w, h, waag, List.of(k), k.getText()));
             return;
         }
         List<javafx.scene.shape.Line> linien = new ArrayList<>();
@@ -584,32 +587,117 @@ public final class BlockplanAnsicht {
         flaeche.getChildren().add(t);
         List<javafx.scene.Node> knoten = new ArrayList<>(linien);
         knoten.add(t);
-        masse.add(Map.entry(b.name, knoten));
+        masse.add(new Mass(b.name, x, y, w, h, waag, knoten, t.getText()));
     }
 
-    /** Uwe 22.12.2026: Maßangaben, die über einem anderen Block liegen würden, nicht zeigen. */
+    /** Maßangabe eines Blocks mit Lage des Kastens, damit sie bei Platzmangel ausweichen kann. */
+    private record Mass(String block, double x, double y, double w, double h, boolean waag, List<javafx.scene.Node> knoten,
+                        String text) {
+    }
+
+    /**
+     * Maßangaben, die über einem anderen Block liegen würden (Uwe 22.12.2026), weichen aus: zuerst auf die andere
+     * Seite des Blocks, sonst als Zahl neben den Namen im Kasten. Passt auch das nicht, bleibt der Tooltip des Blocks.
+     */
     private void masseAusduennen() {
-        for (Map.Entry<String, List<javafx.scene.Node>> m : masse) {
-            double x0 = Double.MAX_VALUE, y0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y1 = -Double.MAX_VALUE;
-            for (javafx.scene.Node n : m.getValue()) {
-                Bounds bb = n.getBoundsInParent();
-                x0 = Math.min(x0, bb.getMinX());
-                y0 = Math.min(y0, bb.getMinY());
-                x1 = Math.max(x1, bb.getMaxX());
-                y1 = Math.max(y1, bb.getMaxY());
-            }
-            boolean deckt = false;
-            for (Map.Entry<String, double[]> k : kaesten.entrySet()) {
-                double[] r = k.getValue();
-                if (!k.getKey().equals(m.getKey()) && x0 < r[0] + r[2] && x1 > r[0] && y0 < r[1] + r[3] && y1 > r[1]) {
-                    deckt = true;
-                    break;
-                }
-            }
-            if (deckt) {
-                flaeche.getChildren().removeAll(m.getValue());
+        List<double[]> belegt = new ArrayList<>();
+        List<Mass> verdeckt = new ArrayList<>();
+        for (Mass m : masse) {
+            double[] r = umriss(m.knoten());
+            if (frei(r, m.block(), belegt)) {
+                belegt.add(r);
+            } else {
+                verdeckt.add(m);
             }
         }
+        for (Mass m : verdeckt) {
+            boolean linie = m.knoten().size() > 1;
+            for (javafx.scene.Node n : m.knoten()) {
+                boolean schrift = n instanceof Text;
+                if (m.waag()) {
+                    n.setTranslateY(m.h() + (!schrift ? 10 : linie ? 22 : 15));
+                } else {
+                    n.setTranslateX(m.w() + (schrift ? 24 : 10));
+                }
+            }
+            double[] r = umriss(m.knoten());
+            if (frei(r, m.block(), belegt)) {
+                belegt.add(r);
+                continue;
+            }
+            flaeche.getChildren().removeAll(m.knoten());
+            imKasten(m);
+        }
+    }
+
+    private static double[] umriss(List<javafx.scene.Node> knoten) {
+        double x0 = Double.MAX_VALUE, y0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y1 = -Double.MAX_VALUE;
+        for (javafx.scene.Node n : knoten) {
+            Bounds bb = n.getBoundsInParent();
+            x0 = Math.min(x0, bb.getMinX());
+            y0 = Math.min(y0, bb.getMinY());
+            x1 = Math.max(x1, bb.getMaxX());
+            y1 = Math.max(y1, bb.getMaxY());
+        }
+        return new double[]{x0, y0, x1, y1};
+    }
+
+    /** Liegt der Umriss weder über einem anderen Block noch über einer schon gesetzten Maßangabe? */
+    private boolean frei(double[] u, String block, List<double[]> belegt) {
+        for (Map.Entry<String, double[]> k : kaesten.entrySet()) {
+            double[] r = k.getValue();
+            if (!k.getKey().equals(block) && u[0] < r[0] + r[2] && u[2] > r[0] && u[1] < r[1] + r[3] && u[3] > r[1]) {
+                return false;
+            }
+        }
+        for (double[] r : belegt) {
+            if (u[0] < r[2] && u[2] > r[0] && u[1] < r[3] && u[3] > r[1]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Zuglänge klein neben den Namen in den Kasten schreiben, wenn beides nebeneinander passt. */
+    private void imKasten(Mass m) {
+        Text name = namen.get(m.block());
+        if (name == null) {
+            return;
+        }
+        Text t = new Text(m.text());
+        t.setFont(Font.font(null, FontWeight.NORMAL, 9));
+        t.setFill(name.getFill());
+        double nw = name.getLayoutBounds().getWidth();
+        double tw = t.getLayoutBounds().getWidth();
+        double luecke = 5;
+        double platz = (m.waag() ? m.w() : m.h()) - 18;
+        if (nw + luecke + tw > platz && m.text().endsWith(" cm")) {
+            // schmaler Kasten: nur die Zahl, die Einheit steht im Tooltip
+            t.setText(m.text().substring(0, m.text().length() - 3));
+            tw = t.getLayoutBounds().getWidth();
+        }
+        double gesamt = nw + luecke + tw;
+        if (gesamt > platz) {
+            return;
+        }
+        if (m.waag()) {
+            double x0 = m.x() + (m.w() - gesamt) / 2;
+            name.setX(x0);
+            t.setX(x0 + nw + luecke);
+            t.setY(name.getY());
+        } else {
+            // um 90° gedreht, zu lesen von unten nach oben: Name unten, Länge darüber
+            double mitteX = name.getX() + nw / 2;
+            double unten = m.y() + (m.h() + gesamt) / 2;
+            double versatz = unten - nw / 2 - (m.y() + m.h() / 2);
+            name.setY(name.getY() + versatz);
+            t.setX(mitteX - tw / 2);
+            t.setY(unten - nw - luecke - tw / 2 + 3);
+            t.setRotate(-90);
+        }
+        Tooltip.install(t, new Tooltip(Tr.tr("Maximale Zuglänge (Grenzzeichen bis Halt)") + ": " + m.text()));
+        t.setOnMouseClicked(e -> ereignisse.klick(m.block()));
+        flaeche.getChildren().add(t);
     }
 
     /**
@@ -970,6 +1058,11 @@ public final class BlockplanAnsicht {
                     case "preferred" -> "bevorzugte Richtung";
                     default -> "beide Richtungen";
                 }));
+        Double zuglaenge = masslinie == null ? null : masslinie.apply(b.name);
+        if (zuglaenge != null && !zuglaenge.isNaN()) {
+            tip.append("\n").append(Tr.t("Maximale Zuglänge:", "Maximum train length:"))
+                    .append(String.format(Locale.GERMANY, " %.0f cm", zuglaenge));
+        }
         if (b.rangierabstand != null) {
             tip.append("\n").append(Tr.tr("Rangierabstand:"))
                     .append(String.format(Locale.GERMANY, " %.1f cm", b.rangierabstand));
@@ -993,6 +1086,7 @@ public final class BlockplanAnsicht {
             flaeche.getChildren().add(rot);
         }
         flaeche.getChildren().addAll(r, t);
+        namen.put(b.name, t);
         if (bearbeitet.test(b.name)) {
             // rechts oben, damit die Maßlinie über dem Kasten frei bleibt (Anwender 20.12.2026)
             double hx = x + w;

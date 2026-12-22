@@ -555,9 +555,9 @@ final class BlockpruefungFenster {
             ansichten.forEach(a -> a.setMasseZeigen(an));
         });
         javafx.scene.control.Tooltip.install(masseKnopf, new javafx.scene.control.Tooltip(Tr.t("Maximale Zuglänge "
-                + "über den Blöcken zeigen oder ausblenden. Liegt eine Angabe über einem anderen Block, entfällt sie.",
-                "Show or hide the maximum train length above the blocks. A value that would cover another block is "
-                + "left out.")));
+                + "über den Blöcken zeigen oder ausblenden. Ist dort kein Platz, steht sie darunter oder neben dem Blocknamen.",
+                "Show or hide the maximum train length above the blocks. Without space there, it is shown below "
+                + "or next to the block name.")));
         Label anleitung = new Label();
         Runnable anleitungText = () -> anleitung.setText(Tr.t("Block anklicken: Der Block öffnet sich in einem eigenen "
                 + "Fenster. Mehrere Blöcke lassen sich nebeneinander öffnen. Das Dreieck an jedem Blockende zeigt die "

@@ -129,4 +129,21 @@ class GleisbildTest {
                 .filter(x -> x.titel().equals("Blockverbindung nur in einer Richtung")).findFirst().orElseThrow();
         assertTrue(b.text().contains("falsch gruppiertes Gleisfeld"));
     }
+
+    /** Uwe 22.12.2026 (Steinthal): Weiche über 5 Felder hat einen Abzweig; Melder ohne Gleisanschluss ist kein Gleis. */
+    @Test
+    void langeWeicheUndFreierMelder(@org.junit.jupiter.api.io.TempDir Path dir) throws IOException {
+        Path f = dir.resolve("w.tcd");
+        java.nio.file.Files.writeString(f, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                + "<train-control xmlns=\"http://www.berros.eu/xml/train\" version=\"6.0.5\"><control-items/><switchboards>"
+                + "<switchboard title=\"T\"><track><grid gridX=\"5\" gridY=\"5\"/><straight-item direction=\"E\"/>"
+                + "<turnout-item size=\"5\" direction=\"E\" type=\"left\"><turnout name=\"W\"/></turnout-item>"
+                + "<feedback-item direction=\"E\"/><grid gridX=\"7\" gridY=\"8\"/><feedback-item direction=\"E\"/>"
+                + "</track></switchboard></switchboards></train-control>");
+        java.util.List<double[]> frei = BlockplanLeser.lies(XmlNode.aus(Anlage.lies(f).wurzel)).freieGleise.get("T");
+        assertEquals(1, frei.stream().filter(k -> k.length == 6).count());
+        assertTrue(frei.stream().noneMatch(k -> k[1] > 6));
+        // Gleis, 5 gerade Felder der Weiche und der angeschlossene Melder
+        assertEquals(7, frei.stream().filter(k -> k.length == 4).count());
+    }
 }

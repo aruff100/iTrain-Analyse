@@ -458,6 +458,13 @@ public final class BlockplanLeser {
             }
             lauf.kreuzungenAufloesen();
             lauf.boegenAufloesen();
+            lauf.anzeigenEntfernen(frei);
+            // auch, wenn iTrain den Melder in die Liste eines Blocks geschrieben hat (Steinthal, HB Bl14)
+            for (Map.Entry<String, Strang> bs : blockStraenge.entrySet()) {
+                if (!bs.getValue().leer()) {
+                    lauf.anzeigenEntfernen(plan.bloecke.get(bs.getKey()).lagen.get(titel).striche());
+                }
+            }
             for (Blockplan.Drehscheibe ds : scheiben) {
                 lauf.offeneEnden(ds);
             }
@@ -561,6 +568,8 @@ public final class BlockplanLeser {
         private final List<Object[]> offeneKreuzungen = new ArrayList<>();
         /** Bögen ohne "start": Eintritt wird nach dem Lauf aus den Nachbarzellen bestimmt. */
         private final List<Object[]> offeneBoegen = new ArrayList<>();
+        /** Rückmelder außerhalb von Blöcken: Kacheln, erste und letzte Zelle, Richtung. */
+        private final List<Object[]> freieMelder = new ArrayList<>();
         /** Gleisstücke auf einer Brücke (layer), über den anderen Gleisen zu zeichnen. */
         final List<double[]> bruecken = new ArrayList<>();
 
@@ -652,6 +661,24 @@ public final class BlockplanLeser {
             k[5] = y + nach[1] / 2.0;
         }
 
+        /**
+         * Rückmelder ohne Gleis an beiden Enden sind nur Anzeigen (iTrain zeigt eine Raute), kein Gleis
+         * (Uwe 22.12.2026, Steinthal: „Melder, die keinen Gleisanschluss haben“).
+         */
+        void anzeigenEntfernen(List<double[]> frei) {
+            for (Object[] o : freieMelder) {
+                int[] a = (int[]) o[1];
+                int[] e = (int[]) o[2];
+                int[] d = (int[]) o[3];
+                int p = index(d);
+                if (!hatAnschluss(a[0] - d[0], a[1] - d[1], p) && !hatAnschluss(e[0] + d[0], e[1] + d[1], p + 4)) {
+                    @SuppressWarnings("unchecked")
+                    List<double[]> weg = (List<double[]>) o[0];
+                    frei.removeIf(k -> weg.stream().anyMatch(w -> w == k));
+                }
+            }
+        }
+
         void boegenAufloesen() {
             for (Object[] o : offeneBoegen) {
                 double[] k = (double[]) o[0];
@@ -726,11 +753,21 @@ public final class BlockplanLeser {
             if (!gleis) {
                 s.bruch();
             }
+            int[] erste = {x, y};
+            int[] letzte = erste;
+            int vorher = s.kacheln.size();
             for (int i = 0; i < size; i++) {
                 int[] zelle = {x, y};
+                letzte = zelle;
                 if (gleis) {
                     s.add(zelle, "block-item".equals(tag) ? richtung : null);
-                    if ("turnout-item".equals(tag)) {
+                    if ("turnout-item".equals(tag) && i > 0 && d != null) {
+                        // Weiche über mehrere Felder (size > 1): Abzweig nur im ersten Feld, danach gerades Gleis
+                        // (Uwe 22.12.2026, Steinthal WB14 und WB10; vorher ein Abzweig je Feld)
+                        s.kacheln.add(new double[]{x - d[0] / 2.0, y - d[1] / 2.0, x + d[0] / 2.0, y + d[1] / 2.0});
+                        anschluss(x, y, d);
+                        anschluss(x, y, new int[]{-d[0], -d[1]});
+                    } else if ("turnout-item".equals(tag)) {
                         weiche(s, zelle, richtung, item.getAttribute("type"));
                     } else if ("buffer-item".equals(tag) && d != null) {
                         // Prellbock: Gleis bis kurz vor die Kante in Blickrichtung, dort ein Querbalken
@@ -779,6 +816,9 @@ public final class BlockplanLeser {
                     x += schritt[0];
                     y += schritt[1];
                 }
+            }
+            if ("feedback-item".equals(tag) && gleis && d != null) {
+                freieMelder.add(new Object[]{new ArrayList<>(s.kacheln.subList(vorher, s.kacheln.size())), erste, letzte, d});
             }
             // Signal/Weiche entgegen der Kette: weiter in "follow"; sonst bleibt die Richtung der Kachel
             boolean entgegen = f != null && d != null && f[0] == -d[0] && f[1] == -d[1];
@@ -987,7 +1027,7 @@ public final class BlockplanLeser {
                 teile.add(new Lage(st, ts.get(0).start(), ts.get(0).ende(), ts.get(0).richtung(), List.of(), ts));
             }
             return new Lage(haupt, bs, be, symbole.isEmpty() ? richtung : symbole.get(0).richtung(),
-                    List.copyOf(kacheln), List.copyOf(symbole), vorn == null ? null : vorn[0],
+                    new ArrayList<>(kacheln), List.copyOf(symbole), vorn == null ? null : vorn[0],
                     hinten == null ? null : hinten[0], linkPaare, teile);
         }
     }
