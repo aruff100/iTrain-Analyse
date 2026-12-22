@@ -843,6 +843,11 @@ public final class BlockplanAnsicht {
     private static final String MELDER_KURZ = "#f6c48f";
     private static final String[] MELDER_LANG = {"#9cc9ef", "#b9dcb0"};
 
+    /** Farben der Melderleiste für die Legende: blau, grün, orange. */
+    static List<String> melderFarben() {
+        return List.of(MELDER_LANG[0], MELDER_LANG[1], MELDER_KURZ);
+    }
+
     /**
      * Rückmelder eines Blocks als Leiste direkt am Blocksymbol (unter bzw. rechts neben dem Kasten): jeder
      * Melder ein Abschnitt, Breite nach seiner Länge in cm, in Fahrrichtung prev → next wie im Gleisbild.

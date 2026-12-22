@@ -598,10 +598,22 @@ final class BlockpruefungFenster {
         pfeil.setFill(Color.web("#4b5563"));
         HBox legPfeil = new HBox(5, pfeil, new Label(Tr.t("Pfeile im Block", "arrows in the block")));
         legPfeil.setAlignment(Pos.CENTER_LEFT);
+        // Uwe 22.12.2026 (Nytt anlegg1): „Wofür ist die blaue Kennzeichnung?“
+        HBox legMelder = new HBox(1);
+        for (String f : BlockplanAnsicht.melderFarben()) {
+            Rectangle m = new Rectangle(9, 6, Color.web(f));
+            m.setStroke(Color.web("#6b7280"));
+            m.setStrokeWidth(0.5);
+            legMelder.getChildren().add(m);
+        }
+        Label legMelderText = new Label(Tr.t("Rückmelder im Block", "feedbacks in the block"));
+        HBox.setMargin(legMelderText, new Insets(0, 0, 0, 4));
+        legMelder.getChildren().add(legMelderText);
+        legMelder.setAlignment(Pos.CENTER_LEFT);
         HBox legGrau = legende(Color.web("#dcdcdc"), Tr.t("Drehscheibe, Schiebebühne, Zugmagazin", "turntable, transfer table, train magazine"));
         javafx.scene.layout.FlowPane flaechen = new javafx.scene.layout.FlowPane(14, 4,
                 legende(OK, Tr.t("Bremsweg passt", "braking distance fits")), legOrange, legRot,
-                legende(null, Tr.t("nicht gerechnet", "not calculated")), legPfeil, legGrau);
+                legende(null, Tr.t("nicht gerechnet", "not calculated")), legPfeil, legMelder, legGrau);
         HBox.setHgrow(flaechen, Priority.ALWAYS);
         javafx.scene.control.ComboBox<String> zugBox = zugAuswahl(zugWahl);
         zugBox.setOnAction(e -> {
@@ -771,6 +783,13 @@ final class BlockpruefungFenster {
         erklaerung(legRot, farbZeilen[1]);
         erklaerung(legPfeil, farbZeilen[2]);
         erklaerung(legGrau, farbZeilen[3]);
+        erklaerung(legMelder, Tr.t("Der Streifen im Blockkasten zeigt die Rückmelder des Blocks nach Lage und Länge. Orange = "
+                + "kurzer Melder (bis 40 cm oder ein Viertel des Blocks), die übrigen abwechselnd blau und grün. Die Farben "
+                + "sagen nichts über den Bremsweg. Maus auf einen Abschnitt: Name, Position und Länge des Melders.",
+                "The strip in the block box shows the feedbacks of the block by position and length. Orange = short "
+                + "feedback (up to 40 cm or a quarter of the block), the others alternate between blue and green. The "
+                + "colours say nothing about the braking distance. Mouse on a section: name, position and length of "
+                + "the feedback."));
         VBox root = new VBox(6, kopfZeile, anleitung, legende,
                 klickHinweis, teilung, statusRahmen);
         VBox.setVgrow(teilung, Priority.ALWAYS);
