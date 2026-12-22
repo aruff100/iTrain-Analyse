@@ -77,7 +77,7 @@ final class BlockBericht {
             return "";
         }
         if (f.verschoben() && f.bedarfStopp() <= f.platz0()
-                && (f.grund() == Bremsweg.Grund.STOPP || f.bedarf() * (1 - Bremsweg.TOLERANZ) <= f.platz0())) {
+                && (f.grund() == Bremsweg.Grund.STOPP || f.bedarf() * (1 - Bremsweg.varianz()) <= f.platz0())) {
             return Tr.t("Bremsposition auf 0 zurücksetzen (Platz dann " + cm(f.platz0()) + ")",
                     "reset the brake position to 0 (space then " + cm(f.platz0()) + ")");
         }
@@ -126,7 +126,8 @@ final class BlockBericht {
                         + "Block verlässt, wenn im nächsten Block ein Halt zu erwarten ist). Im Block bremst er zuerst auf "
                         + "die Geschwindigkeit „Bremse“ herunter und hält dann an der Stopp-Position.\n"
                         + "1. Halt aus der Bremsgeschwindigkeit: der letzte Abschnitt bis zum Stillstand. Passt er nicht "
-                        + "in den Block, hält der Zug zu spät: Hinweis (innerhalb der Toleranz von 20 % nur Anmerkung).\n"
+                        + "in den Block, hält der Zug zu spät: Hinweis (innerhalb der Varianz von " + Einstellungen.varianzProzent()
+                        + " % nur Anmerkung).\n"
                         + "2. Einfahrt nur mit Trägheit: der ganze Halt ab „Halt erwarten“ mit der eingestellten "
                         + "Bremsverzögerung der Lok. Reicht der Platz nicht, muss iTrain stärker bremsen. Der Zug hält "
                         + "rechtzeitig, es kann aber ruckeln: Anmerkung.\n"
@@ -140,7 +141,8 @@ final class BlockBericht {
                         + "when a stop is expected in the next block). In the block it first brakes down to the "
                         + "“Brake” speed and then stops at the stop position.\n"
                         + "1. Stop from the brake speed: the last section to standstill. If it does not fit into the "
-                        + "block, the train stops too late: warning (within the tolerance of 20 % only a note).\n"
+                        + "block, the train stops too late: warning (within the variance of " + Einstellungen.varianzProzent()
+                        + " % only a note).\n"
                         + "2. Entry with inertia only: the whole stop from “Expect stop” with the set deceleration of "
                         + "the loco. If the space is not sufficient, iTrain has to brake harder. The train stops in "
                         + "time, but it may jerk: note.\n"

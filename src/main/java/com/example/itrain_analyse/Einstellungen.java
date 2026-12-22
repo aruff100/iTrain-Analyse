@@ -29,12 +29,12 @@ public final class Einstellungen {
     public static final String EINMESSEN = "einmessenErmoeglichen";
     /** Hinweis „Datei speichern und neu laden“ vor dem ersten Einmessen zeigen (Vorgabe an). */
     public static final String EINMESS_HINWEIS = "einmessenHinweis";
-    /** Varianz der Halteposition in Prozent der Strecke seit dem Rückmelder: 5, 10 oder 20 (Anwender 15.12.2026). */
+    /** Varianz von Halteposition und Bremsweg in Prozent (Anwender 15.12. und 22.12.2026), siehe Bremsweg.varianz(). */
     public static final String VARIANZ_HALT = "varianzHalt";
     /** Ordner für Bremsmessungen auf der Anlage (Anwender 17.12.2026: in den iTrain-Benutzerdaten „Blocks Analyze“). */
     public static final String MESS_ORDNER = "messOrdner";
 
-    /** Varianz der Halteposition als Anteil (0,05 / 0,10 / 0,20); Vorgabe 10 %. */
+    /** Varianz von Halteposition und Bremsweg in Prozent; Vorgabe 10 %. */
     public static int varianzProzent() {
         String w = get(VARIANZ_HALT, "10");
         for (int p : VARIANZ_STUFEN) {

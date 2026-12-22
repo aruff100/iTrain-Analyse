@@ -36,18 +36,16 @@ import java.util.TreeMap;
  *       von der Bremsposition bis zur Stopp-Position.</li>
  * </ul>
  * Die genaue Rechnung von iTrain ist nicht dokumentiert; Abgleich LR_Stopp_2: gerechnet etwa 9 cm, laut Xander
- * 8,7 cm. Daher 20 % Toleranz und nur Hinweise.
+ * 8,7 cm. Daher mit Varianz (Voreinstellungen) und nur Hinweise.
  */
 public final class Bremsweg {
 
-    /** Toleranz der Abschätzung. */
-    public static final double TOLERANZ = 0.2;
-
     /**
-     * Toleranz der Halteposition für den Durchrutschweg (Anwender 12.12.2026: 10 %; seit 15.12.2026 in den
-     * Voreinstellungen 5, 10 oder 20 %).
+     * Varianz aus den Voreinstellungen (Vorgabe 10 %), ein Wert für beides (Anwender 22.12.2026, vorher feste 20 %
+     * beim Bremsweg): Ungenauigkeit der Halteposition (Durchrutschweg) und des gerechneten Bremswegs, also ab wann ein
+     * fehlender Bremsweg Hinweis (rot) statt Anmerkung (orange) ist.
      */
-    public static double toleranzHalt() {
+    public static double varianz() {
         return Einstellungen.varianzProzent() / 100.0;
     }
 
@@ -730,13 +728,13 @@ public final class Bremsweg {
         boolean letzterZuKurz = platzLetzter != null && bedarfStopp > platzLetzter;
         Vorpruefung.Art art = null;
         Grund grund = null;
-        if (bedarfStopp * (1 - TOLERANZ) > platz) {
+        if (bedarfStopp * (1 - varianz()) > platz) {
             art = ausRoute ? Vorpruefung.Art.HINWEIS : Vorpruefung.Art.ANMERKUNG;
             grund = Grund.STOPP;
         } else if (bedarfStopp > platz) {
             art = Vorpruefung.Art.ANMERKUNG;
             grund = Grund.STOPP;
-        } else if (bedarf * (1 - TOLERANZ) > platz) {
+        } else if (bedarf * (1 - varianz()) > platz) {
             art = Vorpruefung.Art.ANMERKUNG;
             grund = Grund.TRAEGHEIT;
         }
@@ -756,16 +754,16 @@ public final class Bremsweg {
             vorschlag = beste;
             vorschlagBremse = besteB;
         }
-        // Durchrutschweg (Anwender 12.12.2026): iTrain schätzt die Position seit dem letzten Rückmelder; mit 20 %
-        // Toleranz hält der Zug irgendwo zwischen Stopp − d und Stopp + d. Ragt das über das Blockende oder ist keine
+        // Durchrutschweg (Anwender 12.12.2026): iTrain schätzt die Position seit dem letzten Rückmelder; mit der
+        // Varianz hält der Zug irgendwo zwischen Stopp − d und Stopp + d. Ragt das über das Blockende oder ist keine
         // Stopp-Position gesetzt (Halt am Blockende), besteht Durchrutschgefahr.
         double stW = Math.min(st, grenzPos);
         double lmW = e.letzterVor(stW);
         double korrektur = lmW >= 0 ? lmW : Math.min(e.ein(), stW);
-        double th = toleranzHalt();
+        double th = varianz();
         double durch = th * Math.max(0, stW - korrektur);
         double ueber = Math.max(0, stW + durch - l);
-        // Stopp 0 ist ein Hinweis (Anwender: „immer zu knapp“); reicht der Durchrutschweg (10 % der Strecke seit dem
+        // Stopp 0 ist ein Hinweis (Anwender: „immer zu knapp“); reicht der Durchrutschweg (Varianz der Strecke seit dem
         // letzten Rückmelder) über das Blockende, ist das eine Anmerkung.
         // Stopp 0, nicht gesetzt oder genau am Blockende (z. B. positiver Wert = Blocklänge, Büro-N-Anlage „Abstell HBf“)
         boolean gefahr = e.stopp() == null || e.stopp() == 0 || l - st < 0.05;

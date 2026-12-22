@@ -646,10 +646,12 @@ final class BlockpruefungFenster {
         kopf.setFont(Font.font(null, FontWeight.BOLD, 16));
         // Anwender 15.12.2026: jede Erklärung in einer eigenen Zeile, in einem Feld mit 3D-Rahmen
         Label farbenText = new Label(String.join("\n",
-                Tr.t("Orange (Anmerkung): Der Zug hält rechtzeitig, aber nur knapp innerhalb der Toleranz von 20 % oder "
-                        + "nur, weil iTrain stärker bremst, als die Trägheit der Lok eingestellt ist; das kann ruckeln.",
-                        "Orange (note): the train stops in time, but only just within the tolerance of 20 % or only "
-                        + "because iTrain brakes harder than the inertia of the loco is set; this may jerk."),
+                Tr.t("Orange (Anmerkung): Es fehlt etwas Bremsweg, aber nicht mehr als die Varianz von "
+                        + Einstellungen.varianzProzent() + " %, oder iTrain muss stärker bremsen, als die Trägheit der "
+                        + "Lok eingestellt ist; das kann ruckeln.",
+                        "Orange (note): some braking distance is missing, but not more than the variance of "
+                        + Einstellungen.varianzProzent() + " %, or iTrain has to brake harder than the inertia of the "
+                        + "loco is set; this may jerk."),
                 Tr.t("Rot (Hinweis): Der letzte Abschnitt von der Bremsgeschwindigkeit bis zum Stillstand passt nicht in "
                         + "den Block, der Zug hält zu spät.", "Red (warning): the last section from the brake speed to "
                         + "standstill does not fit into the block, the train stops too late."),

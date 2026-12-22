@@ -678,7 +678,7 @@ public final class BlockAnzeiger {
         g.setFill(schrift);
         g.setFont(Font.font(10));
 
-        // Durchrutschweg (Anwender 12.12.2026): mit 20 % Toleranz der Strecke seit dem letzten Rückmelder hält der Zug
+        // Durchrutschweg (Anwender 12.12.2026): mit der Varianz der Strecke seit dem letzten Rückmelder hält der Zug
         // irgendwo zwischen Stopp − d und Stopp + d (gelb); was über das Blockende hinausgeht, ist rot.
         String rutschText = null;
         String rutschZusatz = "";
@@ -930,10 +930,10 @@ public final class BlockAnzeiger {
         double platz = Math.abs(xs - xb);
         boolean[] zuKurz = new boolean[2];
         boolean[] toleranz = new boolean[2];
-        boolean hinweis = f.bedarfStopp() * (1 - Bremsweg.TOLERANZ) > f.platz();
+        boolean hinweis = f.bedarfStopp() * (1 - Bremsweg.varianz()) > f.platz();
         for (int i = 0; i < 2; i++) {
             zuKurz[i] = bedarf[i] > f.platz() + 0.05;
-            toleranz[i] = zuKurz[i] && bedarf[i] * (1 - Bremsweg.TOLERANZ) <= f.platz();
+            toleranz[i] = zuKurz[i] && bedarf[i] * (1 - Bremsweg.varianz()) <= f.platz();
         }
         // Oben: Einfahrt (blau) zuerst, darunter der Halt aus der Bremsgeschwindigkeit (grün)
         Font fz = Font.font(null, FontWeight.SEMI_BOLD, 12);
@@ -1034,10 +1034,11 @@ public final class BlockAnzeiger {
             String erkl = i == 0 && hinweis
                     ? Tr.tr("Rot: Es fehlen {0}. Der letzte Abschnitt bis zum Stillstand passt nicht, der Zug hält zu spät (Hinweis).", fehlt)
                     : i == 0
-                    ? Tr.tr("Orange: Es fehlen {0}, das liegt innerhalb der Toleranz von 20 % (nur Anmerkung).", fehlt)
+                    ? Tr.tr("Orange: Es fehlen {0}, das liegt innerhalb der Varianz von {1} % (nur Anmerkung).", fehlt,
+                    Einstellungen.varianzProzent())
                     : toleranz[1]
-                    ? Tr.tr("Orange: Mit der Trägheit der Lok allein fehlen {0}, das liegt innerhalb der Toleranz "
-                    + "von 20 % (kein Befund).", fehlt)
+                    ? Tr.tr("Orange: Mit der Trägheit der Lok allein fehlen {0}, das liegt innerhalb der Varianz "
+                    + "von {1} % (kein Befund).", fehlt, Einstellungen.varianzProzent())
                     : Tr.tr("Orange: Mit der Trägheit der Lok allein fehlen {0}. iTrain muss stärker bremsen; der Zug "
                     + "hält rechtzeitig, kann dabei aber ruckeln (nur Anmerkung).", fehlt);
             g.setFill(Color.web(i == 0 && hinweis ? "#c62828" : "#a35a00"));

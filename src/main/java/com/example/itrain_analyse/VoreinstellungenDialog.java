@@ -105,11 +105,16 @@ public final class VoreinstellungenDialog {
             varianz.getItems().add(p + " %");
         }
         varianz.setValue(Einstellungen.varianzProzent() + " %");
-        parameterTab.addRow(2, new Label(Tr.t("Varianz der Halteposition", "Variance of the stop position")), varianz);
+        parameterTab.addRow(2, new Label(Tr.t("Varianz (Halteposition und Bremsweg)",
+                "Variance (stop position and braking distance)")), varianz);
         parameterTab.add(hinweis(Tr.t("Anteil der Strecke seit dem letzten Rückmelder, um den der Zug vor oder hinter der "
-                + "Stopp-Position halten kann (gelber Bereich in der Blockprüfung, Befund „Durchrutschweg“).",
+                + "Stopp-Position halten kann (gelber Bereich in der Blockprüfung, Befund „Durchrutschweg“). Derselbe Wert gilt für den "
+                + "gerechneten Bremsweg: Fehlt beim Halt aus der Bremsgeschwindigkeit höchstens "
+                + "dieser Anteil, ist der Block orange, sonst rot.",
                 "Share of the distance since the last feedback by which the train may stop before or behind the stop "
-                + "position (yellow area in the block check, finding “overrun distance”)."), 720), 0, 3, 3, 1);
+                + "position (yellow area in the block check, finding “overrun distance”). The same value applies to the "
+                + "calculated braking distance: if at most this share is missing for the stop from the brake speed, "
+                + "the block is orange, otherwise red."), 720), 0, 3, 3, 1);
         TextField messOrdner = feld(Einstellungen.messOrdner().toString());
         arbeitsTab.addRow(2, new Label(Tr.t("Ordner für Bremsmessungen", "Folder for braking measurements")), messOrdner,
                 waehlen(owner, messOrdner));

@@ -108,6 +108,21 @@ class BremswegTest {
         assertTrue(v.befunde().stream().anyMatch(b -> b.titel().equals("Bremsweg bis zum Halt zu kurz")));
     }
 
+    /** Ein Wert für beides (Anwender 22.12.2026): fehlt mehr als die Varianz, Hinweis (rot), sonst Anmerkung (orange). */
+    @Test
+    void varianzEntscheidetRotOderOrange(@TempDir Path dir) throws IOException {
+        double bedarf = rechne(dir, tcd(200, -5, "brake=\"0.0\"", "6.0.4")).richtungen("H").get(0).schlechtester()
+                .bedarfStopp();
+        double v = Bremsweg.varianz();
+        for (double anteil : new double[]{1.5, 0.5}) {
+            double bremse = 200 - 5 - bedarf * (1 - anteil * v);
+            Bremsweg.Fall f = rechne(dir, tcd(200, -5, "brake=\"" + bremse + "\"", "6.0.4")).richtungen("H").get(0)
+                    .schlechtester();
+            assertEquals(Bremsweg.Grund.STOPP, f.grund());
+            assertEquals(anteil > 1 ? Vorpruefung.Art.HINWEIS : Vorpruefung.Art.ANMERKUNG, f.art());
+        }
+    }
+
     @Test
     void verschobeneBremspositionZuruecksetzen(@TempDir Path dir) throws IOException {
         // Bremsbeginn bei 70 cm, Stopp 5 cm vor dem Ende eines 80-cm-Blocks: 5 cm Platz
