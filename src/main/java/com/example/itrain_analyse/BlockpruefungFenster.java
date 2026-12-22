@@ -1644,12 +1644,13 @@ final class BlockpruefungFenster {
      * Erlaubnisse von Zug, Zuggattung, Loks und Wagen (Handbuch S. 47, S. 55): darf der Zug den Block in mindestens
      * einer Richtung befahren ({@code seite} null = beide)?
      */
-    static boolean zugDarf(Anlage a, Anlage.Zug z, String block, String seite) {
+    static boolean zugDarf(Anlage a, Anlage.Zug z, String block, String seite, boolean mitGattung) {
         List<Anlage.Erlaubnis> erl = new ArrayList<>();
         if (z.erlaubnis() != null) {
             erl.add(z.erlaubnis());
         }
-        if (z.gattung() != null && a.gattungen.get(z.gattung()) != null
+        // Die Zuggattung zählt nur bei Routen mit „Gattungserlaubnis verwenden“ (Handbuch S. 162; Ludwig, 22.12.2026)
+        if (mitGattung && z.gattung() != null && a.gattungen.get(z.gattung()) != null
                 && a.gattungen.get(z.gattung()).erlaubnis() != null) {
             erl.add(a.gattungen.get(z.gattung()).erlaubnis());
         }
@@ -1698,7 +1699,8 @@ final class BlockpruefungFenster {
                     }
                     for (Anlage.BlockSeite bs : e.bloecke()) {
                         // Ohne Erlaubnis hält der Zug hier nie (Lorenz, 20.12.2026)
-                        if (!zugDarf(a, z, bs.block(), bs.seite())) {
+                        if (!zugDarf(a, z, bs.block(), bs.seite(),
+                                r.optionen().contains("use_type_permissions"))) {
                             continue;
                         }
                         List<String[]> liste = haltendeZuege.computeIfAbsent(bs.block(), k -> new ArrayList<>());

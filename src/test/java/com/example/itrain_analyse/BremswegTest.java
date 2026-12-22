@@ -185,4 +185,27 @@ class BremswegTest {
                 e.reaktionMs(), new BlockpruefungFenster.Grenze(Double.MAX_VALUE, null), e.grenz(), e.schritt());
         assertNull(neu.e().stopp());
     }
+
+    /** Ludwig, 22.12.2026: Sperre der Zuggattung zählt nur bei Routen mit „Gattungserlaubnis verwenden“ (S. 162). */
+    @Test
+    void gattungssperreNurMitRoutenoption(@TempDir Path ordner) throws IOException {
+        String gattung = "<train-types count=\"1\"><train-type name=\"GS\"><permissions access-type=\"forbidden\">"
+                + "<block name=\"H\"/></permissions></train-type></train-types><locomotives count=\"1\">";
+        String ohne = tcd(150, -10, "brake=\"0.0\"", "6.0.6").replace("<locomotives count=\"1\">", gattung)
+                .replace("<train name=\"Z1\">", "<train name=\"Z1\"><train-type name=\"GS\"/>");
+        String mit = ohne.replace("</items></route>",
+                "</items><options><option>use_type_permissions</option></options></route>");
+        String zugGesperrt = ohne.replace("<train-type name=\"GS\"/>", "<train-type name=\"GS\"/>"
+                + "<permissions access-type=\"forbidden\"><block name=\"H\"/></permissions>");
+        assertEquals(1, zuegeInH(ordner, "ohne", ohne));
+        assertEquals(0, zuegeInH(ordner, "mit", mit));
+        assertEquals(0, zuegeInH(ordner, "zug", zugGesperrt));
+    }
+
+    private static long zuegeInH(Path ordner, String name, String xml) throws IOException {
+        Path f = ordner.resolve(name + ".tcd");
+        Files.writeString(f, xml, StandardCharsets.UTF_8);
+        return Bremsweg.analysiere(XmlNode.aus(Anlage.lies(f).wurzel)).richtungen("H").stream()
+                .mapToLong(r -> r.faelle().size()).sum();
+    }
 }

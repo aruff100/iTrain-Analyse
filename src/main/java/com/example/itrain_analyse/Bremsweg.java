@@ -119,6 +119,7 @@ public final class Bremsweg {
          * Darf der Zug in den Block? Erlaubnisse von Zug, Zuggattung, Loks und Wagen (Handbuch S. 47, S. 55; Lorenz,
          * 20.12.2026: Züge ohne Erlaubnis wurden mitgerechnet). „Keine Erlaubnis zu“ mit Seite zählt hier nicht, weil
          * die Seite nur eine Fahrtrichtung sperrt; „Nur Erlaubnis zu“ gilt für den Block in jeder Richtung.
+         * Sperren der Zuggattung entfallen für Blöcke aus Routen ohne „Gattungserlaubnis verwenden“ (S. 162).
          */
         public boolean darf(String block) {
             return !verboten.contains(block) && (nurErlaubt == null || nurErlaubt.contains(block));
@@ -453,6 +454,20 @@ public final class Bremsweg {
             }
         }
         Map<String, Set<String>> routen = new HashMap<>();
+        // Routen ohne „Gattungserlaubnis verwenden“ beachten die Erlaubnis der Zuggattung nicht (Handbuch S. 162;
+        // Ludwig, 22.12.2026: G_modern fährt durch Hbf5, obwohl die Gattung GS dort gesperrt ist)
+        Map<String, Set<String>> ohneGattung = new HashMap<>();
+        Map<String, Set<String>> bahnhofBloecke = new HashMap<>();
+        XmlNode sts = ci == null ? null : ci.findChild("stations");
+        if (sts != null) {
+            for (XmlNode s : sts.getChildren()) {
+                if (s.getAttribute("name") != null) {
+                    Set<String> b = new LinkedHashSet<>();
+                    bloeckeIn(s.findChild("blocks"), b);
+                    bahnhofBloecke.put(s.getAttribute("name"), b);
+                }
+            }
+        }
         XmlNode trs = ci == null ? null : ci.findChild("train-routes");
         if (trs != null) {
             for (XmlNode r : trs.getChildren()) {
@@ -460,6 +475,11 @@ public final class Bremsweg {
                     Set<String> b = new LinkedHashSet<>();
                     bloeckeIn(r.findChild("items"), b);
                     routen.put(r.getAttribute("name"), b);
+                    if (!"false".equals(r.getAttribute("active")) && !mitGattungserlaubnis(r)) {
+                        Set<String> frei = new LinkedHashSet<>(b);
+                        bahnhoefeIn(r.findChild("items"), bahnhofBloecke, frei);
+                        ohneGattung.put(r.getAttribute("name"), frei);
+                    }
                 }
             }
         }
@@ -503,10 +523,12 @@ public final class Bremsweg {
                     limit = min(limit, gattungLimit.get(tt.getAttribute("name")));
                 }
                 Set<String> rb = new LinkedHashSet<>();
+                Set<String> frei = new LinkedHashSet<>();
                 XmlNode rs = t.findChild("routes");
                 if (rs != null) {
                     for (XmlNode r : rs.getChildren()) {
                         rb.addAll(routen.getOrDefault(r.getAttribute("name"), Set.of()));
+                        frei.addAll(ohneGattung.getOrDefault(r.getAttribute("name"), Set.of()));
                     }
                 }
                 boolean amBs = tt != null && gattungBahnsteig.contains(tt.getAttribute("name"));
@@ -515,7 +537,21 @@ public final class Bremsweg {
                 Set<String>[] nur = new Set[1];
                 erlaubnisLesen(t, verboten, nur);
                 if (tt != null) {
-                    erlaubnisLesen(gattungKnoten.get(tt.getAttribute("name")), verboten, nur);
+                    // Sperren der Gattung gelten nicht für Blöcke, die eine Route ohne die Option anfährt
+                    Set<String> gVerboten = new LinkedHashSet<>();
+                    @SuppressWarnings("unchecked")
+                    Set<String>[] gNur = new Set[1];
+                    erlaubnisLesen(gattungKnoten.get(tt.getAttribute("name")), gVerboten, gNur);
+                    gVerboten.removeAll(frei);
+                    verboten.addAll(gVerboten);
+                    if (gNur[0] != null) {
+                        gNur[0].addAll(frei);
+                        if (nur[0] == null) {
+                            nur[0] = gNur[0];
+                        } else {
+                            nur[0].retainAll(gNur[0]);
+                        }
+                    }
                 }
                 if (comp != null) {
                     for (XmlNode c : comp.getChildren()) {
@@ -957,6 +993,32 @@ public final class Bremsweg {
             out.add(new WeichenAngabe(w, zustand, code, grenze, erm));
         }
         return out;
+    }
+
+    /** Hat die Route die Option „Gattungserlaubnis verwenden“ (Handbuch S. 162)? */
+    private static boolean mitGattungserlaubnis(XmlNode route) {
+        XmlNode opt = route.findChild("options");
+        if (opt != null) {
+            for (XmlNode o : opt.getChildren()) {
+                if ("use_type_permissions".equals(o.getTextContent().trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Blöcke der Bahnhöfe, die in den Einträgen einer Route stehen. */
+    private static void bahnhoefeIn(XmlNode n, Map<String, Set<String>> bahnhoefe, Set<String> out) {
+        if (n == null) {
+            return;
+        }
+        for (XmlNode c : n.getChildren()) {
+            if ("station".equals(c.getTagName()) && c.getAttribute("name") != null) {
+                out.addAll(bahnhoefe.getOrDefault(c.getAttribute("name"), Set.of()));
+            }
+            bahnhoefeIn(c, bahnhoefe, out);
+        }
     }
 
     private static void bloeckeIn(XmlNode n, Set<String> out) {
