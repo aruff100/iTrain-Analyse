@@ -92,6 +92,19 @@ public final class BlockplanAnsicht {
         neuZeichnen();
     }
 
+    /** Maßlinien ein-/ausblenden (Knopf „Maße“, Uwe 22.12.2026). */
+    private boolean masseZeigen = true;
+
+    public void setMasseZeigen(boolean an) {
+        if (masseZeigen != an) {
+            masseZeigen = an;
+            neuZeichnen();
+        }
+    }
+
+    /** Gezeichnete Maßangaben je Block; nach dem Zeichnen entfallen die, die einen anderen Block überdecken. */
+    private final List<Map.Entry<String, List<javafx.scene.Node>>> masse = new ArrayList<>();
+
     /** Hervorgehobener Block (Maus über einem Abschnitt der Empfehlungsliste, Anwender 20.12.2026) oder null. */
     private String hervor;
     private Rectangle hervorRahmen;
@@ -205,6 +218,7 @@ public final class BlockplanAnsicht {
     public void neuZeichnen() {
         flaeche.getChildren().clear();
         kaesten.clear();
+        masse.clear();
         boolean dunkel = Einstellungen.dunkel();
         Color gleis = dunkel ? Color.web("#7b8794") : Color.web("#9aa5b1");
         Color verbindung = dunkel ? Color.web("#9aa5b1") : Color.web("#6b7280");
@@ -504,6 +518,7 @@ public final class BlockplanAnsicht {
 
         // Automatiken und Bahnhöfe werden nicht umrandet, sondern über die Farben der Blöcke gezeigt
         // (Legende unter der Verkehrsleitung).
+        masseAusduennen();
         flaeche.setPrefSize(maxX + RAND * 2, maxY + RAND * 2);
         hervorRahmen = null;
         hervorheben(hervor);
@@ -511,11 +526,33 @@ public final class BlockplanAnsicht {
 
     /** Maßlinie |—| mit der maximalen Zuglänge über (waagerecht) bzw. links neben (senkrecht) dem Kasten. */
     private void masslinieZeichnen(Block b, double x, double y, double w, double h, boolean waag, Color schrift) {
-        Double laenge = masslinie == null ? null : masslinie.apply(b.name);
+        Double laenge = !masseZeigen || masslinie == null ? null : masslinie.apply(b.name);
         if (laenge == null) {
             return;
         }
         Color c = schrift.deriveColor(0, 1, 1, 0.8);
+        if (laenge.isNaN()) {
+            // Uwe 22.12.2026: „Halt verboten“ in beiden Richtungen – statt der Maßlinie sagen, warum keine da ist
+            Text k = new Text(Tr.t("kein Halt", "no stop"));
+            k.setFont(Font.font(null, FontWeight.NORMAL, 9));
+            k.setFill(c);
+            double kw = k.getLayoutBounds().getWidth();
+            if (waag) {
+                k.setX(x + w / 2 - kw / 2);
+                k.setY(y - 4);
+            } else {
+                k.setX(x - 8 - kw / 2 - 4);
+                k.setY(y + h / 2 + 3);
+                k.setRotate(-90);
+            }
+            Tooltip.install(k, new Tooltip(Tr.t("In diesem Block ist das Halten in beiden Richtungen verboten (Option "
+                    + "„Halt verboten“). Darum gibt es keinen Bremsweg und keine maximale Zuglänge.", "Stopping is not "
+                    + "allowed in this block in either direction. So there is no braking distance and no maximum train "
+                    + "length.")));
+            flaeche.getChildren().add(k);
+            masse.add(Map.entry(b.name, List.of(k)));
+            return;
+        }
         List<javafx.scene.shape.Line> linien = new ArrayList<>();
         Text t = new Text(String.format(Locale.GERMANY, "%.0f cm", laenge));
         t.setFont(Font.font(null, FontWeight.BOLD, 9));
@@ -545,6 +582,34 @@ public final class BlockplanAnsicht {
         Tooltip.install(t, new Tooltip(Tr.tr("Maximale Zuglänge (Grenzzeichen bis Halt)")));
         flaeche.getChildren().addAll(linien);
         flaeche.getChildren().add(t);
+        List<javafx.scene.Node> knoten = new ArrayList<>(linien);
+        knoten.add(t);
+        masse.add(Map.entry(b.name, knoten));
+    }
+
+    /** Uwe 22.12.2026: Maßangaben, die über einem anderen Block liegen würden, nicht zeigen. */
+    private void masseAusduennen() {
+        for (Map.Entry<String, List<javafx.scene.Node>> m : masse) {
+            double x0 = Double.MAX_VALUE, y0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y1 = -Double.MAX_VALUE;
+            for (javafx.scene.Node n : m.getValue()) {
+                Bounds bb = n.getBoundsInParent();
+                x0 = Math.min(x0, bb.getMinX());
+                y0 = Math.min(y0, bb.getMinY());
+                x1 = Math.max(x1, bb.getMaxX());
+                y1 = Math.max(y1, bb.getMaxY());
+            }
+            boolean deckt = false;
+            for (Map.Entry<String, double[]> k : kaesten.entrySet()) {
+                double[] r = k.getValue();
+                if (!k.getKey().equals(m.getKey()) && x0 < r[0] + r[2] && x1 > r[0] && y0 < r[1] + r[3] && y1 > r[1]) {
+                    deckt = true;
+                    break;
+                }
+            }
+            if (deckt) {
+                flaeche.getChildren().removeAll(m.getValue());
+            }
+        }
     }
 
     /**

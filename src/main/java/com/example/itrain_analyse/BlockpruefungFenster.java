@@ -545,6 +545,19 @@ final class BlockpruefungFenster {
         einpassen.setOnAction(e -> ansichten.forEach(BlockplanAnsicht::einpassen));
         javafx.scene.control.Tooltip.install(einpassen, new javafx.scene.control.Tooltip(Tr.t("Gleisplan einpassen",
                 "Fit track plan")));
+        // Uwe 22.12.2026: Maßlinien ein- und ausblenden; die Einstellung bleibt erhalten
+        javafx.scene.control.ToggleButton masseKnopf = Oberflaeche.farbe(new javafx.scene.control.ToggleButton(
+                Tr.t("Maße", "Lengths")), Oberflaeche.BLAU);
+        masseKnopf.setSelected(Einstellungen.getBool("masslinienZeigen", true));
+        ansichten.forEach(a -> a.setMasseZeigen(masseKnopf.isSelected()));
+        masseKnopf.selectedProperty().addListener((o, alt, an) -> {
+            Einstellungen.setBool("masslinienZeigen", an);
+            ansichten.forEach(a -> a.setMasseZeigen(an));
+        });
+        javafx.scene.control.Tooltip.install(masseKnopf, new javafx.scene.control.Tooltip(Tr.t("Maximale Zuglänge "
+                + "über den Blöcken zeigen oder ausblenden. Liegt eine Angabe über einem anderen Block, entfällt sie.",
+                "Show or hide the maximum train length above the blocks. A value that would cover another block is "
+                + "left out.")));
         Label anleitung = new Label();
         Runnable anleitungText = () -> anleitung.setText(Tr.t("Block anklicken: Der Block öffnet sich in einem eigenen "
                 + "Fenster. Mehrere Blöcke lassen sich nebeneinander öffnen. Das Dreieck an jedem Blockende zeigt die "
@@ -611,7 +624,7 @@ final class BlockpruefungFenster {
                 "Train for which braking distance and stop are calculated in all blocks. A slow train fits into more "
                 + "blocks than a fast one.")));
         Label zugLabel = new Label(Tr.t("Zug:", "Train:"));
-        HBox zeile1 = new HBox(14, rotLegende, luecke, zugLabel, zugBox, routen, minus, plus, einpassen);
+        HBox zeile1 = new HBox(14, rotLegende, luecke, zugLabel, zugBox, routen, minus, plus, einpassen, masseKnopf);
         zeile1.setAlignment(Pos.CENTER_LEFT);
         Label routenText = new Label(Tr.t("„Routen mit einbeziehen“: Die Kurzprüfung findet auch Fehler in Routen, "
                 + "z. B. „Route durch Erlaubnis gesperrt“ oder „Route nicht durchführbar“. Ein solcher Fehler betrifft "
@@ -1927,10 +1940,15 @@ final class BlockpruefungFenster {
             return null;
         }
         Double min = null;
+        boolean nurKeinHalt = true;
         for (int s = 0; s < 2; s++) {
-            if (s == 0 && "single".equals(b.richtung) || b.keinHalt[s]) {
+            if (s == 0 && "single".equals(b.richtung)) {
                 continue;
             }
+            if (b.keinHalt[s]) {
+                continue;
+            }
+            nurKeinHalt = false;
             Double[] p = b.positionen[s];
             double g = p == null || p[0] == null ? 0 : p[0];
             Double st = p == null ? null : p[2];
@@ -1939,7 +1957,8 @@ final class BlockpruefungFenster {
             double n = Math.max(0, stopp - g);
             min = min == null ? n : Math.min(min, n);
         }
-        return min;
+        // NaN = Halt in jeder befahrbaren Richtung verboten, die Ansicht schreibt dann „kein Halt“ (Uwe 22.12.2026)
+        return nurKeinHalt ? Double.NaN : min;
     }
 
     /** Rechnung der Datei ohne übernommene Änderungen für den gewählten Zug (null = ungünstigster Zug je Block). */
