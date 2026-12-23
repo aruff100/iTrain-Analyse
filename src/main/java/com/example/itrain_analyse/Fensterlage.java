@@ -120,9 +120,20 @@ final class Fensterlage {
         return false;
     }
 
+    /**
+     * Speichert erst nach dem laufenden Ereignis: beim Maximieren und Minimieren meldet Windows die neue Größe, bevor
+     * das Fenster als maximiert oder minimiert gilt; sonst würde diese Lage statt der eingerichteten gemerkt.
+     */
     private static void speichern(Stage st, String schluessel) {
+        if (st.getProperties().containsKey(AUS) || !st.isShowing()) {
+            return;
+        }
+        javafx.application.Platform.runLater(() -> jetztSpeichern(st, schluessel));
+    }
+
+    private static void jetztSpeichern(Stage st, String schluessel) {
         if (st.getProperties().containsKey(AUS) || !st.isShowing() || st.isMaximized() || st.isIconified() || Double.isNaN(st.getX())
-                || Double.isNaN(st.getWidth())) {
+                || Double.isNaN(st.getWidth()) || st.getX() < -30000) {
             return;
         }
         Einstellungen.set(PREFIX + schluessel, String.format(Locale.ROOT, "%.0f;%.0f;%.0f;%.0f", st.getX(), st.getY(),

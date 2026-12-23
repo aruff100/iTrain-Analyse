@@ -515,16 +515,17 @@ public class AnalyseApplication extends Application {
         Label einl = absatz(I18n.t("start.einleitung"));
         // Reihenfolge (Anwender 16.12.2026): Anfänger, Fortgeschritten, Visuelle Blockprüfung, dann KI
         VBox v = new VBox(14, titel, einl, Oberflaeche.linie3d(),
-                startKnopf(I18n.t("bereich.anfaenger"), I18n.t("start.anfaenger"), Oberflaeche.GRUEN,
+                startKnopf(StartSymbole.schritte(), I18n.t("bereich.anfaenger"), I18n.t("start.anfaenger"), Oberflaeche.GRUEN,
                         this::anfaengerWaehlen),
                 Oberflaeche.linie3d(),
-                startKnopf(I18n.t("bereich.fortgeschritten"), I18n.t("start.fortgeschritten"), Oberflaeche.BLAU,
+                startKnopf(StartSymbole.gleisplan(), I18n.t("bereich.fortgeschritten"),
+                        I18n.t("start.fortgeschritten"), Oberflaeche.BLAU,
                         () -> bereichWechseln(Bereich.FORTGESCHRITTEN)),
                 Oberflaeche.linie3d(),
-                startKnopf("▦  " + I18n.t("bereich.block"), I18n.t("start.block"), Oberflaeche.TUERKIS,
+                startKnopf(null, "▦  " + I18n.t("bereich.block"), I18n.t("start.block"), Oberflaeche.TUERKIS,
                         () -> bereichWechseln(Bereich.BLOCK)),
                 Oberflaeche.linie3d(),
-                startKnopf(I18n.t("bereich.ki"), I18n.t("start.ki"), Oberflaeche.LILA,
+                startKnopf(StartSymbole.ziffernregen(), I18n.t("bereich.ki"), I18n.t("start.ki"), Oberflaeche.LILA,
                         () -> bereichWechseln(Bereich.KI)));
         // Unten das Programmsymbol (Anwender 04.12.2026)
         ImageView symbol = new ImageView(Oberflaeche.symbolGross());
@@ -545,8 +546,9 @@ public class AnalyseApplication extends Application {
         return sp;
     }
 
-    private VBox startKnopf(String text, String erklaerung, String farbe, Runnable aktion) {
-        Button b = Oberflaeche.farbe(new Button(text), farbe);
+    private VBox startKnopf(javafx.scene.Node symbol, String text, String erklaerung, String farbe, Runnable aktion) {
+        Button b = Oberflaeche.farbe(new Button(text, symbol), farbe);
+        b.setGraphicTextGap(10);
         b.setStyle("-fx-font-size: 17px; -fx-font-weight: bold; -fx-padding: 14 20;");
         b.setMaxWidth(Double.MAX_VALUE);
         b.setOnAction(e -> aktion.run());

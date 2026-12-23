@@ -684,11 +684,15 @@ final class BlockpruefungFenster {
         // Anwender 16.12.2026: „Zurück zur visuellen Blockprüfung“ statt „Fertig“
         Button schliessen = Oberflaeche.farbe(new Button("←  " + Tr.t("Zurück zur Blockprüfung",
                 "Back to the block check")), Oberflaeche.ROSA);
-        schliessen.setOnAction(e -> {
-            if (schliessenErlaubt()) {
-                stage.close();
-            }
-        });
+        // Anwender 23.12.2026: „Zurück“ auch oben, führt zum Fenster davor (Blockprüfung)
+        Button zurueckOben = Oberflaeche.farbe(new Button("←  " + Tr.t("Zurück", "Back")), Oberflaeche.ROSA);
+        for (Button b : List.of(schliessen, zurueckOben)) {
+            b.setOnAction(e -> {
+                if (schliessenErlaubt()) {
+                    stage.close();
+                }
+            });
+        }
         stage.setOnCloseRequest(e -> {
             if (!schliessenErlaubt()) {
                 e.consume();
@@ -723,7 +727,7 @@ final class BlockpruefungFenster {
                 Oberflaeche.LILA);
         neuKnopf.setOnAction(e -> neuEinlesen(true));
         neuKnopf.setDisable(neuLaden == null);
-        VBox kopfZeile = new VBox(6, kopf, new HBox(8, pdf, neuKnopf));
+        VBox kopfZeile = new VBox(6, kopf, new HBox(8, zurueckOben, pdf, neuKnopf));
         Region l2 = new Region();
         HBox.setHgrow(l2, Priority.ALWAYS);
         status.setStyle("-fx-font-size: 11px;");
@@ -1167,7 +1171,7 @@ final class BlockpruefungFenster {
             String next = Tr.t("Richtung „Nächste“", "Direction “Next”");
             tPrev.setText(gespiegelt() ? prev + "  →" : "←  " + prev);
             tNext.setText(gespiegelt() ? "←  " + next : next + "  →");
-            tAlle.setText(Tr.t("Alles anzeigen", "Show all"));
+            tAlle.setText(Tr.t("Beide Richtungen", "Both directions"));
             tText.setText(Tr.t("Beschreibung", "Description"));
             Oberflaeche.farbe(tPrev, Oberflaeche.LILA);
             Oberflaeche.farbe(tNext, Oberflaeche.TUERKIS);
@@ -3158,6 +3162,10 @@ final class BlockpruefungFenster {
             inhalt.setPadding(new Insets(10));
             ScrollPane sp = new ScrollPane(inhalt);
             sp.setFitToWidth(true);
+            // Anwender 23.12.2026: immer linksbündig – der Inhalt ist nie breiter als das Fenster und rollt nur senkrecht
+            sp.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+            inhalt.setMinWidth(0);
+            stage.setMinWidth(340);
             Scene sc = new Scene(sp, 430, 900);
             Farben.anwenden(sc);
             stage.setScene(sc);
@@ -3250,7 +3258,7 @@ final class BlockpruefungFenster {
             inhalt.getChildren().addAll(feld(FELD_GELB, abschnitt(Tr.t("1. Blockparameter", "1. Block parameters")),
                     hervor(FELD_GELB_SATT, lStopp, skala(new MarkRegler(stopp))),
                     hervor(FELD_GELB_SATT, lGrenz, skala(new MarkRegler(grenz))), lInfo),
-                    Oberflaeche.linie3d(), uebernehmenA, new HBox(8, zurueck, zurBlockuebersicht()));
+                    Oberflaeche.linie3d(), uebernehmenA, new javafx.scene.layout.FlowPane(8, 6, zurueck, zurBlockuebersicht()));
             Runnable rechnen = () -> {
                 double sv = stopp.getValue();
                 double gz = grenz.getValue();
@@ -3370,7 +3378,37 @@ final class BlockpruefungFenster {
             // Beim zweiten Aufruf entstehen die Knöpfe neu, nachdem die Szene schon gefärbt wurde: sonst grau
             // (Anwender 16.12.2026)
             Oberflaeche.pastellAlle(inhalt);
-            javafx.application.Platform.runLater(() -> Oberflaeche.pastellAlle(inhalt));
+            umbrechen(inhalt);
+            javafx.application.Platform.runLater(() -> {
+                Oberflaeche.pastellAlle(inhalt);
+                umbrechen(inhalt);
+            });
+        }
+
+        /** Texte und Ankreuzfelder brechen um statt über den Fensterrand zu ragen. */
+        private void umbrechen(javafx.scene.layout.Pane p) {
+            for (javafx.scene.Node n : p.getChildren()) {
+                if (p instanceof VBox && (n instanceof Label || n instanceof javafx.scene.control.CheckBox)) {
+                    ((javafx.scene.control.Labeled) n).setWrapText(true);
+                } else if (p instanceof VBox && n instanceof Button b) {
+                    // Breite Knöpfe („Änderungen für Fahrtrichtung … übernehmen“) im schmalen Fenster zweizeilig
+                    b.setWrapText(true);
+                    b.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+                    b.setMinWidth(0);
+                    b.setMinHeight(Region.USE_PREF_SIZE);
+                } else if (n instanceof VBox v) {
+                    umbrechen(v);
+                } else if (n instanceof GridPane g) {
+                    // Beschriftung vor dem Auswahlfeld bleibt lesbar, das Feld gibt nach
+                    for (javafx.scene.Node k : g.getChildren()) {
+                        if (k instanceof Label l) {
+                            l.setMinWidth(Region.USE_PREF_SIZE);
+                        } else if (k instanceof ComboBox<?> c) {
+                            c.setMinWidth(80);
+                        }
+                    }
+                }
+            }
         }
 
         private void reglerAufbauenInnen() {
@@ -3509,7 +3547,9 @@ final class BlockpruefungFenster {
                 WeichenWahl ww = new WeichenWahl(w, ermaessigt);
                 weichenWahl.add(ww);
                 Label name = new Label(w.weiche() + ", " + w.lageText());
-                name.setMinWidth(130);
+                name.setMinWidth(90);
+                name.setWrapText(true);
+                ww.auswahl.setMinWidth(150);
                 HBox zeile = new HBox(6, name, ww.auswahl);
                 zeile.setAlignment(Pos.CENTER_LEFT);
                 ww.bisher.setPadding(new Insets(0, 0, 0, 136));
@@ -3672,7 +3712,8 @@ final class BlockpruefungFenster {
                     offsetFehler),
                     // Anwender 15.12.2026: „Ergebnis“ und „In iTrain ändern“ entfallen (stehen im PDF und in der
                     // Schreibliste); mehr Platz für die Regler
-                    Oberflaeche.linie3d(), lEmpf, uebernehmen, pdf, new HBox(8, empfehlung, aktual, zurueck, zurBlockuebersicht()));
+                    Oberflaeche.linie3d(), lEmpf, uebernehmen, pdf, new javafx.scene.layout.FlowPane(8, 6,
+                            empfehlung, aktual, zurueck, zurBlockuebersicht()));
 
             boolean[] still = {false};
             // Rechnung mit beliebigen Werten (für die Regler und für „Empfehlungen“)
