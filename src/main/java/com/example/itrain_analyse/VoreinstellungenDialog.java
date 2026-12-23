@@ -100,7 +100,7 @@ public final class VoreinstellungenDialog {
         javafx.scene.control.CheckBox blockHinweis = new javafx.scene.control.CheckBox(Tr.t("Anmerkung beim Öffnen der "
                 + "Blockberechnung noch einmal anzeigen", "Show the note when opening the block calculation once more"));
         blockHinweis.setSelected(Einstellungen.getBool(Einstellungen.BLOCK_HINWEIS, true));
-        parameterTab.add(blockHinweis, 0, 1, 3, 1);
+        parameterTab.add(blockHinweis, 0, 6, 3, 1);
         parameterTab.add(einmessen, 0, 4, 3, 1);
         parameterTab.add(einmessHinweis, 0, 5, 3, 1);
         // Varianz der Halteposition (Anwender 15.12. und 19.12.2026): 2, 3, 4, 5, 8, 10 oder 20 %, Vorgabe 10 %
