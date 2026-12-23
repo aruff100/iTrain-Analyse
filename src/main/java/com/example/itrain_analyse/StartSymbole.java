@@ -47,6 +47,21 @@ final class StartSymbole {
         return new Group(linie(1, 14, 47, 14, 2.6), linie(15, 14, 27, 4, 2.6), linie(27, 4, 47, 4, 2.6), weiche);
     }
 
+    /** Blockprüfung: Feld aus Blöcken (wie das Zeichen ▦), so hoch wie die übrigen Symbole. */
+    static Node bloecke() {
+        Rectangle r = new Rectangle(1, 1, 22, 22);
+        r.setFill(Color.WHITE);
+        r.setStroke(DUNKEL);
+        r.setStrokeWidth(2);
+        Group g = new Group(r);
+        for (int z = 0; z < 3; z++) {
+            for (int s = 0; s < 3; s++) {
+                g.getChildren().add(feld(3.4 + s * 6, 3.4 + z * 6));
+            }
+        }
+        return g;
+    }
+
     /** KI: dunkles Feld mit herablaufenden grünen Ziffern; unten hell, nach oben verblassend. */
     static Node ziffernregen() {
         Rectangle r = new Rectangle(30, 24, Color.web("#06140a"));
@@ -83,6 +98,12 @@ final class StartSymbole {
         l.setStrokeWidth(breite);
         l.setStrokeLineCap(StrokeLineCap.ROUND);
         return l;
+    }
+
+    private static Rectangle feld(double x, double y) {
+        Rectangle f = new Rectangle(x, y, 5.2, 5.2);
+        f.setFill(DUNKEL);
+        return f;
     }
 
     private static Polygon dreieck(double... p) {

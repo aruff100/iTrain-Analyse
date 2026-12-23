@@ -522,7 +522,7 @@ public class AnalyseApplication extends Application {
                         I18n.t("start.fortgeschritten"), Oberflaeche.BLAU,
                         () -> bereichWechseln(Bereich.FORTGESCHRITTEN)),
                 Oberflaeche.linie3d(),
-                startKnopf(null, "▦  " + I18n.t("bereich.block"), I18n.t("start.block"), Oberflaeche.TUERKIS,
+                startKnopf(StartSymbole.bloecke(), I18n.t("bereich.block"), I18n.t("start.block"), Oberflaeche.TUERKIS,
                         () -> bereichWechseln(Bereich.BLOCK)),
                 Oberflaeche.linie3d(),
                 startKnopf(StartSymbole.ziffernregen(), I18n.t("bereich.ki"), I18n.t("start.ki"), Oberflaeche.LILA,
@@ -549,6 +549,8 @@ public class AnalyseApplication extends Application {
     private VBox startKnopf(javafx.scene.Node symbol, String text, String erklaerung, String farbe, Runnable aktion) {
         Button b = Oberflaeche.farbe(new Button(text, symbol), farbe);
         b.setGraphicTextGap(10);
+        b.setMinHeight(58);
+        b.setPrefHeight(58);
         b.setStyle("-fx-font-size: 17px; -fx-font-weight: bold; -fx-padding: 14 20;");
         b.setMaxWidth(Double.MAX_VALUE);
         b.setOnAction(e -> aktion.run());
