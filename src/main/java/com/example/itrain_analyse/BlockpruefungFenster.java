@@ -2805,6 +2805,7 @@ final class BlockpruefungFenster {
                 + Einstellungen.arbeitsordner().resolve(Tr.t("Sicherungen", "Backups")));
         sicher.setWrapText(true);
         sicher.setStyle("-fx-font-size: 11px;");
+        TcdSchreiber.Ergebnis[] ergebnis = new TcdSchreiber.Ergebnis[1];
         Button jetzt = Oberflaeche.farbe(new Button("💾  " + Tr.t("Jetzt schreiben", "Write now")), Oberflaeche.GRUEN);
         jetzt.setDisable(l.isEmpty());
         Button abbruch = Oberflaeche.farbe(new Button(Tr.t("Abbrechen", "Cancel")), Oberflaeche.ROSA);
@@ -2831,19 +2832,7 @@ final class BlockpruefungFenster {
                 ansichten.forEach(BlockplanAnsicht::neuZeichnen);
                 status(Tr.t("Geschrieben: ", "Written: ") + er.protokoll().size() + Tr.t(" Änderungen in ",
                         " changes to ") + datei.getFileName() + Tr.t("; Sicherung: ", "; backup: ") + er.sicherung());
-                javafx.scene.control.Alert ok = new javafx.scene.control.Alert(
-                        javafx.scene.control.Alert.AlertType.INFORMATION);
-                ok.initOwner(stage);
-                ok.setHeaderText(Tr.t("Änderungen geschrieben", "Changes written"));
-                ok.setContentText(Tr.t(er.protokoll().size() + " Änderungen stehen jetzt in " + datei.getFileName()
-                        + ".\nSicherung: " + er.sicherung() + "\n\n" + (nachSchreibenNeuLaden && neuLaden != null
-                        ? "Die Datei wird jetzt neu eingelesen und die Verkehrsleitung neu gerechnet."
-                        : "Für den neuen Stand „Gleisplan neu einlesen“ drücken."), er.protokoll().size()
-                        + " changes are now in " + datei.getFileName() + ".\nBackup: " + er.sicherung() + "\n\n"
-                        + (nachSchreibenNeuLaden && neuLaden != null ? "The file is now reloaded and traffic control "
-                        + "recalculated." : "Press “Reload track plan” for the new state.")));
-                Farben.anwenden(ok);
-                ok.showAndWait();
+                ergebnis[0] = er;
             } catch (java.io.IOException | RuntimeException ex) {
                 javafx.scene.control.Alert fehler = new javafx.scene.control.Alert(
                         javafx.scene.control.Alert.AlertType.ERROR);
@@ -2867,6 +2856,23 @@ final class BlockpruefungFenster {
         Farben.anwenden(sc);
         st.setScene(sc);
         st.showAndWait();
+        // Erst jetzt melden: aus dem Knopf heraus liefe die Meldung, während sich dieses Fenster noch schließt, und
+        // JavaFX hielte alle verzögerten Aufgaben (Größe, Farben) an, bis sie bestätigt ist
+        if (ergebnis[0] != null) {
+            javafx.scene.control.Alert ok = new javafx.scene.control.Alert(
+                    javafx.scene.control.Alert.AlertType.INFORMATION);
+            ok.initOwner(stage);
+            ok.setHeaderText(Tr.t("Änderungen geschrieben", "Changes written"));
+            ok.setContentText(Tr.t(ergebnis[0].protokoll().size() + " Änderungen stehen jetzt in " + datei.getFileName()
+                    + ".\nSicherung: " + ergebnis[0].sicherung() + "\n\n" + (nachSchreibenNeuLaden && neuLaden != null
+                    ? "Die Datei wird jetzt neu eingelesen und die Verkehrsleitung neu gerechnet."
+                    : "Für den neuen Stand „Gleisplan neu einlesen“ drücken."), ergebnis[0].protokoll().size()
+                    + " changes are now in " + datei.getFileName() + ".\nBackup: " + ergebnis[0].sicherung() + "\n\n"
+                    + (nachSchreibenNeuLaden && neuLaden != null ? "The file is now reloaded and traffic control "
+                    + "recalculated." : "Press “Reload track plan” for the new state.")));
+            Farben.anwenden(ok);
+            ok.showAndWait();
+        }
         return geschrieben[0];
     }
 
