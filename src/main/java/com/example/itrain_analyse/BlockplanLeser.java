@@ -400,6 +400,17 @@ public final class BlockplanLeser {
                     bsFlaechen.add(new double[]{lauf.x, lauf.y, Math.max(1, zahl(e.getAttribute("gridWidth"))),
                             Math.max(1, zahl(e.getAttribute("gridHeight")))});
                 }
+                if ("turntable-item".equals(tag)) {
+                    // Drehscheibe direkt im Gleisbild, ohne Gruppe (Uwe 23.12.2026, J & S Eisenbahn: Scheibe fehlte)
+                    freiStrang.bruch();
+                    lauf.herein = null;
+                    Blockplan.Drehscheibe ds = drehscheibe(e, lauf.x, lauf.y, null);
+                    if (ds != null) {
+                        scheiben.add(ds);
+                        weichen.putIfAbsent(ds.name(), new int[]{(int) Math.round(ds.x()), (int) Math.round(ds.y())});
+                    }
+                    continue;
+                }
                 if (tag.endsWith("-item")) {
                     // einzelne benannte Gleisstücke ohne Block = Anzeigen (z. B. Gleisnummern), kein Gleis
                     boolean anzeige = "track-item".equals(tag) && e.findChild("track") != null;

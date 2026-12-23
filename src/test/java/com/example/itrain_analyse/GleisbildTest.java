@@ -146,4 +146,21 @@ class GleisbildTest {
         // Gleis, 5 gerade Felder der Weiche und der angeschlossene Melder
         assertEquals(7, frei.stream().filter(k -> k.length == 4).count());
     }
+
+    /** Uwe 23.12.2026 (J & S Eisenbahn): Drehscheibe direkt im Gleisbild, das Gleis daneben schließt an. */
+    @Test
+    void drehscheibeOhneGruppe(@org.junit.jupiter.api.io.TempDir Path dir) throws IOException {
+        Path f = dir.resolve("d.tcd");
+        java.nio.file.Files.writeString(f, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                + "<train-control xmlns=\"http://www.berros.eu/xml/train\" version=\"6.0.5\"><control-items/><switchboards>"
+                + "<switchboard title=\"T\"><track><grid gridX=\"21\" gridY=\"15\"/>"
+                + "<turntable-item gridWidth=\"4\" gridHeight=\"3\" offset=\"1\" side=\"left\"><turntable name=\"TT\"/>"
+                + "</turntable-item><grid gridX=\"24\" gridY=\"15\"/><straight-item direction=\"SW\"/>"
+                + "</track></switchboard></switchboards></train-control>");
+        java.util.List<Blockplan.Drehscheibe> s = BlockplanLeser.lies(XmlNode.aus(Anlage.lies(f).wurzel))
+                .drehscheiben("T");
+        assertEquals(1, s.size());
+        assertEquals("TT", s.get(0).name());
+        assertEquals(1, s.get(0).enden().size());
+    }
 }

@@ -148,7 +148,13 @@ final class BlockpruefungFenster {
     }
 
     /** Blöcke mit einem Fehler der Kurzprüfung (gilt für beide Richtungen). */
-    private final Set<String> blockFehler = new HashSet<>();
+    private final Map<String, List<String>> blockFehler = new java.util.HashMap<>();
+    /** „Block|s“ mit fehlender Gegenverbindung: rot, aber nicht durch Bremswerte zu beheben (Uwe, 23.12.2026). */
+    private final Set<String> verbindungsFehler = new HashSet<>();
+
+    private static String titelVerbindung() {
+        return Tr.t("Blockverbindung nur in einer Richtung", "Block connection in one direction only");
+    }
     /** Fehler der Kurzprüfung, die nur eine Fahrtrichtung betreffen: "Block|s" (Tabelle mit Spalte Richtung). */
     private final Set<String> richtungsFehler = new HashSet<>();
 
@@ -173,9 +179,37 @@ final class BlockpruefungFenster {
         if (b == null || "turnout".equals(b.typ) || BlockplanAnsicht.unveraenderlich(b)) {
             return null;
         }
+        // Einrichtungsverkehr: nach „Vorherige“ fährt kein Zug, also nie ein Dreieck, auch nicht bei einem Fehler der
+        // Kurzprüfung zum ganzen Block (Uwe, 23.12.2026)
+        if (!nachNext && "single".equals(b.richtung)) {
+            return null;
+        }
+        if (blockFehler.containsKey(block) || verbindungsFehler.contains(block + "|" + s)) {
+            return DREIECK_FEHLER;
+        }
+        return rechnungsFarbe(b, s);
+    }
+
+    /** Grund für rote Dreiecke, die nicht vom Bremsweg kommen (Uwe, 23.12.2026: „Block 35 bleibt immer rot“); sonst null. */
+    String kurzGrund(String block) {
+        List<String> titel = new ArrayList<>(blockFehler.getOrDefault(block, List.of()));
+        Block b = erg.plan().block(block);
+        boolean einrichtung = b != null && "single".equals(b.richtung);
+        if (verbindungsFehler.contains(block + "|1") || !einrichtung && verbindungsFehler.contains(block + "|0")) {
+            titel.add(titelVerbindung());
+        }
+        return titel.isEmpty() ? null : Tr.t("Rot wegen Fehler der Kurzprüfung: ", "Red because of errors of the quick "
+                + "check: ") + String.join(", ", titel) + Tr.t(". Das lässt sich nur in iTrain beheben.",
+                ". This can only be corrected in iTrain.");
+    }
+
+    /** Farbe wie {@link #richtungsFarbe}, aber ohne die Fehler der Kurzprüfung zum ganzen Block. */
+    private Color rechnungsFarbe(Block b, int s) {
+        boolean nachNext = s == 1;
+        String block = b.name;
         // Ein Fehler der Kurzprüfung zu dieser Fahrtrichtung gilt für den Stand der Datei; mit übernommenen
         // Änderungen zählt die neue Rechnung
-        if (blockFehler.contains(block) || richtungsFehler.contains(block + "|" + s) && !uebernommen(block, s)) {
+        if (richtungsFehler.contains(block + "|" + s) && !uebernommen(block, s)) {
             return DREIECK_FEHLER;
         }
         Bremsweg.Richtung r = erg.richtungen(block).stream().filter(x -> x.nachNext() == nachNext).findFirst()
@@ -184,7 +218,7 @@ final class BlockpruefungFenster {
             int sw = schwere(r.schlechtester());
             return sw >= 3 ? DREIECK_FEHLER : sw >= 1 ? DREIECK_AENDERN : DREIECK_OK;
         }
-        if (!nachNext && "single".equals(b.richtung) || b.keinHalt[s]) {
+        if (b.keinHalt[s]) {
             return null;
         }
         // Stumpfgleis, nur Ausfahrt: Stopp-Position und Grenzzeichen gelten trotzdem
@@ -208,6 +242,7 @@ final class BlockpruefungFenster {
         defekt.clear();
         blockFehler.clear();
         richtungsFehler.clear();
+        verbindungsFehler.clear();
         Set<String> namen = erg.plan().bloecke().keySet();
         if (kurz != null) {
             for (Vorpruefung.Befund bf : kurz.befunde()) {
@@ -225,7 +260,8 @@ final class BlockpruefungFenster {
                             String rt = z.get(rSpalte);
                             int si = rt.startsWith("N") ? 1 : rt.startsWith("V") || rt.startsWith("P") ? 0 : -1;
                             if (si >= 0) {
-                                richtungsFehler.add(z.get(0) + "|" + si);
+                                (bf.titel().equals(titelVerbindung()) ? verbindungsFehler : richtungsFehler)
+                                        .add(z.get(0) + "|" + si);
                                 defekt.add(z.get(0));
                             }
                         }
@@ -240,7 +276,10 @@ final class BlockpruefungFenster {
                     }
                     if (drin) {
                         defekt.add(n);
-                        blockFehler.add(n);
+                        List<String> titel = blockFehler.computeIfAbsent(n, k -> new ArrayList<>());
+                        if (!titel.contains(bf.titel())) {
+                            titel.add(bf.titel());
+                        }
                     }
                 }
             }
@@ -523,6 +562,7 @@ final class BlockpruefungFenster {
             BlockplanAnsicht an = new BlockplanAnsicht(plan, bilder.get(i), i == 0, this::farbe, () -> gewaehlt, ev);
             an.setDefekt(defekt::contains);
             an.setBearbeitet(n -> uebernahmen.values().stream().anyMatch(u -> u.block().equals(n)));
+            an.setRichtungsGrund(this::kurzGrund);
             an.setRichtungsFarbe(this::richtungsFarbe);
             an.setGewaehlteZuglaenge(this::gewaehlteZuglaenge);
             an.setMasslinie(this::maxZuglaenge);
@@ -533,6 +573,7 @@ final class BlockpruefungFenster {
             BlockplanAnsicht an = new BlockplanAnsicht(plan, "", true, this::farbe, () -> gewaehlt, ev);
             an.setDefekt(defekt::contains);
             an.setBearbeitet(n -> uebernahmen.values().stream().anyMatch(u -> u.block().equals(n)));
+            an.setRichtungsGrund(this::kurzGrund);
             an.setRichtungsFarbe(this::richtungsFarbe);
             an.setGewaehlteZuglaenge(this::gewaehlteZuglaenge);
             an.setMasslinie(this::maxZuglaenge);
@@ -977,6 +1018,10 @@ final class BlockpruefungFenster {
         final Stage stage = new Stage();
         final Canvas canvas = new Canvas(BlockAnzeiger.BREITE, BlockAnzeiger.HOEHE);
         final TextArea text = new TextArea();
+        /** Trennlinie über der Beschreibung zum Ziehen der Höhe; die Höhe gilt für alle Blockfenster. */
+        private final HBox ziehen = new HBox();
+        private static final double TEXT_MIN = 90;
+        private static final String TEXT_HOEHE = "blockTextHoehe";
         /** Für Schreiben übernommene Änderungen dieses Blocks (Anwender 15.12.2026). */
         final Label uebernommenText = new Label();
         /** Aktuelle Rechnung je Richtung (0 = nach next, 1 = nach prev) mit den Werten der Regler. */
@@ -1050,7 +1095,26 @@ final class BlockpruefungFenster {
             text.setEditable(false);
             text.setWrapText(true);
             text.setPrefRowCount(8);
-            text.setMinHeight(90);
+            text.setMinHeight(TEXT_MIN);
+            try {
+                double eigen = Double.parseDouble(Einstellungen.get(TEXT_HOEHE, "0"));
+                if (eigen >= TEXT_MIN) {
+                    text.setPrefHeight(eigen);
+                }
+            } catch (NumberFormatException ex) {
+                // unlesbar: Standardhöhe
+            }
+            ziehen.setAlignment(Pos.CENTER);
+            ziehen.setMinHeight(12);
+            ziehen.setMaxHeight(12);
+            ziehen.setCursor(javafx.scene.Cursor.V_RESIZE);
+            Region griff = new Region();
+            griff.setMinSize(60, 4);
+            griff.setMaxSize(60, 4);
+            griff.setStyle("-fx-background-color: #9aa5b1; -fx-background-radius: 2;");
+            ziehen.getChildren().setAll(griff);
+            javafx.scene.control.Tooltip.install(ziehen, new javafx.scene.control.Tooltip(Tr.t("Ziehen: Höhe der Beschreibung ändern", "Drag: change the height of "
+                    + "the description")));
             canvas.setHeight(nur == -1 ? BlockAnzeiger.HOEHE : BlockAnzeiger.HOEHE_EINE);
             // Anwender 16.12.2026: je Fahrtrichtung ein Knopf „Was wäre wenn“ im Bereich dieser Richtung; der Knopf
             // für die ganze Seite entfällt, das Blockfenster zeigt weiter beide Richtungen
@@ -1123,7 +1187,20 @@ final class BlockpruefungFenster {
             ScrollPane rollen = new ScrollPane(grafik);
             // Bei wenig Platz wird die Grafik gerollt; Kopf und Knöpfe bleiben sichtbar
             rollen.setMinHeight(120);
-            VBox root = new VBox(6, titel, untertitel, optionen, zugZeile, rollen, text, uebernommenText, knoepfe);
+            VBox root = new VBox(6, titel, untertitel, optionen, zugZeile, rollen, ziehen, text, uebernommenText,
+                    knoepfe);
+            // Uwe, 23.12.2026: Beschreibung größer ziehen; die Grafik darüber wird entsprechend kleiner und gerollt
+            double[] start = new double[3];
+            ziehen.setOnMousePressed(e -> {
+                start[0] = e.getScreenY();
+                start[1] = text.getHeight();
+                start[2] = rollen.getHeight();
+            });
+            ziehen.setOnMouseDragged(e -> {
+                double dy = Math.min(start[0] - e.getScreenY(), start[2] - rollen.getMinHeight());
+                text.setPrefHeight(Math.max(TEXT_MIN, start[1] + dy));
+            });
+            ziehen.setOnMouseReleased(e -> Einstellungen.set(TEXT_HOEHE, String.valueOf(Math.round(text.getHeight()))));
             for (javafx.scene.Node n : List.of(titel, untertitel, optionen, zugZeile, knoepfe)) {
                 if (n instanceof Region r) {
                     r.setMinHeight(Region.USE_PREF_SIZE);
@@ -1194,6 +1271,8 @@ final class BlockpruefungFenster {
             boolean mitText = Einstellungen.getBool(Einstellungen.BLOCK_BESCHREIBUNG, false);
             text.setVisible(mitText);
             text.setManaged(mitText);
+            ziehen.setVisible(mitText);
+            ziehen.setManaged(mitText);
             tText.setSelected(mitText);
             HBox h = new HBox(5, new Label(Tr.t("Einblenden:", "Show:")), tPrev, tNext, tAlle, tText);
             h.setAlignment(Pos.CENTER_LEFT);
@@ -1230,6 +1309,8 @@ final class BlockpruefungFenster {
             }
             text.setVisible(an);
             text.setManaged(an);
+            ziehen.setVisible(an);
+            ziehen.setManaged(an);
             tText.setSelected(an);
             hoeheAnpassen();
         }
@@ -1440,7 +1521,9 @@ final class BlockpruefungFenster {
                     if (!zuege.contains(zn)) {
                         zuege.add(zn);
                     }
-                } else if (DREIECK_FEHLER.equals(richtungsFarbe(name, sIdx))) {
+                } else if (!(sIdx == 0 && "single".equals(b.richtung))
+                        && !BlockplanAnsicht.unveraenderlich(b) && !"turnout".equals(b.typ)
+                        && DREIECK_FEHLER.equals(rechnungsFarbe(b, sIdx))) {
                     schlecht = true;
                 }
             }
@@ -1449,7 +1532,8 @@ final class BlockpruefungFenster {
                 titel.setText(basis + "  –  " + Tr.t("Bremsweg: funktioniert so nicht", "braking distance: does not "
                         + "work like this"));
                 titel.setTextFill(Color.web("#c62828"));
-            } else if (warDefekt && !zuege.isEmpty()) {
+            } else if (warDefekt && !zuege.isEmpty() && (uebernommen(name, 0) || uebernommen(name, 1)
+                    || aktuell[0] != original[0] || aktuell[1] != original[1])) {
                 titel.setText(basis + "  –  " + Tr.t("Bremsweg: so funktioniert es", "braking distance: this works"));
                 titel.setTextFill(Color.web("#2e7d32"));
             } else if (!zuege.isEmpty() && maxSchwere > 0) {
@@ -1464,6 +1548,10 @@ final class BlockpruefungFenster {
                 titel.setTextFill(Einstellungen.dunkel() ? Color.web("#e0e0e0") : Color.web("#1a1a1a"));
             }
             StringBuilder u = new StringBuilder();
+            String grund = kurzGrund(name);
+            if (grund != null) {
+                u.append(grund).append("\n");
+            }
             if (zuege.isEmpty()) {
                 u.append(Tr.t("Kein Bremsweg gerechnet.", "No braking distance calculated."));
             } else {
@@ -2290,9 +2378,15 @@ final class BlockpruefungFenster {
             }
         }
         empfehlungsListeZeigen(nurRote);
+        // Rote Blöcke ohne Empfehlung: der Fehler liegt nicht an den Bremswerten (Uwe, 23.12.2026, Block 35)
+        long nurInITrain = erg.plan().bloecke().keySet().stream().filter(n -> kurzGrund(n) != null
+                && empfAbschnitte.stream().noneMatch(x -> x.block.equals(n)) && (DREIECK_FEHLER.equals(
+                richtungsFarbe(n, 0)) || DREIECK_FEHLER.equals(richtungsFarbe(n, 1)))).count();
         status((nurRote ? Tr.t("Nur Rote ändern: ", "Change red only: ") : Tr.t("Empfehlungen: ", "Recommendations: "))
                 + empfAbschnitte.size() + Tr.t(" Blöcke zum Prüfen", " blocks to check") + (nurRote ? " (" + rot
-                + Tr.t(" rot)", " red)") : ""));
+                + Tr.t(" rot)", " red)") : "")
+                + (nurInITrain == 0 ? "" : Tr.t(" · weitere rote Blöcke, nur in iTrain zu beheben: ",
+                " · further red blocks, to be corrected in iTrain only: ") + nurInITrain));
     }
 
     /** Empfehlung für einen Block und eine Fahrtrichtung, wie „Empfehlungen“ im „Was wäre wenn“. */

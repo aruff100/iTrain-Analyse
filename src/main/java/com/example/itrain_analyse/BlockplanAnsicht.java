@@ -73,6 +73,13 @@ public final class BlockplanAnsicht {
         neuZeichnen();   // sonst bleibt die erste Zeichnung (rote Umrandung) bis zum nächsten Zoom stehen
     }
 
+    /** Zusatz im Tooltip der Dreiecke eines Blocks, z. B. der Grund für Rot; null = kein Zusatz (Uwe, 23.12.2026). */
+    private java.util.function.Function<String, String> richtungsGrund = n -> null;
+
+    public void setRichtungsGrund(java.util.function.Function<String, String> f) {
+        this.richtungsGrund = f == null ? n -> null : f;
+    }
+
     /** Blöcke mit übernommenen Änderungen: grüner Haken über dem Kasten (Anwender 16.12.2026). */
     private java.util.function.Predicate<String> bearbeitet = n -> false;
 
@@ -810,7 +817,9 @@ public final class BlockplanAnsicht {
                 d.setFill(fc);
                 d.setStroke(fc.darker());
                 d.setStrokeWidth(1);
-                Tooltip.install(d, new Tooltip(Tr.tr(i == 1 ? "Fahrt nach „Nächste“" : "Fahrt nach „Vorherige“")));
+                String grund = richtungsGrund.apply(b.name);
+                Tooltip.install(d, new Tooltip(Tr.tr(i == 1 ? "Fahrt nach „Nächste“" : "Fahrt nach „Vorherige“")
+                        + (grund == null ? "" : "\n" + grund)));
                 flaeche.getChildren().add(d);
                 abstand = 2 + g * 1.4 + 2;
             }
