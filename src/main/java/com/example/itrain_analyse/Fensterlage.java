@@ -36,6 +36,7 @@ final class Fensterlage {
      */
     static boolean merken(Stage st, String schluessel, int versatz) {
         boolean gesetzt = herstellen(st, schluessel, versatz);
+        st.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWN, e -> einpassen(st));
         st.xProperty().addListener((o, a, n) -> speichern(st, schluessel));
         st.yProperty().addListener((o, a, n) -> speichern(st, schluessel));
         st.widthProperty().addListener((o, a, n) -> speichern(st, schluessel));
@@ -69,6 +70,43 @@ final class Fensterlage {
         } catch (NumberFormatException ex) {
             return false;
         }
+    }
+
+    /**
+     * Kein Fenster größer als sein Bildschirm (Anwender 23.12.2026: bei niedriger Auflösung kaum zu handhaben):
+     * verkleinert und verschiebt es so weit, dass es ganz zu sehen ist. Was schon passt, bleibt, wie es ist.
+     */
+    static void einpassen(Stage st) {
+        if (st.isMaximized() || st.isIconified() || Double.isNaN(st.getX()) || Double.isNaN(st.getWidth())) {
+            return;
+        }
+        Rectangle2D v = bildschirm(st);
+        if (st.getWidth() > v.getWidth()) {
+            st.setWidth(v.getWidth());
+        }
+        if (st.getHeight() > v.getHeight()) {
+            st.setHeight(v.getHeight());
+        }
+        if (!schirmeUeberspannt(st)) {
+            if (st.getX() + st.getWidth() > v.getMaxX() + 10) {
+                st.setX(Math.max(v.getMinX(), v.getMaxX() - st.getWidth()));
+            }
+            if (st.getY() + st.getHeight() > v.getMaxY() + 10) {
+                st.setY(Math.max(v.getMinY(), v.getMaxY() - st.getHeight()));
+            }
+        }
+    }
+
+    /** Absichtlich über zwei Bildschirme gezogene Fenster nicht verschieben. */
+    private static boolean schirmeUeberspannt(Stage st) {
+        return Screen.getScreensForRectangle(st.getX(), st.getY(), st.getWidth(), st.getHeight()).size() > 1;
+    }
+
+    /** Nutzbare Fläche des Bildschirms, auf dem die Titelleiste liegt. */
+    static Rectangle2D bildschirm(Stage st) {
+        java.util.List<Screen> l = Screen.getScreensForRectangle(st.getX() + Math.min(40, st.getWidth() / 4),
+                st.getY() + 4, 20, 20);
+        return (l.isEmpty() ? Screen.getPrimary() : l.get(0)).getVisualBounds();
     }
 
     /** Die Titelleiste (oberer Rand, 100 Pixel breit) muss auf einem Bildschirm liegen, damit man das Fenster greifen kann. */

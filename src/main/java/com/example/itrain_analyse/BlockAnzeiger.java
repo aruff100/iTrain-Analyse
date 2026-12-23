@@ -31,8 +31,10 @@ public final class BlockAnzeiger {
 
     public static final double BREITE = 960;
     public static final double HOEHE = 850;
-    /** Höhe, wenn nur eine Fahrtrichtung gezeichnet wird (Fenster „Was wäre wenn“ offen). */
-    public static final double HOEHE_EINE = 460;
+    /** Höhe im Blockfenster, wenn nur eine Fahrtrichtung eingeblendet ist (Anwender 23.12.2026). */
+    public static final double HOEHE_EINE = 524;
+    /** Höhe des Bildes einer Fahrtrichtung für das Handy (ohne Platz für die Knöpfe). */
+    static final double HOEHE_HANDY = 460;
     private static final double RAND = 70;
 
     private BlockAnzeiger() {
@@ -135,13 +137,15 @@ public final class BlockAnzeiger {
         g.fillRect(0, 0, BREITE, HOEHE);
         // Anwender 15.12.2026: Blockangabe und jede Fahrtrichtung in einem eigenen Feld mit 3D-Rahmen
         feld3d(g, 6, 6, BREITE - 12, 188, dunkel);
+        // Unterkante des Richtungsfelds, wenn nur eine Richtung gezeichnet wird
+        double untenEine = Math.min(HOEHE_EINE, g.getCanvas().getHeight()) - 6;
         if (nur != 0) {
-            feld3d(g, 6, 200, BREITE - 12, (nur == -1 ? 518 : HOEHE_EINE - 6) - 200, dunkel);
+            feld3d(g, 6, 200, BREITE - 12, (nur == -1 ? 518 : untenEine) - 200, dunkel);
         }
         if (nur == -1) {
             feld3d(g, 6, 526, BREITE - 12, HOEHE - 6 - 526, dunkel);
         } else if (nur == 0) {
-            feld3d(g, 6, 200, BREITE - 12, HOEHE_EINE - 6 - 200, dunkel);
+            feld3d(g, 6, 200, BREITE - 12, untenEine - 200, dunkel);
         }
 
         double laenge = b.laenge;

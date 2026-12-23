@@ -375,12 +375,12 @@ final class MessDialog {
         Platform.runLater(() -> {
             try {
                 javafx.scene.canvas.Canvas c = new javafx.scene.canvas.Canvas(BlockAnzeiger.BREITE,
-                        BlockAnzeiger.HOEHE_EINE);
+                        BlockAnzeiger.HOEHE_HANDY);
                 zusatz.zeichner().accept(c.getGraphicsContext2D());
                 // Nur die Fahrtrichtung, ohne Blockangaben oben (Handy, Anwender 17.12.2026)
                 javafx.scene.SnapshotParameters sp = new javafx.scene.SnapshotParameters();
                 sp.setViewport(new javafx.geometry.Rectangle2D(0, 196, BlockAnzeiger.BREITE,
-                        BlockAnzeiger.HOEHE_EINE - 196));
+                        BlockAnzeiger.HOEHE_HANDY - 196));
                 javafx.scene.image.WritableImage img = c.snapshot(sp, null);
                 f.complete(png(img));
             } catch (RuntimeException ex) {

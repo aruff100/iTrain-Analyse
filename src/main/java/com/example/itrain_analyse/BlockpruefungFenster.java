@@ -805,6 +805,8 @@ final class BlockpruefungFenster {
         Farben.anwenden(sc);
         stage.setScene(sc);
         Fensterlage.merken(stage, "verkehrsleitung");
+        stage.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWN,
+                e -> javafx.application.Platform.runLater(this::anmerkungBeimErstenOeffnen));
         stage.setOnHidden(e -> {
             new ArrayList<>(offen.values()).forEach(f -> f.stage.close());
             // Anwender 19.12.2026: nach dem Schließen wieder das Startfenster zeigen
@@ -836,6 +838,30 @@ final class BlockpruefungFenster {
                 javafx.application.Platform.runLater(() -> ansichten.get(i).einpassen());
             }
         });
+    }
+
+    /** Beim ersten Öffnen der Blockberechnung (Anwender 23.12.2026); in den Voreinstellungen wieder einschaltbar. */
+    private void anmerkungBeimErstenOeffnen() {
+        if (!Einstellungen.getBool(Einstellungen.BLOCK_HINWEIS, true)) {
+            return;
+        }
+        Einstellungen.setBool(Einstellungen.BLOCK_HINWEIS, false);
+        javafx.scene.control.Alert a = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+        a.initOwner(stage);
+        a.setTitle(Tr.t("Blockberechnung", "Block calculation"));
+        a.setHeaderText(Tr.t("Anmerkung!", "Please note!"));
+        Label t = new Label(Tr.t("Die Blockberechnung wird, wie die Prüfungen, ständig weiterentwickelt.\n\n"
+                + "Bei Unstimmigkeiten schreiben Sie bitte eine E-Mail, am besten direkt mit der iTrain-Datei und einer "
+                + "Beschreibung, was anders ist als erwartet.", "Like the checks, the block calculation is being "
+                + "developed continuously.\n\nIf something does not add up, please write an e-mail, ideally with the "
+                + "iTrain file attached and a description of what differs from what you expected."));
+        t.setWrapText(true);
+        t.setPrefWidth(430);
+        t.setMinHeight(Region.USE_PREF_SIZE);
+        a.getDialogPane().setContent(new VBox(8, t, HilfeDialoge.mailVerweis()));
+        a.getButtonTypes().setAll(javafx.scene.control.ButtonType.OK);
+        Farben.anwenden(a);
+        a.show();
     }
 
     /**
@@ -958,8 +984,18 @@ final class BlockpruefungFenster {
         /** „Stopp verboten“ je Richtung laut Datei; b.keinHalt zeigt die Einstellung im „Was wäre wenn“. */
         boolean[] keinHaltDatei;
         WasWaereWenn waswaere;
-        /** Gezeichnete Fahrtrichtung: -1 beide, 1 nur „Nächste“, 0 nur „Vorherige“ (bei offenem „Was wäre wenn“). */
-        int nur = -1;
+        /** Eingeblendete Fahrtrichtung: -1 beide, 1 nur „Nächste“, 0 nur „Vorherige“ (Anwender 23.12.2026). */
+        int nur = switch (Einstellungen.get(Einstellungen.BLOCK_ANSICHT, "alle")) {
+            case "next" -> 1;
+            case "prev" -> 0;
+            default -> -1;
+        };
+        final javafx.scene.control.ToggleButton tPrev = new javafx.scene.control.ToggleButton();
+        final javafx.scene.control.ToggleButton tNext = new javafx.scene.control.ToggleButton();
+        final javafx.scene.control.ToggleButton tAlle = new javafx.scene.control.ToggleButton();
+        final javafx.scene.control.ToggleButton tText = new javafx.scene.control.ToggleButton();
+        /** Höhe wird gerade vom Programm geändert, nicht vom Anwender. */
+        private boolean hoeheVomProgramm;
 
         /** Gewählter Zug in diesem Fenster (null = ungünstigster); Vorgabe aus der Verkehrsleitung. */
         String zug = zugWahl;
@@ -1009,6 +1045,8 @@ final class BlockpruefungFenster {
             text.setEditable(false);
             text.setWrapText(true);
             text.setPrefRowCount(8);
+            text.setMinHeight(90);
+            canvas.setHeight(nur == -1 ? BlockAnzeiger.HOEHE : BlockAnzeiger.HOEHE_EINE);
             // Anwender 16.12.2026: je Fahrtrichtung ein Knopf „Was wäre wenn“ im Bereich dieser Richtung; der Knopf
             // für die ganze Seite entfällt, das Blockfenster zeigt weiter beide Richtungen
             ueber.setPickOnBounds(false);
@@ -1046,12 +1084,11 @@ final class BlockpruefungFenster {
                 if (waswaere != null) {
                     waswaere.stage.close();
                     waswaere = null;
-                    setNur(-1);
                 }
                 aktualisieren();
                 text.setText(befundeText(this, false));
             });
-            Label zugLabel = new Label(Tr.t("Zug, der hier halten soll:", "Train that is to stop here:"));
+            Label zugLabel = new Label(Tr.t("Zug, der hier hält:", "Train stopping here:"));
             // Anwender 19.12.2026: Optionen des Blocks neben der Zugauswahl
             Label optionen = new Label(blockOptionenText());
             if (b.optionen.contains("hidden")) {
@@ -1065,20 +1102,31 @@ final class BlockpruefungFenster {
             }
             optionen.setWrapText(true);
             optionen.setStyle("-fx-font-size: 11px;");
-            HBox zugZeile = new HBox(8, zugLabel, zugBox, optionen);
-            HBox.setHgrow(optionen, Priority.ALWAYS);
-            zugZeile.setAlignment(Pos.CENTER_LEFT);
+            zugBox.setPrefWidth(225);
+            HBox zugTeil = new HBox(6, zugLabel, zugBox);
+            zugLabel.setMinWidth(Region.USE_PREF_SIZE);
+            zugTeil.setAlignment(Pos.CENTER_LEFT);
+            // Umbruch, wenn das Fenster für beides nebeneinander zu schmal ist
+            javafx.scene.layout.FlowPane zugZeile = new javafx.scene.layout.FlowPane(12, 6, zugTeil, einblendenTasten());
+            zugZeile.setRowValignment(javafx.geometry.VPos.CENTER);
             uebernommenText.setWrapText(true);
             uebernommenText.setMinHeight(Region.USE_PREF_SIZE);
             uebernommenText.setMaxWidth(Double.MAX_VALUE);
             uebernommenAnzeigen();
             untertitel.setWrapText(true);
             untertitel.setStyle("-fx-font-size: 12px;");
-            VBox root = new VBox(6, titel, untertitel, zugZeile, new ScrollPane(grafik), text, uebernommenText,
-                    knoepfe);
-            VBox.setVgrow(text, Priority.ALWAYS);
+            ScrollPane rollen = new ScrollPane(grafik);
+            // Bei wenig Platz wird die Grafik gerollt; Kopf und Knöpfe bleiben sichtbar
+            rollen.setMinHeight(120);
+            VBox root = new VBox(6, titel, untertitel, optionen, zugZeile, rollen, text, uebernommenText, knoepfe);
+            for (javafx.scene.Node n : List.of(titel, untertitel, optionen, zugZeile, knoepfe)) {
+                if (n instanceof Region r) {
+                    r.setMinHeight(Region.USE_PREF_SIZE);
+                }
+            }
+            VBox.setVgrow(rollen, Priority.ALWAYS);
             root.setPadding(new Insets(10));
-            Scene sc = new Scene(root, BlockAnzeiger.BREITE + 40, BlockAnzeiger.HOEHE + 295);
+            Scene sc = new Scene(root, BlockAnzeiger.BREITE + 40, canvas.getHeight() + (text.isManaged() ? 340 : 190));
             Farben.anwenden(sc);
             stage.setScene(sc);
             stage.setTitle(Tr.t("Block", "Block") + " " + name + " – " + layout);
@@ -1095,6 +1143,120 @@ final class BlockpruefungFenster {
             aktualisieren();
             text.setText(befundeText(this, false));
             stage.show();
+            // Höhe zur Ansicht: gespeicherte Höhen aus der Zeit vor den Tasten passen sonst nicht
+            hoeheAnpassen();
+            stage.heightProperty().addListener((o, a, h) -> {
+                // Vom Anwender eingestellte Höhe gilt für die gerade eingeblendete Ansicht
+                if (!hoeheVomProgramm && stage.isShowing() && !stage.isMaximized() && !stage.isIconified()) {
+                    Einstellungen.set(hoeheSchluessel(), String.valueOf(Math.round(h.doubleValue())));
+                }
+            });
+        }
+
+        private String hoeheSchluessel() {
+            return "blockHoehe." + (nur == -1 ? "alle" : "eine") + (text.isManaged() ? ".text" : "");
+        }
+
+        /**
+         * Tasten „Einblenden“ neben der Zugauswahl (Anwender 23.12.2026, für Bildschirme mit niedriger Auflösung): eine
+         * Fahrtrichtung oder alles, dazu das Textfeld „Beschreibung“. Die Wahl gilt auch für die nächsten Blöcke.
+         */
+        private HBox einblendenTasten() {
+            // Pfeile wie in der Grafik: gespiegelt liegt „Nächste“ links
+            String prev = Tr.t("Richtung „Vorherige“", "Direction “Previous”");
+            String next = Tr.t("Richtung „Nächste“", "Direction “Next”");
+            tPrev.setText(gespiegelt() ? prev + "  →" : "←  " + prev);
+            tNext.setText(gespiegelt() ? "←  " + next : next + "  →");
+            tAlle.setText(Tr.t("Alles anzeigen", "Show all"));
+            tText.setText(Tr.t("Beschreibung", "Description"));
+            Oberflaeche.farbe(tPrev, Oberflaeche.LILA);
+            Oberflaeche.farbe(tNext, Oberflaeche.TUERKIS);
+            Oberflaeche.farbe(tAlle, Oberflaeche.BLAU);
+            Oberflaeche.farbe(tText, Oberflaeche.GELB);
+            tPrev.setOnAction(e -> einblenden(0, true));
+            tNext.setOnAction(e -> einblenden(1, true));
+            tAlle.setOnAction(e -> einblenden(-1, true));
+            tText.setOnAction(e -> beschreibung(tText.isSelected(), true));
+            erklaerung(tText, Tr.t("Textfeld mit den Befunden der Kurzprüfung und der Rechnung zu diesem Block ein- oder "
+                    + "ausblenden.", "Show or hide the text with the findings of the quick check and the calculation for "
+                    + "this block."));
+            for (javafx.scene.control.ToggleButton t : List.of(tPrev, tNext, tAlle, tText)) {
+                t.setFocusTraversable(false);
+                t.setMinWidth(Region.USE_PREF_SIZE);
+                t.setStyle("-fx-font-size: 11px; -fx-padding: 3 7 3 7;");
+            }
+            tastenStand();
+            boolean mitText = Einstellungen.getBool(Einstellungen.BLOCK_BESCHREIBUNG, false);
+            text.setVisible(mitText);
+            text.setManaged(mitText);
+            tText.setSelected(mitText);
+            HBox h = new HBox(5, new Label(Tr.t("Einblenden:", "Show:")), tPrev, tNext, tAlle, tText);
+            h.setAlignment(Pos.CENTER_LEFT);
+            return h;
+        }
+
+        private void tastenStand() {
+            tPrev.setSelected(nur == 0);
+            tNext.setSelected(nur == 1);
+            tAlle.setSelected(nur == -1);
+        }
+
+        /** -1 = beide Fahrtrichtungen, 1 = nur „Nächste“, 0 = nur „Vorherige“. */
+        void einblenden(int neu, boolean merken) {
+            if (merken) {
+                Einstellungen.set(Einstellungen.BLOCK_ANSICHT, neu == 1 ? "next" : neu == 0 ? "prev" : "alle");
+            }
+            boolean andereHoehe = (neu == -1) != (nur == -1);
+            nur = neu;
+            tastenStand();
+            canvas.setHeight(nur == -1 ? BlockAnzeiger.HOEHE : BlockAnzeiger.HOEHE_EINE);
+            aktualisieren();
+            if (andereHoehe) {
+                hoeheAnpassen();
+            }
+        }
+
+        void beschreibung(boolean an, boolean merken) {
+            if (merken) {
+                Einstellungen.setBool(Einstellungen.BLOCK_BESCHREIBUNG, an);
+            }
+            if (an == text.isManaged()) {
+                return;
+            }
+            text.setVisible(an);
+            text.setManaged(an);
+            tText.setSelected(an);
+            hoeheAnpassen();
+        }
+
+        /**
+         * Fensterhöhe zur eingeblendeten Ansicht: die zuletzt vom Anwender eingestellte, sonst so hoch wie der Inhalt,
+         * nie höher als der Bildschirm.
+         */
+        private void hoeheAnpassen() {
+            if (!stage.isShowing() || stage.isMaximized()) {
+                return;
+            }
+            Scene sc = stage.getScene();
+            sc.getRoot().applyCss();
+            double rahmen = stage.getHeight() - sc.getHeight();
+            double soll = ((Region) sc.getRoot()).prefHeight(sc.getWidth()) + rahmen;
+            try {
+                double eigen = Double.parseDouble(Einstellungen.get(hoeheSchluessel(), "0"));
+                if (eigen > 300) {
+                    soll = eigen;
+                }
+            } catch (NumberFormatException ex) {
+                // unlesbar: Höhe des Inhalts
+            }
+            javafx.geometry.Rectangle2D v = Fensterlage.bildschirm(stage);
+            hoeheVomProgramm = true;
+            stage.setHeight(Math.min(soll, v.getHeight()));
+            Fensterlage.einpassen(stage);
+            // Unter Windows und Linux kommt die neue Höhe erst nach diesem Aufruf an
+            javafx.animation.PauseTransition p = new javafx.animation.PauseTransition(javafx.util.Duration.millis(400));
+            p.setOnFinished(e -> hoeheVomProgramm = false);
+            p.playFromStart();
         }
 
         /**
@@ -1317,7 +1479,7 @@ final class BlockpruefungFenster {
                 if (z[2] > 0) {
                     t.add(z[2] + Tr.t(z[2] == 1 ? " Anmerkung" : " Anmerkungen", z[2] == 1 ? " note" : " notes"));
                 }
-                u.append(String.join(", ", t)).append(Tr.t(" (Liste unten).", " (list below)."));
+                u.append(String.join(", ", t)).append(Tr.t(" (Taste „Beschreibung“).", " (button “Description”)."));
             }
             // Ludwig, 22.12.2026: ein ausgewählter Zug wird auch ohne Erlaubnis gerechnet – dann deutlich sagen
             for (int i = 0; i < 2; i++) {
@@ -1537,26 +1699,11 @@ final class BlockpruefungFenster {
             }
         }
 
-        /**
-         * Nur eine Fahrtrichtung zeigen (Anwender 12.12.2026): Mit „Was wäre wenn“ verkleinert sich das Blockfenster
-         * auf die dort gewählte Richtung; -1 zeigt wieder beide.
-         */
-        void setNur(int neu) {
-            // Anwender 16.12.2026: das Blockfenster bleibt vollständig, auch bei offenem „Was wäre wenn“
-            neu = -1;
-            if (neu == nur) {
-                return;
+        /** „Was wäre wenn“ zeigt diese Richtung: ist nur die andere eingeblendet, wechselt die Grafik mit. */
+        void richtungFuerRegler(int s) {
+            if (nur != -1 && nur != s) {
+                einblenden(s, false);
             }
-            double alt = canvas.getHeight();
-            nur = neu;
-            double h = nur == -1 ? BlockAnzeiger.HOEHE : BlockAnzeiger.HOEHE_EINE;
-            canvas.setHeight(h);
-            if (stage.isShowing() && !stage.isMaximized()) {
-                stage.getProperties().put(Fensterlage.AUS, true);
-                stage.setHeight(stage.getHeight() + h - alt);
-                stage.getProperties().remove(Fensterlage.AUS);
-            }
-            aktualisieren();
         }
     }
 
@@ -3023,12 +3170,11 @@ final class BlockpruefungFenster {
             }
             stage.setOnHidden(e -> {
                 block.waswaere = null;
-                block.setNur(-1);
             });
         }
 
         void zeigen() {
-            block.setNur(richtungIndex == 0 ? 1 : 0);
+            block.richtungFuerRegler(richtungIndex == 0 ? 1 : 0);
             reglerAufbauen();
             stage.show();
             stage.toFront();
@@ -3242,7 +3388,7 @@ final class BlockpruefungFenster {
                 int neu = richtung.getSelectionModel().getSelectedIndex();
                 if (neu >= 0 && neu != richtungIndex) {
                     richtungIndex = neu;
-                    block.setNur(neu == 0 ? 1 : 0);
+                    block.richtungFuerRegler(neu == 0 ? 1 : 0);
                     javafx.application.Platform.runLater(this::reglerAufbauen);
                 }
             });
@@ -3489,7 +3635,11 @@ final class BlockpruefungFenster {
             Button empfehlung = Oberflaeche.farbe(new Button("★  " + Tr.t("Empfehlungen", "Recommendations")),
                     Oberflaeche.GRUEN);
             Button aktual = Oberflaeche.farbe(new Button("⟳  " + Tr.t("Aktualisieren", "Update")), Oberflaeche.BLAU);
-            aktual.setOnAction(e -> block.text.setText(befundeText(block, true)));
+            aktual.setOnAction(e -> {
+                block.text.setText(befundeText(block, true));
+                // sonst bliebe das Ergebnis des Vergleichs unsichtbar
+                block.beschreibung(true, false);
+            });
 
             inhalt.getChildren().addAll(
                     feld(FELD_GELB, abschnitt(Tr.t("1. Blockparameter", "1. Block parameters")),

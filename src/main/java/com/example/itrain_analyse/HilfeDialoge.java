@@ -23,7 +23,7 @@ public final class HilfeDialoge {
 
     private static final String NAME = "iTrain-Analyse";
     private static final String AUTOR = "Andre Ruff";
-    private static final String EMAIL = "aruff@allesruff.de";
+    static final String EMAIL = "aruff@allesruff.de";
     private static final String WEBSEITE = "https://itrainplus.de/analyse.html";
 
     private HilfeDialoge() {
@@ -66,15 +66,21 @@ public final class HilfeDialoge {
         return f;
     }
 
+    /** Anklickbare E-Mail-Adresse; der Betreff nennt Programm und Version. */
+    static Hyperlink mailVerweis() {
+        Hyperlink mail = new Hyperlink(EMAIL);
+        mail.setOnAction(e -> Oberflaeche.oeffne(null, URI.create("mailto:" + EMAIL + "?subject="
+                + URLEncoder.encode(NAME + " " + AppVersion.text(), StandardCharsets.UTF_8).replace("+", "%20")),
+                true));
+        return mail;
+    }
+
     public static void ueber(Stage owner) {
         Label name = new Label(NAME);
         name.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
         Label version = new Label(I18n.t("ueber.version", AppVersion.text()));
         Label autor = new Label(AUTOR);
-        Hyperlink mail = new Hyperlink(EMAIL);
-        mail.setOnAction(e -> Oberflaeche.oeffne(null, URI.create("mailto:" + EMAIL + "?subject="
-                + URLEncoder.encode(NAME + " " + AppVersion.text(), StandardCharsets.UTF_8).replace("+", "%20")),
-                true));
+        Hyperlink mail = mailVerweis();
         Hyperlink web = new Hyperlink(WEBSEITE);
         web.setOnAction(e -> Oberflaeche.oeffne(null, URI.create(WEBSEITE), false));
         Label hinweis = new Label(I18n.t("ueber.berros"));

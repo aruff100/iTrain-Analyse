@@ -25,6 +25,12 @@ public final class Einstellungen {
     public static final String FORUM_URL = "forumUrl";
     /** Hinweis „Zum Anzeigen der Parameter auf einen Block drücken“ in der Verkehrsleitung (Anwender 15.12.2026). */
     public static final String VL_HINWEIS = "verkehrsleitungHinweis";
+    /** Anmerkung beim ersten Öffnen der Blockberechnung (Anwender 23.12.2026, Vorgabe an). */
+    public static final String BLOCK_HINWEIS = "blockberechnungHinweis";
+    /** Im Blockfenster eingeblendet: „alle“, „next“ oder „prev“ (Anwender 23.12.2026). */
+    public static final String BLOCK_ANSICHT = "blockAnsicht";
+    /** Textfeld „Beschreibung“ im Blockfenster eingeblendet (Vorgabe aus). */
+    public static final String BLOCK_BESCHREIBUNG = "blockBeschreibung";
     /** „Einmessen ermöglichen“: Knopf „Auf der Anlage nachmessen“ freigeben (Anwender 19.12.2026, Vorgabe aus). */
     public static final String EINMESSEN = "einmessenErmoeglichen";
     /** Hinweis „Datei speichern und neu laden“ vor dem ersten Einmessen zeigen (Vorgabe an). */
