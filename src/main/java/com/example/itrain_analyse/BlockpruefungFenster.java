@@ -432,6 +432,7 @@ final class BlockpruefungFenster {
                 schreiben, verwerfen, javafx.scene.control.ButtonType.CANCEL);
         a.initOwner(stage);
         a.setHeaderText(Tr.t("Änderungen nicht geschrieben", "Changes not written"));
+        Farben.anwenden(a);
         javafx.scene.control.ButtonType w = a.showAndWait().orElse(javafx.scene.control.ButtonType.CANCEL);
         if (w == verwerfen) {
             return true;
@@ -2535,6 +2536,7 @@ final class BlockpruefungFenster {
             info.setHeaderText(Tr.t("Kein Abschnitt bestätigt", "No section confirmed"));
             info.setContentText(Tr.t("Bitte die Abschnitte lesen und anklicken; nur grüne Abschnitte werden "
                     + "geschrieben.", "Please read and click the sections; only green sections are written."));
+            Farben.anwenden(info);
             info.showAndWait();
             return;
         }
@@ -2631,6 +2633,7 @@ final class BlockpruefungFenster {
             fehler.setHeaderText(Tr.t("Nicht geschrieben", "Not written"));
             fehler.setContentText(Tr.t("Die Datei wurde nicht geändert: ", "The file was not changed: ")
                     + ex.getMessage());
+            Farben.anwenden(fehler);
             fehler.showAndWait();
         }
     }
@@ -2652,6 +2655,7 @@ final class BlockpruefungFenster {
                 "While iTrain is running, the program writes nothing to the file. iTrain would overwrite the "
                 + "changes the next time it saves.\n\nPlease close iTrain and then write again. The changes are "
                 + "kept."));
+        Farben.anwenden(lauf);
         lauf.showAndWait();
         return true;
     }
@@ -2705,6 +2709,7 @@ final class BlockpruefungFenster {
             info.setHeaderText(Tr.t("Keine Projektdatei bekannt", "No project file known"));
             info.setContentText(Tr.t("Die Verkehrsleitung wurde ohne Projektdatei geöffnet.", "Traffic control was "
                     + "opened without a project file."));
+            Farben.anwenden(info);
             info.showAndWait();
             return false;
         }
@@ -2733,6 +2738,7 @@ final class BlockpruefungFenster {
                 "The program changes the file\n" + datei + "\nIf iTrain is running with this file, iTrain "
                 + "overwrites the changes the next time it saves. A backup is made first."
                 + (itrainLaeuft() ? "\n\niTrain seems to be running. Please close iTrain first." : "")));
+        Farben.anwenden(warnung);
         if (warnung.showAndWait().orElse(javafx.scene.control.ButtonType.CANCEL) != javafx.scene.control.ButtonType.OK) {
             return false;
         }
@@ -2836,6 +2842,7 @@ final class BlockpruefungFenster {
                         + " changes are now in " + datei.getFileName() + ".\nBackup: " + er.sicherung() + "\n\n"
                         + (nachSchreibenNeuLaden && neuLaden != null ? "The file is now reloaded and traffic control "
                         + "recalculated." : "Press “Reload track plan” for the new state.")));
+                Farben.anwenden(ok);
                 ok.showAndWait();
             } catch (java.io.IOException | RuntimeException ex) {
                 javafx.scene.control.Alert fehler = new javafx.scene.control.Alert(
@@ -2844,6 +2851,7 @@ final class BlockpruefungFenster {
                 fehler.setHeaderText(Tr.t("Nicht geschrieben", "Not written"));
                 fehler.setContentText(Tr.t("Die Datei wurde nicht geändert: ", "The file was not changed: ")
                         + ex.getMessage());
+                Farben.anwenden(fehler);
                 fehler.showAndWait();
             }
         });
@@ -2881,6 +2889,7 @@ final class BlockpruefungFenster {
                 + "gelöscht werden sollen.", "There are already " + da.size() + " backups for " + datei.getFileName()
                 + " (at most " + TcdSchreiber.MAX_SICHERUNGEN + "). OK opens the folder; select the backups to be "
                 + "deleted."));
+        Farben.anwenden(voll);
         if (voll.showAndWait().orElse(javafx.scene.control.ButtonType.CANCEL) != javafx.scene.control.ButtonType.OK) {
             return false;
         }
@@ -2910,6 +2919,7 @@ final class BlockpruefungFenster {
             nein.setContentText(Tr.t("Es gibt weiterhin " + rest + " Sicherungen. Ohne Sicherung schreibt das Programm "
                     + "nicht in die Datei.", "There are still " + rest + " backups. Without a backup the program does "
                     + "not write to the file."));
+            Farben.anwenden(nein);
             nein.showAndWait();
             return false;
         }
