@@ -10,7 +10,7 @@ Ohne KI
 Im Einsteiger-Modus arbeitet keine KI.
 Das Programm prüft Ihre Layout-Datei selbst, auf Ihrem Rechner.
 Es wird nichts hochgeladen, Sie brauchen kein Konto und es entstehen keine Kosten.
-Die Prüfung mit KI finden Sie im eigenen Bereich „Weitere Prüfungen mit KI“ in der Leiste unter dem Menü.
+Die Prüfung mit KI finden Sie im eigenen Bereich „Weitere Prüfungen mit KI“ auf der Startseite.
 
 Der Ablauf in vier Schritten
 Die Leiste oben im Fenster zeigt, wo Sie gerade sind.
@@ -90,11 +90,12 @@ Fortschritt
 Das Feld „Fortschritt“ unten im Fenster listet, was Sie getan haben und was das Programm geprüft hat.
 
 Die Bereiche des Programms
-Die Leiste unter dem Menü teilt das Programm in zwei Bereiche.
-„Prüfung ohne KI“ enthält den Einsteiger-Modus und den Fortgeschrittenen Modus.
+Die Startseite führt zu vier Bereichen; Sie erreichen sie jederzeit über „Datei“ > „Startseite“.
+Ohne KI arbeiten der Einsteiger-Modus, der Fortgeschrittene Modus und die Blockprüfung.
 Der Fortgeschrittene Modus ist die Kurzprüfung der ganzen Layout-Datei mit Prüfbericht.
+Die Blockprüfung rechnet für jeden Block, ob ein Zug rechtzeitig hält.
 „Weitere Prüfungen mit KI“ stellt alles für eine KI zusammen, die zusätzlich Aktionen, Abläufe und eigene Fragen prüft.
 Ihre Eingaben bleiben erhalten, wenn Sie zwischen den Bereichen wechseln.
-Beim nächsten Start beginnt das Programm wieder im Einsteiger-Modus.
+Beim nächsten Start beginnt das Programm wieder mit der Startseite.
 
 Diese Anleitung öffnen Sie jederzeit mit dem Knopf „Anleitung“ oder über das Menü Hilfe.

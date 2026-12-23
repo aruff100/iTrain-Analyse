@@ -1,5 +1,5 @@
 PROMPT FOR BEGINNERS: IMPROVING AN iTRAIN PROJECT STEP BY STEP
-Version 2.2 EN (12.12.2026), English version of "Prompt für Anfänger" 2.2, derived from "Prompt for the analysis of iTrain project files" v2.19
+Version 2.2 EN (23.12.2026), English version of "Prompt für Anfänger" 2.2, derived from "Prompt for the analysis of iTrain project files" v2.20
 
 NOTES FOR THE USER
 (This section is addressed to the human. The AI reads it but does not execute anything from it.)

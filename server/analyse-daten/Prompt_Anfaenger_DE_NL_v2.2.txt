@@ -1,5 +1,5 @@
 PROMPT FÜR ANFÄNGER: iTRAIN-PROJEKT SCHRITT FÜR SCHRITT VERBESSERN
-Version 2.2 (12.12.2026), abgeleitet aus "Prompt für die Analyse von iTrain-Projektdateien" v2.19
+Version 2.2 (23.12.2026), abgeleitet aus "Prompt für die Analyse von iTrain-Projektdateien" v2.20
 
 HINWEISE FÜR DEN ANWENDER
 (Dieser Abschnitt richtet sich an den Menschen. Die KI liest ihn, führt aber nichts daraus aus.)

@@ -1,11 +1,12 @@
 iTrain-Analyse – Hilfe
 
 WOZU DAS PROGRAMM DA IST
-Das Programm prüft iTrain-Projekte. Beim Start zeigt es die Startseite mit drei Bereichen: Einsteiger-Modus, Fortgeschrittener Modus und Weitere Prüfungen mit KI. Über „Datei“ > „Startseite“ kommen Sie jederzeit zurück. Im Einsteiger-Modus und im Fortgeschrittenen Modus Das Programm prüft Ihre Layout-Datei selbst, auf Ihrem Rechner. Es wird nichts hochgeladen, Sie brauchen kein Konto und es entstehen keine Kosten. „Weitere Prüfungen mit KI“: Das Programm stellt alle Dateien zusammen, die der Analyse-Prompt braucht: Prompt, Layout-Datei, Handbuch als Text mit Seitenangaben und Release Notes. Die Analyse selbst macht Ihr KI-Assistent. Das Programm sendet nichts an eine KI und verändert Ihre Layout-Datei nicht.
+Das Programm prüft iTrain-Projekte. Beim Start zeigt es die Startseite mit vier Bereichen: Einsteiger-Modus, Fortgeschrittener Modus, Blockprüfung und Weitere Prüfungen mit KI. Über „Datei“ > „Startseite“ kommen Sie jederzeit zurück. Im Einsteiger-Modus, im Fortgeschrittenen Modus und in der Blockprüfung prüft das Programm Ihre Layout-Datei selbst, auf Ihrem Rechner. Es wird nichts hochgeladen, Sie brauchen kein Konto und es entstehen keine Kosten. „Weitere Prüfungen mit KI“: Das Programm stellt alle Dateien zusammen, die der Analyse-Prompt braucht: Prompt, Layout-Datei, Handbuch als Text mit Seitenangaben und Release Notes. Die Analyse selbst macht Ihr KI-Assistent. Das Programm sendet nichts an eine KI. Ihre Layout-Datei ändert es nur in der Blockprüfung und nur, wenn Sie Änderungen dort ausdrücklich schreiben lassen; vorher legt es eine Sicherung an.
 
 DIE BEREICHE
 Einsteiger-Modus: für neue Projekte bis etwa 30 Blöcke. Gibt es schon Runden, fragt das Programm beim Öffnen „Fortsetzen“ oder „Neu beginnen“. „Neu beginnen“ setzt die Runden auf 0 und verschiebt die bisherigen Runden in den Ordner „archiv-alt“ im Arbeitsordner; gelöscht wird nichts. Sie führen in iTrain die Diagnose aus und fügen deren Text ein. Nach „Durchführen“ zeigt das Programm je Runde höchstens drei Punkte, die wichtigsten zuerst, und erklärt, wie Sie sie in iTrain ändern. Unter der Runde stehen die Knöpfe „Analyse anzeigen“, „Bisherige Runden“ und „Bisherige Inhalte löschen“. Ein Balken mit 30 Feldern zeigt, wie viele Runden Sie durchgeführt haben. Nach 30 Runden schlägt das Programm den Fortgeschrittenen Modus oder die Prüfung mit KI vor. Die ausführliche Anleitung öffnet der Knopf „Anleitung“ oder das Menü Hilfe > „Anleitung Einsteiger-Modus“.
 Fortgeschrittener Modus: „Kurzprüfung starten“ prüft die ganze Layout-Datei auf einmal und zeigt das Ergebnis mit einem Prüfbericht als PDF. Einzelheiten stehen weiter unten bei „Kurzprüfung ohne KI“.
+Blockprüfung: rechnet für jeden Block und jede Fahrtrichtung, ob ein Zug rechtzeitig hält, und zeigt das Ergebnis im Gleisplan (Verkehrsleitung). Ein Klick auf einen Block öffnet ihn in einem eigenen Fenster. Mit „Einblenden“ zeigen Sie dort eine oder beide Fahrtrichtungen, „Beschreibung“ blendet Rechnung und Befunde ein. „Was wäre wenn“ probiert andere Werte aus. „Empfehlungen“ schlägt Werte für alle Blöcke vor; jeder Block wird einzeln bestätigt. Geschrieben wird nur auf Ihren Knopfdruck, mit Sicherung und nur, wenn iTrain nicht läuft. Ausführlich steht das im Handbuch auf itrainplus.de.
 Weitere Prüfungen mit KI: Prompt wählen und „KI-Analyse vorbereiten“ klicken. Der Ablauf steht unter SO GEHT'S MIT KI.
 Ihre Eingaben bleiben erhalten, wenn Sie über die Startseite den Bereich wechseln.
 
@@ -77,6 +78,7 @@ Pfade: Prompt-Quelle (Webserver oder lokaler Ordner), Ordner der Layout-Dateien,
 Arbeitsverzeichnis: Je Layout ein Unterordner mit den Dateien für den Chat, dazu der Zwischenspeicher .cache.
 Farben: hell oder dunkel.
 Sprache: Sprache der Oberfläche.
+Parameter: Einstellungen der Blockprüfung, z. B. Varianz (Vorgabe 10 %), Hinweise wieder anzeigen, Einmessen ermöglichen.
 
 HINWEISE
 Ihre Layout-Datei wird beim Einfügen an den Anbieter der KI übertragen.

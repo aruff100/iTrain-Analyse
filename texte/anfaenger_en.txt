@@ -10,7 +10,7 @@ Without AI
 No AI is used in beginner mode.
 The program checks your layout file itself, on your computer.
 Nothing is uploaded, you need no account and there are no costs.
-The check with AI is in its own area “Further checks with AI” in the bar below the menu.
+The check with AI is in its own area “Further checks with AI” on the start page.
 
 The four steps
 The bar at the top of the window shows where you are.
@@ -90,11 +90,12 @@ Progress
 The “Progress” field at the bottom lists what you did and what the program checked.
 
 The areas of the program
-The bar below the menu divides the program into two areas.
-“Check without AI” contains beginner mode and advanced mode.
+The start page leads to four areas; you can return there at any time via “File” > “Start page”.
+Beginner mode, advanced mode and the block check work without AI.
 Advanced mode is the quick check of the whole layout file with a test report.
+The block check calculates for every block whether a train stops in time.
 “Further checks with AI” compiles everything for an AI that additionally checks actions, sequences and your own questions.
 Your entries are kept when you switch between the areas.
-At the next start the program begins in beginner mode again.
+At the next start the program begins with the start page again.
 
 You can open this guide at any time with the “Guide” button or from the Help menu.
