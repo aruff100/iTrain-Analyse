@@ -64,6 +64,7 @@ final class AnfaengerAnsicht {
     private final StringBuilder verlauf = new StringBuilder();
 
     private ComboBox<Path> layout;
+    private OrdnerHinweis ordnerHinweis;
     private TextField ordner;
     private TextArea diagnose;
     private Label diagnoseStatus;
@@ -154,6 +155,8 @@ final class AnfaengerAnsicht {
         Button andere = Oberflaeche.farbe(new Button(I18n.t("knopf.andere")), Oberflaeche.LILA);
         andere.setOnAction(e -> dateiWaehlen());
 
+        ordnerHinweis = new OrdnerHinweis(this::layoutsLaden);
+
         diagnose = new TextArea(diagnoseText);
         diagnose.setPrefRowCount(6);
         diagnose.setWrapText(false);
@@ -206,10 +209,11 @@ final class AnfaengerAnsicht {
         g.getColumnConstraints().addAll(c0, c1, new ColumnConstraints());
         g.addRow(0, new Label(I18n.t("anf2.feld.ordner")), ordner, ordnerAendern);
         g.addRow(1, new Label(I18n.t("anf2.feld.layout")), layout, andere);
+        g.add(ordnerHinweis, 1, 2, 2, 1);
         Label dl = new Label(I18n.t("anf2.feld.diagnose"));
         GridPane.setValignment(dl, javafx.geometry.VPos.TOP);
-        g.addRow(2, dl, diagnose, diagnoseKnoepfe);
-        g.add(diagnoseStatus, 1, 3, 2, 1);
+        g.addRow(3, dl, diagnose, diagnoseKnoepfe);
+        g.add(diagnoseStatus, 1, 4, 2, 1);
         // Bisherige Runden im eigenen Fenster, rechts daneben das Löschen der gespeicherten Inhalte (Anwender 30.11.2026);
         // beide stehen hinter "Analyse anzeigen", getrennt durch senkrechte 3D-Striche
         bisherKnopf = Oberflaeche.farbe(new Button(I18n.t("anf2.knopf.bisher")), Oberflaeche.BLAU);
@@ -221,9 +225,9 @@ final class AnfaengerAnsicht {
         knopfZeileSetzen(null);
         HBox start = new HBox(10, new Label(I18n.t("anf2.feld.runde")), rundeWahl, pruefen, neu);
         start.setAlignment(Pos.CENTER_LEFT);
-        g.add(start, 1, 4, 2, 1);
-        g.add(rundeHinweis, 1, 5, 2, 1);
-        g.add(ohneKi, 1, 6, 2, 1);
+        g.add(start, 1, 5, 2, 1);
+        g.add(rundeHinweis, 1, 6, 2, 1);
+        g.add(ohneKi, 1, 7, 2, 1);
 
         ergebnis = new VBox(8);
         rundenLeiste = new VBox(6);
@@ -273,6 +277,7 @@ final class AnfaengerAnsicht {
         Path vorher = gewaehlt != null ? gewaehlt : Einstellungen.pfad(Einstellungen.LETZTES_LAYOUT, "");
         List<Path> liste = Layouts.liste(Einstellungen.layoutOrdner());
         layout.getItems().setAll(liste);
+        ordnerHinweis.aktualisieren();
         if (vorher != null && Files.isRegularFile(vorher)) {
             if (!layout.getItems().contains(vorher)) {
                 layout.getItems().add(0, vorher);

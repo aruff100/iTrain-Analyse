@@ -58,6 +58,7 @@ public class AnalyseApplication extends Application {
     /** Zeigt im Bereich "mit KI", welche Prompt-Datei verwendet wird (Anwender 04.12.2026). */
     private Label promptAnzeige;
     private ComboBox<Path> layout;
+    private OrdnerHinweis ordnerHinweis;
     private ComboBox<Sprachgruppe> gruppe;
     private CheckBox alsXml;
     private CheckBox direkt;
@@ -235,6 +236,7 @@ public class AnalyseApplication extends Application {
                 zaehlerZeigen();
             }
         });
+        ordnerHinweis = new OrdnerHinweis(this::layoutsLaden);
         andereKnopf = Oberflaeche.farbe(new Button(I18n.t("knopf.andere")), Oberflaeche.LILA);
         andereKnopf.setOnAction(e -> layoutWaehlen());
         neuLadenKnopf = Oberflaeche.farbe(new Button(I18n.t("knopf.neuEinlesen")), Oberflaeche.LILA);
@@ -676,8 +678,11 @@ public class AnalyseApplication extends Application {
         } else if (!liste.isEmpty()) {
             layout.setValue(liste.get(0));
         }
+        ordnerHinweis.aktualisieren();
         if (liste.isEmpty()) {
-            melde(Zusammenstellung.WARNUNG + " " + I18n.t("status.keineLayouts", Einstellungen.layoutOrdner()));
+            Path o = Einstellungen.layoutOrdner();
+            melde(Zusammenstellung.WARNUNG + " " + (OrdnerHinweis.fehlt(o) ? OrdnerHinweis.meldung(o)
+                    : I18n.t("status.keineLayouts", o)));
         }
     }
 
@@ -728,6 +733,7 @@ public class AnalyseApplication extends Application {
         int z = 0;
         gitter.addRow(z++, new Label(I18n.t("feld.layout")), layout, andereKnopf);
         // "Neu einlesen" linksbündig unter der Liste (Anwender 16.11.2026)
+        gitter.add(ordnerHinweis, 1, z++, 2, 1);
         gitter.add(neuLadenKnopf, 1, z++);
         gitter.add(Oberflaeche.linie3d(), 0, z++, 3, 1);
         if (bereich == Bereich.KI) {

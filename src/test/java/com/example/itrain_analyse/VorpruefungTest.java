@@ -588,4 +588,63 @@ class VorpruefungTest {
         Vorpruefung.Ergebnis e = Vorpruefung.pruefe(Anlage.lies(f), true, false, false);
         assertFalse(e.befunde().stream().anyMatch(b -> b.titel().startsWith("„Freigabe durch Rückmelder“")));
     }
+
+    private static final String KOPF = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><train-control "
+            + "xmlns=\"http://www.berros.eu/xml/train\" version=\"6.0.5\"><control-items>";
+
+    private static Vorpruefung.Ergebnis pruefeText(Path dir, String tcd) throws IOException {
+        Path f = dir.resolve("Forum.tcd");
+        Files.writeString(f, tcd, StandardCharsets.UTF_8);
+        return Vorpruefung.pruefe(Anlage.lies(f), true, true, true);
+    }
+
+    /** Christian, Forum 25.12.2026: Weiche und Rückmelder in einer Gruppe sind richtig gruppiert. */
+    @Test
+    void rueckmelderInWeichengruppeIstGleis(@TempDir Path dir) throws IOException {
+        String tcd = KOPF + "<accessories><turnout name=\"W1\"/><turnout name=\"W2\"/></accessories></control-items>"
+                + "<switchboards><switchboard title=\"T\"><track>"
+                + "<turnout name=\"W1\"><grid gridX=\"5\" gridY=\"5\"/><feedback-item direction=\"W\">"
+                + "<feedback name=\"M\"/></feedback-item><turnout-item direction=\"W\" type=\"right\"/></turnout>"
+                + "<turnout name=\"W2\"><grid gridX=\"5\" gridY=\"9\"/><turnout-item direction=\"W\" type=\"right\"/>"
+                + "</turnout></track></switchboard></switchboards></train-control>";
+        Path f = dir.resolve("W.tcd");
+        Files.writeString(f, tcd, StandardCharsets.UTF_8);
+        assertEquals(java.util.List.of("W2"), Anlage.lies(f).weichenGruppeOhneGleis);
+    }
+
+    /** Christian, Forum 25.12.2026: Block 12 liegt neben dem Bahnsteig, der bei Gleis 4 eingetragen ist. */
+    @Test
+    void bahnsteigDesNachbarblocksIstKeinHinweis(@TempDir Path dir) throws IOException {
+        String gleis4 = "<block name=\"G4\" type=\"station\"><length unit=\"cm\">150</length><next><positions>"
+                + "<platform start=\"10\" length=\"50\" side=\"left\"/></positions></next></block>";
+        String tcd = KOPF + "<blocks><block name=\"B12\" type=\"free\"><length unit=\"cm\">200</length></block>" + gleis4
+                + "</blocks></control-items><switchboards><switchboard title=\"T\"><track>"
+                + "<block name=\"B12\"><grid gridX=\"3\" gridY=\"2\"/><block-item size=\"3\" direction=\"E\"/></block>"
+                + "<block name=\"G4\"><grid gridX=\"3\" gridY=\"4\"/><block-item size=\"3\" direction=\"E\"/></block></track>"
+                + "<other><grid gridX=\"3\" gridY=\"3\"/><platform-item gridWidth=\"4\"/></other>"
+                + "</switchboard></switchboards></train-control>";
+        String titel = "Bahnsteig im Gleisbild gezeichnet, aber nicht im Block eingetragen";
+        assertTrue(befund(pruefeText(dir, tcd), titel) == null);
+        // Bei keinem Nachbarn eingetragen: der Hinweis bleibt, auch bei „freie Strecke“
+        assertEquals(2, befund(pruefeText(dir, tcd.replace(" side=\"left\"", "")), titel).tabelle().zeilen().size());
+    }
+
+    /** Rimbert, 23.12.2026 (TB32): Einrichtungsverkehr, die Richtung „Vorherige“ wird nicht befahren. */
+    @Test
+    void stoppPositionGegenEinrichtungsverkehrZaehltNicht(@TempDir Path dir) throws IOException {
+        String tcd = KOPF + "<blocks><block name=\"TB32\" direction=\"single\"><length unit=\"cm\">99</length>"
+                + "<prev><positions clearance=\"20\" stop=\"5\"/></prev><next><positions stop=\"-7\"/></next></block>"
+                + "</blocks></control-items><switchboards/></train-control>";
+        String titel = "Stopp-Position am Blockanfang (vermutlich Vorzeichen vertauscht)";
+        assertTrue(befund(pruefeText(dir, tcd), titel) == null);
+        assertEquals("TB32", befund(pruefeText(dir, tcd.replace(" direction=\"single\"", "")), titel).tabelle().zeilen()
+                .get(0).get(0));
+    }
+
+    @Test
+    void ordnerNichtErreichbar(@TempDir Path dir) {
+        assertTrue(!OrdnerHinweis.fehlt(dir));
+        assertTrue(OrdnerHinweis.fehlt(dir.resolve("nas")));
+        assertTrue(OrdnerHinweis.meldung(dir).contains(dir.toString()));
+    }
 }

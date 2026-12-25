@@ -2053,6 +2053,12 @@ public final class Vorpruefung {
         }
     }
 
+    /** Liegt eine Zelle des Blocks direkt am gezeichneten Bahnsteig {x, y, Breite, Höhe}? */
+    private static boolean amBahnsteig(Blockplan.Lage lage, double[] r) {
+        return lage != null && lage.zellen().stream().anyMatch(z -> z[0] >= r[0] - 1 && z[0] <= r[0] + r[2]
+                && z[1] >= r[1] - 1 && z[1] <= r[1] + r[3]);
+    }
+
     void pruefungBremswege() {
         Bremsweg.Ergebnis e;
         try {
@@ -2181,7 +2187,8 @@ public final class Vorpruefung {
             if (b.laenge <= 0) {
                 continue;
             }
-            for (int si = 0; si < 2; si++) {
+            // Einrichtungsverkehr: nach „Vorherige“ fährt kein Zug, der Wert wirkt nicht (Rimbert 23.12.2026, TB32)
+            for (int si = "single".equals(b.richtung) ? 1 : 0; si < 2; si++) {
                 Double[] p = b.positionen[si];
                 if (p == null || p[0] == null || p[0] <= 0) {
                     continue;
@@ -2203,7 +2210,8 @@ public final class Vorpruefung {
             if (b.laenge <= 0 || BlockplanAnsicht.unveraenderlich(b)) {
                 continue;
             }
-            for (int si = 0; si < 2; si++) {
+            // Einrichtungsverkehr: nach „Vorherige“ fährt kein Zug, der Wert wirkt nicht (Rimbert 23.12.2026, TB32)
+            for (int si = "single".equals(b.richtung) ? 1 : 0; si < 2; si++) {
                 Double[] p = b.positionen[si];
                 if (p == null || p[2] == null || p[2] == 0) {
                     continue;
@@ -2223,14 +2231,19 @@ public final class Vorpruefung {
         java.util.Set<String> bsGesehen = new java.util.HashSet<>();
         for (String gb : e.plan().gleisbilder()) {
             for (double[] r : e.plan().bahnsteige(gb)) {
+                // Schon bei einem Block daneben eingetragen: der Bahnsteig gehört dorthin (Christian, Forum
+                // 25.12.2026, Phantasia: Block 12 neben dem Bahnsteig von Hbf Gl. 4)
+                if (e.plan().bloecke().values().stream().anyMatch(b -> amBahnsteig(b.lagen.get(gb), r)
+                        && (Bremsweg.bahnsteig(e.blockKnoten().get(b.name), true) != null
+                        || Bremsweg.bahnsteig(e.blockKnoten().get(b.name), false) != null))) {
+                    continue;
+                }
                 for (Blockplan.Block b : e.plan().bloecke().values()) {
                     Blockplan.Lage lage = b.lagen.get(gb);
                     if (lage == null || BlockplanAnsicht.unveraenderlich(b) || bsGesehen.contains(b.name)) {
                         continue;
                     }
-                    boolean daneben = lage.zellen().stream().anyMatch(z -> z[0] >= r[0] - 1 && z[0] <= r[0] + r[2]
-                            && z[1] >= r[1] - 1 && z[1] <= r[1] + r[3]);
-                    if (!daneben) {
+                    if (!amBahnsteig(lage, r)) {
                         continue;
                     }
                     XmlNode bk = e.blockKnoten().get(b.name);
