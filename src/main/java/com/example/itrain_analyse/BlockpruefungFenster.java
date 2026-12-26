@@ -1049,6 +1049,9 @@ final class BlockpruefungFenster {
 
         /** Gewählter Zug in diesem Fenster (null = ungünstigster); Vorgabe aus der Verkehrsleitung. */
         String zug = zugWahl;
+        /** Fahrtrichtung des Zugs: vorwärts = erstes Fahrzeug der Zusammenstellung vorn (Marc, 26.12.2026). */
+        boolean vorwaerts = true;
+        final javafx.scene.control.ComboBox<String> fahrtBox = fahrtAuswahl();
 
         BlockFenster(Block b) {
             this.b = b;
@@ -1079,9 +1082,23 @@ final class BlockpruefungFenster {
             }
         }
 
+        /** Fahrtrichtung aus dem „Was wäre wenn“; eine dort geänderte Gegenrichtung behält ihre Werte. */
+        void fahrtWechseln(boolean vw) {
+            vorwaerts = vw;
+            Bremsweg.Fall[] vorher = aktuell.clone();
+            boolean[] geaendert = {aktuell[0] != original[0], aktuell[1] != original[1]};
+            rechnungLaden();
+            for (int i = 0; i < 2; i++) {
+                if (geaendert[i]) {
+                    aktuell[i] = vorher[i];
+                }
+            }
+            fahrtBox.getSelectionModel().select(vw ? 0 : 1);
+        }
+
         void rechnungLaden() {
             aktuell[0] = aktuell[1] = original[0] = original[1] = null;
-            for (Bremsweg.Richtung r : ergebnis(zug).richtungen(name)) {
+            for (Bremsweg.Richtung r : ergebnis(zug, vorwaerts).richtungen(name)) {
                 int i = r.nachNext() ? 0 : 1;
                 aktuell[i] = r.schlechtester();
                 original[i] = aktuell[i];
@@ -1157,6 +1174,20 @@ final class BlockpruefungFenster {
                 aktualisieren();
                 text.setText(befundeText(this, false));
             });
+            fahrtBox.setOnAction(e -> {
+                boolean neu = fahrtBox.getSelectionModel().getSelectedIndex() != 1;
+                if (neu == vorwaerts) {
+                    return;
+                }
+                vorwaerts = neu;
+                rechnungLaden();
+                if (waswaere != null) {
+                    waswaere.stage.close();
+                    waswaere = null;
+                }
+                aktualisieren();
+                text.setText(befundeText(this, false));
+            });
             Label zugLabel = new Label(Tr.t("Zug, der hier hält:", "Train stopping here:"));
             // Anwender 19.12.2026: Optionen des Blocks neben der Zugauswahl
             Label optionen = new Label(blockOptionenText());
@@ -1172,7 +1203,7 @@ final class BlockpruefungFenster {
             optionen.setWrapText(true);
             optionen.setStyle("-fx-font-size: 11px;");
             zugBox.setPrefWidth(225);
-            HBox zugTeil = new HBox(6, zugLabel, zugBox);
+            HBox zugTeil = new HBox(6, zugLabel, zugBox, fahrtBox);
             zugLabel.setMinWidth(Region.USE_PREF_SIZE);
             zugTeil.setAlignment(Pos.CENTER_LEFT);
             // Umbruch, wenn das Fenster für beides nebeneinander zu schmal ist
@@ -1376,7 +1407,7 @@ final class BlockpruefungFenster {
 
         /** Rechnung dieses Blocks und dieser Fahrtrichtung für den Zug {@code zugName} (null, wenn er hier nicht hält). */
         Bremsweg.Fall fallFuerZug(String zugName, int s) {
-            return ergebnis(zugName).richtungen(name).stream().filter(r -> r.nachNext() == (s == 1))
+            return ergebnis(zugName, vorwaerts).richtungen(name).stream().filter(r -> r.nachNext() == (s == 1))
                     .flatMap(r -> r.faelle().stream()).filter(f -> f.e().zug().name().equals(zugName)).findFirst()
                     .orElse(null);
         }
@@ -1803,19 +1834,24 @@ final class BlockpruefungFenster {
     /** Befunde der Kurzprüfung, die diesen Block nennen, und die Rechnung je Richtung. */
     /** Rechnung für einen Zug (null = ungünstigster Zug je Block), zwischengespeichert. */
     Bremsweg.Ergebnis ergebnis(String zug) {
+        return ergebnis(zug, true);
+    }
+
+    /** Wie {@link #ergebnis(String)}; {@code vorwaerts} = Fahrtrichtung des Zugs (Marc, 26.12.2026). */
+    Bremsweg.Ergebnis ergebnis(String zug, boolean vorwaerts) {
+        String schluessel = (vorwaerts ? "v" : "r") + (zug == null ? UNGUENSTIGSTER : zug);
         // Übernommene Änderungen gelten für jeden Zug (Anwender 16.12.2026): mit Übernahmen wird auf einer Kopie
         // der Datei mit diesen Änderungen gerechnet
         if (!uebernahmen.isEmpty() && xmlText != null) {
             XmlNode w = wurzelMitUebernahmen();
             if (w != null) {
-                return ergGeaendert.computeIfAbsent(zug == null ? UNGUENSTIGSTER : zug,
-                        z -> Bremsweg.analysiere(w, UNGUENSTIGSTER.equals(z) ? null : z));
+                return ergGeaendert.computeIfAbsent(schluessel, z -> Bremsweg.analysiere(w, zug, vorwaerts));
             }
         }
-        if (zug == null || wurzel == null) {
+        if (zug == null && vorwaerts || wurzel == null) {
             return ergAlle;
         }
-        return ergJeZug.computeIfAbsent(zug, z -> Bremsweg.analysiere(wurzel, z));
+        return ergJeZug.computeIfAbsent(schluessel, z -> Bremsweg.analysiere(wurzel, zug, vorwaerts));
     }
 
     /** XML-Text der Datei beim Öffnen; Grundlage für die Rechnung mit übernommenen Änderungen. */
@@ -1882,6 +1918,19 @@ final class BlockpruefungFenster {
 
     /** Schlüssel der Übernahme für die globalen Geschwindigkeiten (Anwender 19.12.2026). */
     static final String GLOBAL_BLOCK = "\u2699 Einstellungen";
+
+    /** Fahrtrichtung des Zugs: vorwärts oder rückwärts (Marc, 26.12.2026). */
+    static ComboBox<String> fahrtAuswahl() {
+        ComboBox<String> box = new ComboBox<>();
+        box.getItems().addAll(Tr.t("fährt vorwärts", "runs forward"), Tr.t("fährt rückwärts", "runs backward"));
+        box.getSelectionModel().select(0);
+        javafx.scene.control.Tooltip.install(box, new javafx.scene.control.Tooltip(Tr.t("Vorwärts: das erste Fahrzeug der "
+                + "Zusammenstellung in iTrain ist vorn, rückwärts: das letzte. Danach richten sich Offset, "
+                + "Reaktionsverzögerung und Geschwindigkeitsprofil.", "Forward: the first vehicle of the composition in "
+                + "iTrain is in front, backward: the last one. Offset, reaction delay and speed profile depend on "
+                + "it.")));
+        return box;
+    }
 
     /** Auswahlliste der Züge; erster Eintrag = ungünstigster Zug je Block. */
     javafx.scene.control.ComboBox<String> zugAuswahl(String vorgabe) {
@@ -2271,7 +2320,7 @@ final class BlockpruefungFenster {
         if (zugWahl == null || wurzel == null) {
             return ergAlle;
         }
-        return ergJeZug.computeIfAbsent(zugWahl, z -> Bremsweg.analysiere(wurzel, z));
+        return ergJeZug.computeIfAbsent("v" + zugWahl, z -> Bremsweg.analysiere(wurzel, zugWahl));
     }
 
     /** Knöpfe rechts oben neben dem Gleisplan. */
@@ -2420,7 +2469,7 @@ final class BlockpruefungFenster {
         double grenzDatei = pos == null || pos[0] == null ? 0 : pos[0];
         double vAlt = Math.max(5, vorHe);
         double vbAlt = Math.max(5, e0.vb());
-        double off = e0.zug().lok().offsetVorn();
+        double off = e0.offset();
         EmpfProbe p = (st, vv, vbb, w) -> probeRechnen(e0, off, false, 0, st, vv, vbb, e0.verzMs(), e0.reaktionMs(),
                 w, grenzDatei, e0.schritt());
         Vorschlag vs = empfehlungRechnen(b.laenge, Math.max(1, l), stoppVor, vAlt, vbAlt, weichenWahl, p);
@@ -3026,6 +3075,15 @@ final class BlockpruefungFenster {
         return true;
     }
 
+    /** Zug, Fahrtrichtung und Offset je Meldertyp des Blocks (Marc, 26.12.2026). */
+    private static String offsetSatz(BlockFenster f, Bremsweg.Zug z) {
+        java.util.Set<String> typen = new java.util.LinkedHashSet<>();
+        f.b.melderListe.forEach(m -> typen.add(z.offset(m.typ()).text()));
+        return Tr.t("Zug ", "Train ") + z.name() + (z.vorwaerts() ? Tr.t(" fährt vorwärts", " runs forward")
+                : Tr.t(" fährt rückwärts", " runs backward")) + (typen.isEmpty() ? "" : Tr.t("; Offset ", "; offset ")
+                + String.join("; ", typen));
+    }
+
     private String befundeText(BlockFenster f, boolean vergleich) {
         StringBuilder sb = new StringBuilder();
         if (vergleich) {
@@ -3050,8 +3108,9 @@ final class BlockpruefungFenster {
             if (bs != null) {
                 sb.append("   ").append(bs).append("\n");
             }
+            sb.append("   ").append(offsetSatz(f, f.aktuell[i].e().zug())).append("\n");
         }
-        if (ergebnis(f.zug).richtungen(f.name).isEmpty()) {
+        if (ergebnis(f.zug, f.vorwaerts).richtungen(f.name).isEmpty()) {
             sb.append(Tr.t("Für diesen Block wurde kein Bremsweg gerechnet (keine Länge, kein Nachbar an der "
                     + "Einfahrt oder kein Zug mit Geschwindigkeitsprofil).", "No braking distance was calculated for "
                     + "this block (no length, no neighbour at the entry or no train with speed profile).")).append("\n");
@@ -3222,7 +3281,7 @@ final class BlockpruefungFenster {
         return false;
     }
 
-    private static String cm(double v) {
+    static String cm(double v) {
         return String.format(Locale.GERMANY, "%.1f cm", v);
     }
 
@@ -3252,8 +3311,6 @@ final class BlockpruefungFenster {
         final Stage stage = new Stage();
         final VBox inhalt = new VBox(8);
         int richtungIndex = 0;
-        /** Fahrtrichtung der Lok: true = vorwärts (Offset vorn), false = rückwärts (Offset hinten). */
-        boolean vorwaerts = true;
         /** Letzte Rechnung und Änderungsliste für „Änderungen anzeigen (PDF)“. */
         Bremsweg.Fall letzteBasis;
         Bremsweg.Fall letzte;
@@ -3561,7 +3618,7 @@ final class BlockpruefungFenster {
             int s = nachNext ? 1 : 0;
             Blockplan.Seite einfahrt = nachNext ? Blockplan.Seite.PREV : Blockplan.Seite.NEXT;
             Blockplan.Seite ausfahrt = einfahrt.andere();
-            Bremsweg.Richtung rr = ergebnis(block.zug).richtungen(block.name).stream()
+            Bremsweg.Richtung rr = ergebnis(block.zug, block.vorwaerts).richtungen(block.name).stream()
                     .filter(r -> r.nachNext() == nachNext).findFirst().orElse(null);
             ComboBox<String> zug = new ComboBox<>();
             if (rr != null) {
@@ -3686,16 +3743,15 @@ final class BlockpruefungFenster {
             Label lokTitel = abschnitt(Tr.t("4. Fahrzeugparameter", "4. Vehicle parameters") + " ("
                     + Tr.t("Lok ", "loco ") + e0.zug().lok().name() + ")");
             // Reaktionsverzögerung je Fahrtrichtung der Lok (forward/backward in der Datei)
-            double reak0 = vorwaerts ? e0.reaktionMs() : e0.zug().lok().reaktion(false);
+            double reak0 = e0.reaktionMs();
             // Anwender 19.12.2026: bis 5000 ms (PIKO-Lok brauchte 2000 ms)
-            Slider reak = slider(0, Math.max(5000, Math.max(reak0, e0.zug().lok().reaktion(!vorwaerts))), reak0);
+            Slider reak = slider(0, Math.max(5000, Math.max(reak0, Math.max(e0.zug().lok().reaktion(true),
+                    e0.zug().lok().reaktion(false)))), reak0);
             Label lVerz = new Label();
             Label lReak = new Label();
             Label lBesch = info("");
-            ComboBox<String> lokRichtung = new ComboBox<>();
-            lokRichtung.getItems().addAll(Tr.t("vorwärts (Offset vorn)", "forward (front offset)"),
-                    Tr.t("rückwärts (Offset hinten)", "backward (rear offset)"));
-            lokRichtung.getSelectionModel().select(vorwaerts ? 0 : 1);
+            ComboBox<String> lokRichtung = fahrtAuswahl();
+            lokRichtung.getSelectionModel().select(block.vorwaerts ? 0 : 1);
             lokRichtung.setMaxWidth(Double.MAX_VALUE);
             Label lOffset = new Label();
             lOffset.setWrapText(true);
@@ -3705,7 +3761,7 @@ final class BlockpruefungFenster {
             offsetFehler.setFont(Font.font(null, FontWeight.BOLD, 12));
             GridPane lokZeile = new GridPane();
             lokZeile.setHgap(6);
-            lokZeile.addRow(0, new Label(Tr.t("Lok fährt", "Loco runs")), lokRichtung);
+            lokZeile.addRow(0, new Label(Tr.t("Zug", "Train")), lokRichtung);
             GridPane.setHgrow(lokRichtung, Priority.ALWAYS);
 
             // Ergebnis
@@ -3725,7 +3781,6 @@ final class BlockpruefungFenster {
                 block.stoppVor[1] = null;
                 block.b.keinHalt[0] = block.keinHaltDatei[0];
                 block.b.keinHalt[1] = block.keinHaltDatei[1];
-                vorwaerts = true;
                 uebernahmeVerwerfen(block);
                 reglerAufbauen();
                 block.aktualisieren();
@@ -3828,19 +3883,17 @@ final class BlockpruefungFenster {
             boolean[] still = {false};
             // Rechnung mit beliebigen Werten (für die Regler und für „Empfehlungen“)
             Probe probe = (dyn, bremsW, stoppW, vW, vbW, verzW, reakW, weicheW) -> {
-                Bremsweg.Fall basis = basis(rr, f0, zug.getValue());
-                Bremsweg.Lok lk = basis.e().zug().lok();
-                return probeRechnen(basis.e(), vorwaerts ? lk.offsetVorn() : lk.offsetHinten(), dyn, bremsW, stoppW,
+                Bremsweg.Fall basis = basis(block, nachNext, f0, zug.getValue());
+                return probeRechnen(basis.e(), basis.e().offset(), dyn, bremsW, stoppW,
                         vW, vbW, verzW, reakW, weicheW, grenz.getValue(), (int) Math.round(schritt.getValue()));
             };
             Runnable rechnen = () -> {
                 if (still[0]) {
                     return;
                 }
-                Bremsweg.Fall basis = basis(rr, f0, zug.getValue());
+                Bremsweg.Fall basis = basis(block, nachNext, f0, zug.getValue());
                 Bremsweg.Eingabe b = basis.e();
                 Bremsweg.Lok lk = b.zug().lok();
-                vorwaerts = lokRichtung.getSelectionModel().getSelectedIndex() != 1;
                 boolean dyn = dynamisch.isSelected();
                 double sv = stopp.getValue();
                 Grenze wg = weichenGrenze(weichenWahl, null, null);
@@ -3908,11 +3961,12 @@ final class BlockpruefungFenster {
                         + "calculation)"));
                 lReak.setText(Tr.t("Reaktionsverzögerung ", "Reaction delay ") + String.format(Locale.GERMANY, "%.0f ms",
                         reak.getValue()));
-                lOffset.setText(Tr.t("Offset vorn ", "Front offset ") + cm(lk.offsetVorn()) + (vorwaerts ? "  ◀" : "")
-                        + "     " + Tr.t("Offset hinten ", "Rear offset ") + cm(lk.offsetHinten())
-                        + (vorwaerts ? "" : "  ◀") + "\n" + Tr.t("(nur Anzeige, in iTrain bei der Lok unter „Rückmeldung“)",
-                        "(display only, in iTrain for the loco under “Feedback”)"));
-                offsetFehler.setText(offsetText(lk.name(), lk.offsetVorn(), lk.offsetHinten()));
+                Blockplan.Melder einM = Bremsweg.einfahrMelder(block.b, nachNext);
+                Bremsweg.Offset of = b.zug().offset(einM == null ? null : einM.typ());
+                lOffset.setText(Tr.t("Offset ", "Offset ") + of.text() + "\n" + Tr.t("(nur Anzeige, in iTrain bei Lok bzw. Wagen unter "
+                        + "„Rückmeldung“)", "(display only, in iTrain for the loco or wagon under “Feedback”)"));
+                offsetFehler.setText("occupancy".equals(of.typ()) && lk.name().equals(of.fahrzeug())
+                        ? offsetText(lk.name(), lk.offsetVorn(), lk.offsetHinten()) : "");
                 offsetFehler.setVisible(!offsetFehler.getText().isEmpty());
                 offsetFehler.setManaged(offsetFehler.isVisible());
                 ergebnis.setText(rechnung(f));
@@ -3921,10 +3975,10 @@ final class BlockpruefungFenster {
                 letzteBasis = basis;
                 letzte = f;
                 letzteAenderungen = aenderungen(basis, f, n, vorblock, vorHe, v.getValue(), grenzDatei,
-                        grenz.getValue(), weichenWahl, vorSignalF, vorEnde, vorwaerts);
+                        grenz.getValue(), weichenWahl, vorSignalF, vorEnde, basis.e().zug().lokVorwaerts());
                 List<String> vonHand = new ArrayList<>();
                 letzteAuftraege = schreibauftraege(basis, f, n, vorblock, vorHe, v.getValue(), grenzDatei,
-                        grenz.getValue(), weichenWahl, vorSignalF, vorEnde, vonHand, vorwaerts);
+                        grenz.getValue(), weichenWahl, vorSignalF, vorEnde, vonHand, basis.e().zug().lokVorwaerts());
                 letzteVonHand = vonHand;
                 // Anwender 19.12.2026: „Stopp verboten“ in dieser Richtung als Blockoption
                 if (block.b.keinHalt[s] != block.keinHaltDatei[s]) {
@@ -3995,15 +4049,15 @@ final class BlockpruefungFenster {
                 rechnen.run();
             });
             zug.setOnAction(e -> {
-                Bremsweg.Fall basis = basis(rr, f0, zug.getValue());
+                Bremsweg.Fall basis = basis(block, nachNext, f0, zug.getValue());
                 still[0] = true;
                 // Anwender 19.12.2026: Fahrzeugparameter der Lok des gewählten Zugs (nicht der Lok des ersten Zugs)
                 verz.setMax(Math.max(verz.getMax(), basis.e().verzMs()));
                 verz.setValue(basis.e().verzMs());
                 schritt.setMax(Math.max(schritt.getMax(), basis.e().schritt()));
                 schritt.setValue(basis.e().schritt());
-                reak.setMax(Math.max(reak.getMax(), basis.e().zug().lok().reaktion(vorwaerts)));
-                reak.setValue(basis.e().zug().lok().reaktion(vorwaerts));
+                reak.setMax(Math.max(reak.getMax(), basis.e().reaktionMs()));
+                reak.setValue(basis.e().reaktionMs());
                 mVerz.markiere(null);
                 mSchritt.markiere(null);
                 mReak.markiere(null);
@@ -4018,11 +4072,19 @@ final class BlockpruefungFenster {
             });
             weichenWahl.forEach(w -> w.auswahl.setOnAction(e -> rechnen.run()));
             lokRichtung.setOnAction(e -> {
-                // Andere Fahrtrichtung: Reaktionsverzögerung dieser Richtung aus der Datei übernehmen, wenn sie abweicht
-                Bremsweg.Lok lkR = basis(rr, f0, zug.getValue()).e().zug().lok();
                 boolean vw = lokRichtung.getSelectionModel().getSelectedIndex() != 1;
-                if (Math.abs(lkR.reaktion(true) - lkR.reaktion(false)) > 0.5) {
-                    reak.setValue(lkR.reaktion(vw));
+                if (vw == block.vorwaerts) {
+                    return;
+                }
+                // Andere Fahrtrichtung: Offset und Profil kommen aus der Rechnung dieser Richtung, die
+                // Reaktionsverzögerung nur, wenn sie abweicht
+                double reakAlt = basis(block, nachNext, f0, zug.getValue()).e().reaktionMs();
+                block.fahrtWechseln(vw);
+                double reakNeu = basis(block, nachNext, f0, zug.getValue()).e().reaktionMs();
+                if (Math.abs(reakNeu - reakAlt) > 0.5) {
+                    still[0] = true;
+                    reak.setValue(reakNeu);
+                    still[0] = false;
                 }
                 rechnen.run();
             });
@@ -4061,7 +4123,7 @@ final class BlockpruefungFenster {
                 : b.vorblock() == null ? b.vQuelle() : Tr.tr("„Halt erwarten“ in {0}", b.vorblock());
         Bremsweg.Eingabe n = new Bremsweg.Eingabe(b.block(), b.nachNext(), b.laenge(), b.ein(), neuBremse,
                 neuStopp, ein, quelle, b.vorblock(), vbW, b.letzterMelder(), b.zug(),
-                verzW, schrittW, reakW, off, b.massstab(), grenzW, b.bahnsteig(), b.melderAnfaenge());
+                verzW, schrittW, reakW, off, b.massstab(), grenzW, b.bahnsteig(), b.melderAnfaenge(), b.melderOffsets());
         return Bremsweg.rechne(n, b.zug().routenBloecke().contains(b.block()));
     }
 
@@ -4277,9 +4339,10 @@ final class BlockpruefungFenster {
         }
     }
 
-    private static Bremsweg.Fall basis(Bremsweg.Richtung rr, Bremsweg.Fall f0, String zug) {
-        return rr == null ? f0 : rr.faelle().stream().filter(x -> x.e().zug().name().equals(zug)).findFirst()
-                .orElse(f0);
+    private Bremsweg.Fall basis(BlockFenster block, boolean nachNext, Bremsweg.Fall f0, String zug) {
+        return ergebnis(block.zug, block.vorwaerts).richtungen(block.name).stream()
+                .filter(r -> r.nachNext() == nachNext).flatMap(r -> r.faelle().stream())
+                .filter(x -> x.e().zug().name().equals(zug)).findFirst().orElse(f0);
     }
 
     /** „Offset 0 kann es nicht geben“ (Anwender 12.12.2026): Vor der ersten erkannten Achse liegt immer etwas Lok. */

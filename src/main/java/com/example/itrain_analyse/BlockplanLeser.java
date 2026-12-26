@@ -234,6 +234,10 @@ public final class BlockplanLeser {
         }
     }
 
+    private static boolean belegt(String typ) {
+        return typ == null || typ.isBlank() || "occupancy".equals(typ);
+    }
+
     /**
      * Rückmelder eines Blocks mit Lage: Position aus dem Block (fehlt sie, schließt der Melder an den
      * vorigen an), Länge aus dem Rückmelder (fehlt sie, reicht er bis zum nächsten Melder bzw. Blockende).
@@ -256,8 +260,16 @@ public final class BlockplanLeser {
             Object[] o = roh.get(i);
             double pos = (double) o[1];
             double len = (double) o[2];
-            if (len <= 0) {
-                double ende = i + 1 < roh.size() ? (double) roh.get(i + 1)[1] : block.laenge;
+            // Nur Belegtmelder haben eine Länge; Lichtschranke, Reedkontakt usw. nur eine Position (Handbuch S. 115;
+            // Marc, 26.12.2026). Fehlt die Länge eines Belegtmelders, reicht er bis zum nächsten Belegtmelder.
+            if (len <= 0 && belegt((String) o[4])) {
+                double ende = block.laenge;
+                for (int j = i + 1; j < roh.size(); j++) {
+                    if (belegt((String) roh.get(j)[4])) {
+                        ende = (double) roh.get(j)[1];
+                        break;
+                    }
+                }
                 len = Math.max(0, ende - pos);
             }
             block.melderListe.add(new Blockplan.Melder((String) o[0], pos, len, (String) o[3], (String) o[4]));

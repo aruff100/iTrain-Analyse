@@ -52,7 +52,20 @@ public final class Bremsweg {
     /** Lok mit den Werten der Trägheitssimulation. */
     public record Lok(String name, TreeMap<Integer, Double> profil, Double verzoegerungMs, int schritt,
                       double reaktionMs, double offsetVorn, double offsetHinten, boolean offsetEingetragen,
-                      Double limit, Double beschleunigungMs, int beschleunigungSchritt, double reaktionRueckMs) {
+                      Double limit, Double beschleunigungMs, int beschleunigungSchritt, double reaktionRueckMs,
+                      TreeMap<Integer, Double> profilRueck) {
+
+        /**
+         * Dieselbe Lok mit dem Geschwindigkeitsprofil der Fahrtrichtung (Marc, 26.12.2026). Reaktionsverzögerung und
+         * Offset bleiben je Richtung getrennt, siehe {@link #reaktion(boolean)} und {@link Zug#offset(String)}.
+         */
+        public Lok fuer(boolean vorwaerts) {
+            if (vorwaerts || profilRueck == null || profilRueck.values().stream().noneMatch(w -> w > 0)) {
+                return this;
+            }
+            return new Lok(name, profilRueck, verzoegerungMs, schritt, reaktionMs, offsetVorn, offsetHinten,
+                    offsetEingetragen, limit, beschleunigungMs, beschleunigungSchritt, reaktionRueckMs, profilRueck);
+        }
 
         /** Reaktionsverzögerung für die Fahrtrichtung der Lok (vorwärts = forward, rückwärts = backward). */
         public double reaktion(boolean vorwaerts) {
@@ -99,11 +112,78 @@ public final class Bremsweg {
     }
 
     /**
+     * Fahrzeug in der Reihenfolge der Zusammenstellung. {@code offsets} = Offset [vorn, hinten] in cm je Meldertyp,
+     * {@code rueckwaerts} = Richtung im Zug, {@code erkannt} = Wagenliste mit „Detektiert“ (Handbuch S. 58).
+     */
+    public record Fahrzeug(String name, boolean lok, double laenge, Map<String, double[]> offsets, boolean rueckwaerts,
+                           boolean erkannt) {
+    }
+
+    /** Offset in cm mit Herkunft: Meldertyp, Fahrzeug und dessen Seite; {@code eingetragen} = steht in der Datei. */
+    public record Offset(double cm, String typ, String fahrzeug, boolean vorn, boolean eingetragen,
+                         double unerkannt) {
+        public String text() {
+            return Blockplan.Melder.typText(typ) + ": " + BlockpruefungFenster.cm(cm) + " (" + fahrzeug + ", "
+                    + (vorn ? Tr.t("vorn", "front") : Tr.t("hinten", "rear"))
+                    + (eingetragen ? "" : Tr.t(", nicht eingetragen", ", not entered")) + ")"
+                    + (unerkannt < 0.05 ? "" : Tr.t(", davon ", ", of which ") + BlockpruefungFenster.cm(unerkannt)
+                    + Tr.t(" vorauslaufende Wagen, die der Melder nicht erkennt",
+                    " wagons running ahead that the detector does not recognise"));
+        }
+    }
+
+    /** Erster Melder ab der Einfahrt in Fahrtrichtung (null = Block ohne Melder); sein Typ bestimmt den Offset. */
+    public static Melder einfahrMelder(Block b, boolean nachNext) {
+        Melder best = null;
+        for (Melder m : b.melderListe) {
+            if (best == null || (nachNext ? m.position() < best.position() : m.bis() > best.bis())) {
+                best = m;
+            }
+        }
+        return best;
+    }
+
+    /**
      * Zug mit Hauptlok, Höchstgeschwindigkeit und den Blöcken seiner Routen; {@code laenge} = Summe der Fahrzeuge
      * (null, wenn eine Länge fehlt), {@code amBahnsteig} = Zuggattung mit „Zug am Bahnsteig ausrichten“.
      */
     public record Zug(String name, Lok lok, Double limit, Set<String> routenBloecke, Double laenge,
-                      boolean amBahnsteig, Set<String> verboten, Set<String> nurErlaubt) {
+                      boolean amBahnsteig, Set<String> verboten, Set<String> nurErlaubt, List<Fahrzeug> fahrzeuge,
+                      boolean vorwaerts, boolean lokVorwaerts) {
+
+        public Zug(String name, Lok lok, Double limit, Set<String> routenBloecke, Double laenge, boolean amBahnsteig,
+                   Set<String> verboten, Set<String> nurErlaubt) {
+            this(name, lok, limit, routenBloecke, laenge, amBahnsteig, verboten, nurErlaubt, List.of(), true, true);
+        }
+
+        /**
+         * Offset von der Zugspitze bis zur ersten Stelle, die ein Rückmelder dieses Typs erkennt, in der Fahrtrichtung
+         * des Zugs (Marc, 26.12.2026). Vorn liegt bei Vorwärtsfahrt das erste Fahrzeug der Zusammenstellung, sonst das
+         * letzte (Handbuch S. 57). Eine Lichtschranke löst das vorderste Fahrzeug aus; bei Belegtmelder, Reedkontakt
+         * und Hallsensor zählt das erste Fahrzeug, das erkannt wird, davor laufende Wagen mit ihrer Länge.
+         */
+        public Offset offset(String melderTyp) {
+            String typ = Blockplan.Melder.punktTyp(melderTyp) ? melderTyp : "occupancy";
+            List<Fahrzeug> l = new ArrayList<>(fahrzeuge);
+            if (!vorwaerts) {
+                java.util.Collections.reverse(l);
+            }
+            double davor = 0;
+            for (Fahrzeug f : l) {
+                double[] o = f.offsets().get(typ);
+                boolean vorn = vorwaerts != f.rueckwaerts();
+                if (o != null) {
+                    return new Offset(davor + (vorn ? o[0] : o[1]), typ, f.name(), vorn, true, davor);
+                }
+                if ("light_barrier".equals(typ) || "occupancy".equals(typ) && (f.lok() || f.erkannt())) {
+                    return new Offset(davor, typ, f.name(), vorn, false, davor);
+                }
+                davor += Math.max(0, f.laenge());
+            }
+            boolean eigener = "occupancy".equals(typ) && lok.offsetEingetragen();
+            return new Offset(!eigener ? 0 : lokVorwaerts ? lok.offsetVorn() : lok.offsetHinten(), typ, lok.name(),
+                    lokVorwaerts, eigener, 0);
+        }
 
         public Zug(String name, Lok lok, Double limit, Set<String> routenBloecke) {
             this(name, lok, limit, routenBloecke, null, false);
@@ -177,7 +257,27 @@ public final class Bremsweg {
     public record Eingabe(String block, boolean nachNext, double laenge, double ein, Double bremse, Double stopp,
                           double v, String vQuelle, String vorblock, double vb, double letzterMelder, Zug zug,
                           double verzMs, int schritt, double reaktionMs, double offset, double massstab,
-                          double grenz, Bahnsteig bahnsteig, double[] melderAnfaenge) {
+                          double grenz, Bahnsteig bahnsteig, double[] melderAnfaenge, double[] melderOffsets) {
+
+        public Eingabe(String block, boolean nachNext, double laenge, double ein, Double bremse, Double stopp,
+                       double v, String vQuelle, String vorblock, double vb, double letzterMelder, Zug zug,
+                       double verzMs, int schritt, double reaktionMs, double offset, double massstab,
+                       double grenz, Bahnsteig bahnsteig, double[] melderAnfaenge) {
+            this(block, nachNext, laenge, ein, bremse, stopp, v, vQuelle, vorblock, vb, letzterMelder, zug, verzMs,
+                    schritt, reaktionMs, offset, massstab, grenz, bahnsteig, melderAnfaenge, null);
+        }
+
+        /** Offset des Zugs am Melder, der bei {@code anfang} beginnt (je nach Meldertyp verschieden). */
+        public double offsetBei(double anfang) {
+            if (melderAnfaenge != null && melderOffsets != null) {
+                for (int i = 0; i < melderAnfaenge.length; i++) {
+                    if (Math.abs(melderAnfaenge[i] - anfang) < 0.01) {
+                        return melderOffsets[i];
+                    }
+                }
+            }
+            return offset;
+        }
 
         public Eingabe(String block, boolean nachNext, double laenge, double ein, Double bremse, Double stopp,
                        double v, String vQuelle, String vorblock, double vb, double letzterMelder, Zug zug,
@@ -222,12 +322,12 @@ public final class Bremsweg {
 
         public Eingabe mit(Double bremse, Double stopp, double v, double verzMs, double reaktionMs) {
             return new Eingabe(block, nachNext, laenge, ein, bremse, stopp, v, vQuelle, vorblock, vb, letzterMelder,
-                    zug, verzMs, schritt, reaktionMs, offset, massstab, grenz, bahnsteig, melderAnfaenge);
+                    zug, verzMs, schritt, reaktionMs, offset, massstab, grenz, bahnsteig, melderAnfaenge, melderOffsets);
         }
 
         public Eingabe mitZug(Zug z, double neuV, double neuVerz, int neuSchritt, double neuReak, double neuOff) {
             return new Eingabe(block, nachNext, laenge, ein, bremse, stopp, neuV, vQuelle, vorblock, vb,
-                    letzterMelder, z, neuVerz, neuSchritt, neuReak, neuOff, massstab, grenz, bahnsteig, melderAnfaenge);
+                    letzterMelder, z, neuVerz, neuSchritt, neuReak, neuOff, massstab, grenz, bahnsteig, melderAnfaenge, melderOffsets);
         }
     }
 
@@ -386,12 +486,18 @@ public final class Bremsweg {
         return analysiere(wurzel, null);
     }
 
+    public static Ergebnis analysiere(XmlNode wurzel, String zugName) {
+        return analysiere(wurzel, zugName, true);
+    }
+
     /**
      * Wie {@link #analysiere(XmlNode)}, aber nur für einen Zug (Anwender 15.12.2026: Zugauswahl in der
      * Verkehrsleitung). Der Zug wird in jedem Block gerechnet, auch wenn seine Routen den Block nicht nennen.
      * {@code zugName == null}: alle Züge, je Block die Züge seiner Routen (sonst alle), ungünstigster entscheidet.
+     * {@code vorwaerts} = Fahrtrichtung des Zugs (Marc, 26.12.2026): Sie bestimmt Offset, Reaktionsverzögerung und
+     * Geschwindigkeitsprofil.
      */
-    public static Ergebnis analysiere(XmlNode wurzel, String zugName) {
+    public static Ergebnis analysiere(XmlNode wurzel, String zugName, boolean vorwaerts) {
         Blockplan plan = BlockplanLeser.lies(wurzel);
         XmlNode settings = wurzel.findChild("settings");
         double massstab = settings == null || settings.findChild("scale") == null ? 87
@@ -490,15 +596,26 @@ public final class Bremsweg {
                 }
                 XmlNode comp = t.findChild("composition");
                 Lok haupt = null;
+                boolean hauptRueck = false;
+                List<Fahrzeug> fahrzeuge = new ArrayList<>();
                 Double zl = 0.0;
                 if (comp != null) {
                     for (XmlNode c : comp.getChildren()) {
                         Double fl = "item".equals(c.getTagName()) ? Double.valueOf(zahl(c.getAttribute("length"), 0))
                                 : fzLaenge.get(c.getTagName() + ":" + c.getAttribute("name"));
                         zl = zl == null || fl == null || fl <= 0 ? null : zl + fl;
+                        boolean rueck = "backward".equals(c.getAttribute("direction"));
+                        boolean istLok = "locomotive".equals(c.getTagName());
+                        if (istLok || "wagon".equals(c.getTagName()) || "item".equals(c.getTagName())) {
+                            String fzName = c.getAttribute("name");
+                            fahrzeuge.add(new Fahrzeug(fzName != null ? fzName : Tr.t("Wagenliste", "wagon list"), istLok,
+                                    fl == null ? 0 : fl, offsets(fzKnoten.get(c.getTagName() + ":" + fzName)), rueck,
+                                    "true".equals(c.getAttribute("detected"))));
+                        }
                         if ("locomotive".equals(c.getTagName()) && loks.containsKey(c.getAttribute("name"))
                                 && (haupt == null || "true".equals(c.getAttribute("main")))) {
                             haupt = loks.get(c.getAttribute("name"));
+                            hauptRueck = rueck;
                         }
                     }
                 }
@@ -556,8 +673,9 @@ public final class Bremsweg {
                         erlaubnisLesen(fzKnoten.get(c.getTagName() + ":" + c.getAttribute("name")), verboten, nur);
                     }
                 }
-                zuege.add(new Zug(t.getAttribute("name"), haupt, limit, rb, zl == null || zl <= 0 ? null : zl, amBs,
-                        verboten, nur[0]));
+                boolean lokVorwaerts = vorwaerts != hauptRueck;
+                zuege.add(new Zug(t.getAttribute("name"), haupt.fuer(lokVorwaerts), limit, rb, zl == null || zl <= 0 ? null : zl, amBs,
+                        verboten, nur[0], fahrzeuge, vorwaerts, lokVorwaerts));
             }
         }
 
@@ -649,6 +767,8 @@ public final class Bremsweg {
                         letzter = nachNext ? maxPos : Math.max(0, b.laenge - minBis);
                     }
                 }
+                Melder einMelder = einfahrMelder(b, nachNext);
+                String einTyp = einMelder == null ? "occupancy" : einMelder.typ();
                 List<Fall> faelle = new ArrayList<>();
                 // Ungünstigster Zug: alle Züge, die laut Erlaubnis in den Block dürfen (Lorenz, 20.12.2026), auch ohne
                 // Halt laut Route – ein durchfahrender Zug muss bei Rot ebenfalls halten (Ludwig, 22.12.2026). Ein
@@ -661,9 +781,10 @@ public final class Bremsweg {
                     ve = Math.min(ve, z.lok().hoechste());
                     Eingabe e = new Eingabe(b.name, nachNext, b.laenge, ein, bremse, stopp, ve,
                             ve < v - 1e-6 ? Tr.tr("Höchstgeschwindigkeit des Zuges") : quelle, vorblock, vb, letzter,
-                            z, z.lok().verzoegerungMs(), z.lok().schritt(), z.lok().reaktionMs(), z.lok().offsetVorn(),
+                            z, z.lok().verzoegerungMs(), z.lok().schritt(), z.lok().reaktion(z.lokVorwaerts()), z.offset(einTyp).cm(),
                             massstab, p == null || p[0] == null ? 0 : Math.max(0, p[0]),
-                            bahnsteig(blockKnoten.get(b.name), nachNext), b.melderListe.size() > 1 ? anfaenge : null);
+                            bahnsteig(blockKnoten.get(b.name), nachNext), b.melderListe.size() > 1 ? anfaenge : null,
+                            b.melderListe.stream().mapToDouble(m -> z.offset(m.typ()).cm()).toArray());
                     faelle.add(rechne(e, z.routenBloecke().contains(b.name)));
                 }
                 if (!faelle.isEmpty()) {
@@ -725,7 +846,7 @@ public final class Bremsweg {
         double bedarfStopp = wegVb + reakVb + e.offset();
         double lm = e.letzterVor(st);
         Double platzLetzter = lm >= 0 ? st - lm : null;
-        boolean letzterZuKurz = platzLetzter != null && bedarfStopp > platzLetzter;
+        boolean letzterZuKurz = platzLetzter != null && wegVb + reakVb + e.offsetBei(lm) > platzLetzter;
         Vorpruefung.Art art = null;
         Grund grund = null;
         if (bedarfStopp * (1 - varianz()) > platz) {
@@ -816,6 +937,34 @@ public final class Bremsweg {
                 c == null || c.isEmpty() ? null : zahl(c, 0));
     }
 
+    /**
+     * Offsets eines Fahrzeugs je Meldertyp, [vorn, hinten] in cm. iTrain lässt den Wert 0 weg. Getrennte Werte für links
+     * und rechts: der größere, weil die Seite des Melders oft fehlt.
+     */
+    private static Map<String, double[]> offsets(XmlNode fahrzeug) {
+        Map<String, double[]> l = new HashMap<>();
+        if (fahrzeug == null) {
+            return l;
+        }
+        XmlNode fb = fahrzeug.findChild("feedback");
+        List<XmlNode> knoten = fb == null ? new ArrayList<>() : new ArrayList<>(fb.getChildren());
+        if (fahrzeug.findChild("offset") != null) {
+            knoten.add(fahrzeug.findChild("offset"));
+        }
+        for (XmlNode o : knoten) {
+            if ("offset".equals(o.getTagName())) {
+                String typ = o.getAttribute("type") == null ? "occupancy" : o.getAttribute("type");
+                l.putIfAbsent(typ, new double[]{seitenwert(o, "front"), seitenwert(o, "rear")});
+            }
+        }
+        return l;
+    }
+
+    private static double seitenwert(XmlNode o, String seite) {
+        return zahl(o.getAttribute(seite), Math.max(zahl(o.getAttribute(seite + "-left"), 0),
+                zahl(o.getAttribute(seite + "-right"), 0)));
+    }
+
     private static Lok lok(XmlNode l) {
         TreeMap<Integer, Double> profil = new TreeMap<>();
         XmlNode sc = l.findChild("speed-control");
@@ -827,8 +976,18 @@ public final class Bremsweg {
                 }
             }
         }
+        TreeMap<Integer, Double> profilRueck = new TreeMap<>();
+        if (sc != null) {
+            for (XmlNode s : sc.getChildren()) {
+                if ("speed".equals(s.getTagName()) && s.getAttribute("step") != null) {
+                    int stufe = (int) zahl(s.getAttribute("step"), 0);
+                    profilRueck.put(stufe, zahl(s.getAttribute("backward"), profil.getOrDefault(stufe, 0.0)));
+                }
+            }
+        }
         if (!profil.isEmpty()) {
             profil.put(0, 0.0);
+            profilRueck.put(0, 0.0);
         }
         XmlNode dec = l.findChild("deceleration");
         Double verz = dec == null ? null : zahl(dec.getAttribute("delay"), 0);
@@ -850,18 +1009,10 @@ public final class Bremsweg {
                 reakRueck *= 1000;
             }
         }
-        // Offset der Rückmeldung (Lok > Rückmeldung): front = Fahrt vorwärts, rear = Fahrt rückwärts
-        double off = 0;
-        double offHinten = 0;
-        XmlNode fb = l.findChild("feedback");
-        XmlNode o = fb == null ? null : fb.findChild("offset");
-        if (o == null) {
-            o = l.findChild("offset");
-        }
-        if (o != null) {
-            off = zahl(o.getAttribute("front"), 0);
-            offHinten = zahl(o.getAttribute("rear"), off);
-        }
+        // Offset der Rückmeldung (Lok > Rückmeldung), hier der für Belegtmelder; alle Typen siehe offsets()
+        double[] o = offsets(l).get("occupancy");
+        double off = o == null ? 0 : o[0];
+        double offHinten = o == null ? 0 : o[1];
         XmlNode sl = l.findChild("speed-limit");
         Double limit = sl == null ? null : zahl(sl.getAttribute("value"), 0);
         // Beschleunigung nur zur Anzeige (geht nicht in die Bremsrechnung ein)
@@ -872,7 +1023,7 @@ public final class Bremsweg {
         }
         int beschSchritt = acc == null ? 1 : (int) Math.max(1, zahl(acc.getAttribute("step"), 1));
         return new Lok(l.getAttribute("name"), profil, verz, schritt, reak, off, offHinten, o != null,
-                limit == null || limit <= 0 ? null : limit, besch, beschSchritt, reakRueck);
+                limit == null || limit <= 0 ? null : limit, besch, beschSchritt, reakRueck, profilRueck);
     }
 
     /**

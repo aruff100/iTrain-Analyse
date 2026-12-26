@@ -15,6 +15,7 @@ import javafx.scene.text.TextAlignment;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -286,7 +287,11 @@ public final class BlockAnzeiger {
         // Rückmelder mit Längen darunter
         double yr = 136;
         int nr = 0;
+        List<double[]> belegtUnten = new ArrayList<>();
         for (Melder m : b.melderListe) {
+            if (m.punkt()) {
+                continue;
+            }
             double a = spiegel ? mx(x0 + m.bis() * mass) : x0 + m.position() * mass;
             double e = Math.max(a + 2, spiegel ? mx(x0 + m.position() * mass) : x0 + m.bis() * mass);
             boolean kurz = b.melderListe.size() > 1 && m.laenge() > 0 && (m.laenge() <= 40 || m.laenge() <= laenge * 0.25);
@@ -300,10 +305,22 @@ public final class BlockAnzeiger {
             g.fillText(m.name(), (a + e) / 2, yr + 14, Math.max(10, e - a - 4));
             g.setFill(schrift);
             g.setFont(Font.font(11));
-            g.fillText(m.laenge() > 0 ? cm(m.laenge()) : "–", (a + e) / 2, yr + 36);
+            String lang = m.laenge() > 0 ? cm(m.laenge()) : "–";
+            g.fillText(lang, (a + e) / 2, yr + 36);
+            double hl = breite(lang, Font.font(11)) / 2;
+            belegtUnten.add(new double[]{(a + e) / 2 - hl, (a + e) / 2 + hl, yr + 36});
             g.setFont(Font.font(9));
-            g.fillText(cm(m.position()), spiegel ? e - 2 : a + 2, yr + 50);
+            double xp = spiegel ? e - 2 : a + 2;
+            g.fillText(cm(m.position()), xp, yr + 50);
+            double hp = breite(cm(m.position()), Font.font(9)) / 2;
+            belegtUnten.add(new double[]{xp - hp, xp + hp, yr + 50});
             nr++;
+        }
+        for (Melder m : b.melderListe) {
+            if (m.punkt()) {
+                double x = spiegel ? mx(x0 + m.position() * mass) : x0 + m.position() * mass;
+                punktMelder(g, m, x, yg - 8, yr + 24, new double[]{yr + 36, yr + 50, yr + 61}, belegtUnten);
+            }
         }
         if (b.melderListe.isEmpty()) {
             g.setFill(schrift);
@@ -354,6 +371,42 @@ public final class BlockAnzeiger {
         g.setLineWidth(1);
     }
 
+    /** Farbe der Punktmelder (Lichtschranke, Reedkontakt, Hallsensor, Taster). */
+    static final Color PUNKT_FARBE = Color.web("#c2185b");
+
+    /**
+     * Punktmelder (Marc, 26.12.2026): iTrain kennt nur seine Position, keine Länge – ein Strich mit Raute statt eines
+     * Balkens. Die Beschriftung steht in der ersten freien der {@code zeilen}.
+     */
+    private static void punktMelder(GraphicsContext g, Melder m, double x, double y0, double y1, double[] zeilen,
+                                    List<double[]> belegt) {
+        Color farbe = Einstellungen.dunkel() ? PUNKT_FARBE.brighter() : PUNKT_FARBE;
+        g.setStroke(farbe);
+        g.setLineWidth(2);
+        g.strokeLine(x, y0, x, y1);
+        g.setLineWidth(1);
+        g.setFill(farbe);
+        g.fillPolygon(new double[]{x - 5, x, x + 5, x}, new double[]{y1, y1 - 5, y1, y1 + 5}, 4);
+        String t = m.name() + " (" + m.typText() + ", " + cm(m.position()) + ")";
+        Font schrift = Font.font(null, FontWeight.BOLD, 10);
+        double w = breite(t, schrift);
+        double xt = Math.max(6, Math.min(BREITE - 6 - w, x - 5));
+        double y = zeilen[zeilen.length - 1];
+        for (double z : zeilen) {
+            if (belegt.stream().noneMatch(r -> r[2] == z && r[0] < xt + w + 6 && r[1] > xt - 6)) {
+                y = z;
+                break;
+            }
+        }
+        belegt.add(new double[]{xt, xt + w, y});
+        g.setFont(schrift);
+        g.setTextAlign(TextAlignment.LEFT);
+        g.fillText(t, xt, y);
+        HINWEISE.add(new Hinweis(x - 6, y0, 12, y1 + 5 - y0, m.name() + ": " + m.typText() + Tr.t(" bei ", " at ")
+                + cm(m.position()) + Tr.t(" ab „Vorherige“. Dieser Meldertyp hat keine Länge, er meldet nur an dieser "
+                + "Stelle.", " from “Previous”. This feedback type has no length, it only reports at this point.")));
+    }
+
     /** Melder als schmaler 3D-Rahmen (erhaben) in der Bremsanzeige. */
     static void melderRahmen(GraphicsContext g, double xa, double xb, double y0, double y1) {
         boolean dunkel = Einstellungen.dunkel();
@@ -388,7 +441,7 @@ public final class BlockAnzeiger {
      * „O“ und „R“ unten mittig zwischen den Strichen, mit Tooltip.
      */
     static void offsetReaktion(GraphicsContext g, java.util.function.DoubleUnaryOperator xAuf, double ein,
-                               double offset, double reakCm, double reakMs, double v, double y0, double y1) {
+                               String herkunft, double offset, double reakCm, double reakMs, double v, double y0, double y1) {
         double xe = xAuf.applyAsDouble(ein);
         double xo = xAuf.applyAsDouble(ein + Math.max(0, offset));
         double xr = xAuf.applyAsDouble(ein + Math.max(0, offset) + Math.max(0, reakCm));
@@ -396,9 +449,9 @@ public final class BlockAnzeiger {
         if (offset > 0.05) {
             double xm = (xe + xo) / 2;
             HINWEISE.add(new Hinweis(Math.min(xm - 6, Math.min(xe, xo)), y0, Math.max(12, Math.abs(xo - xe)), yt + 3 - y0,
-                    Tr.t("Offset ", "Offset ") + cm(offset) + Tr.t(": Abstand vom Puffer bis zur ersten meldenden Achse "
-                    + "(iTrain: Lok > Rückmeldung). Erst so weit hinter dem Melderanfang steht die Zugspitze, wenn der "
-                    + "Melder anspricht.", ": distance from the buffer to the first detected axle (iTrain: loco > "
+                    Tr.t("Offset ", "Offset ") + cm(offset) + herkunft + Tr.t(": Abstand vom Puffer bis zur ersten "
+                    + "Stelle, die der Melder erkennt (iTrain: Lok bzw. Wagen > Rückmeldung). Erst so weit hinter dem Melderanfang steht die Zugspitze, wenn der "
+                    + "Melder anspricht.", ": distance from the buffer to the first point the detector recognises (iTrain: loco or wagon > "
                     + "feedback). The train front is this far past the start of the detector when it responds.")));
         }
         if (reakCm > 0.05) {
@@ -650,11 +703,23 @@ public final class BlockAnzeiger {
         for (Melder m : b.melderListe) {
             double ma = s == 1 ? m.position() : laenge - m.bis();
             double mb = s == 1 ? m.bis() : laenge - m.position();
+            if (m.punkt()) {
+                double xm = xAuf.applyAsDouble(Math.max(0, Math.min(laenge, ma)));
+                g.setStroke(Einstellungen.dunkel() ? PUNKT_FARBE.brighter() : PUNKT_FARBE);
+                g.setLineWidth(2);
+                g.strokeLine(xm, oben - 5, xm, unten + 7);
+                g.setLineWidth(1);
+                continue;
+            }
             melderRahmen(g, xAuf.applyAsDouble(Math.max(0, ma)), xAuf.applyAsDouble(Math.min(laenge, mb)), oben - 5,
                     unten + 7);
         }
         if (fall != null && !nurAusfahrt) {
-            offsetReaktion(g, xAuf, ein, fall.e().offset(), reaktionCm(fall.e()), fall.e().reaktionMs(), fall.e().v(),
+            Melder einM = Bremsweg.einfahrMelder(b, s == 1);
+            // Offset mit vorauslaufenden, nicht erkannten Wagen kann länger als der Block sein: am Blockende abschneiden
+            double lb = laenge;
+            offsetReaktion(g, x -> xAuf.applyAsDouble(Math.max(0, Math.min(lb, x))), ein, einM == null ? "" : "  –  " + fall.e().zug().offset(einM.typ()).text(),
+                    fall.e().offset(), reaktionCm(fall.e()), fall.e().reaktionMs(), fall.e().v(),
                     oben - 8, unten + 10);
         }
         g.setFill(schrift);
@@ -794,7 +859,7 @@ public final class BlockAnzeiger {
         String melder = "";
         double abPrev = s == 1 ? st : laenge - st;
         for (Melder m : b.melderListe) {
-            if (abPrev >= m.position() - 0.01 && abPrev <= m.bis() + 0.01) {
+            if (!m.punkt() && abPrev >= m.position() - 0.01 && abPrev <= m.bis() + 0.01) {
                 melder = "  " + Tr.tr("im Melder {0}", m.name());
                 break;
             }

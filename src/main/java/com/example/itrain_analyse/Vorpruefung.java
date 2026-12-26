@@ -309,7 +309,9 @@ public final class Vorpruefung {
                     bl.add(b.name());
                 }
                 Anlage.Melder m = mi.get(bm.name());
-                if (m != null && m.typ() != null && !m.typ().equals("occupancy")) {
+                if (m != null && m.typ() != null && !m.typ().equals("occupancy")
+                        // Lichtschranke, Reedkontakt und Hallsensor sind im Block vorgesehen (Marc, 26.12.2026)
+                        && !Blockplan.Melder.punktTyp(m.typ())) {
                     falscherTyp.add(bm.name() + " (" + b.name() + ", " + m.typ() + ")");
                 }
             }
@@ -527,7 +529,9 @@ public final class Vorpruefung {
                 boolean ohnePosition = false;
                 for (Anlage.BlockMelder bm : b.melder()) {
                     Anlage.Melder m = mi.get(bm.name());
-                    if (m == null || m.laenge() == null) {
+                    if (m != null && m.laenge() == null && Blockplan.Melder.punktTyp(m.typ())) {
+                        // Punktmelder haben keine Länge
+                    } else if (m == null || m.laenge() == null) {
                         alle = false;
                     } else {
                         summe += m.laenge();
@@ -2827,6 +2831,8 @@ public final class Vorpruefung {
         a.melder.forEach(m -> {
             if (m.laenge() != null) {
                 melderLaenge.put(m.name(), m.laenge());
+            } else if (Blockplan.Melder.punktTyp(m.typ())) {
+                melderLaenge.put(m.name(), 0.0);
             }
         });
         List<List<String>> ohne = new ArrayList<>();

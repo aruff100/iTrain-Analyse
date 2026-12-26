@@ -149,6 +149,35 @@ public final class Blockplan {
         public double bis() {
             return position + laenge;
         }
+
+        /**
+         * Melder mit eigenem Offset an Lok und Wagen, der nur einen Punkt meldet (Lichtschranke, Reedkontakt,
+         * Hallsensor): iTrain kennt dafür nur eine Position, keine Länge (Handbuch S. 115; Marc, 26.12.2026).
+         */
+        public static boolean punktTyp(String typ) {
+            return "light_barrier".equals(typ) || "reed".equals(typ) || "hall".equals(typ);
+        }
+
+        /** Ohne Länge gezeichneter Melder: eine Länge haben in iTrain nur Belegtmelder. */
+        public boolean punkt() {
+            return laenge <= 0 && typ != null && !typ.isBlank() && !"occupancy".equals(typ);
+        }
+
+        /** Typ in der Sprache der Oberfläche. */
+        public String typText() {
+            return typText(typ);
+        }
+
+        public static String typText(String typ) {
+            return switch (typ == null ? "" : typ) {
+                case "light_barrier" -> Tr.t("Lichtschranke", "light barrier");
+                case "reed" -> Tr.t("Reedkontakt", "reed contact");
+                case "hall" -> Tr.t("Hallsensor", "Hall sensor");
+                case "button" -> Tr.t("Taster", "button");
+                case "", "occupancy" -> Tr.t("Belegtmelder", "occupancy detector");
+                default -> typ;
+            };
+        }
     }
 
     public static final class Block {

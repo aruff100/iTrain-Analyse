@@ -3,12 +3,15 @@ package com.example.itrain_analyse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -239,5 +242,66 @@ class BremswegTest {
         }
         assertEquals(f[0].stopp(), f[1].stopp(), 0.01);
         assertTrue(BlockpruefungFenster.stoppGeaendert(f[0], f[1]));
+    }
+
+    private static Bremsweg.Fahrzeug fz(String name, boolean lok, double laenge, boolean rueck, Map<String, double[]> off) {
+        return new Bremsweg.Fahrzeug(name, lok, laenge, off, rueck, false);
+    }
+
+    private static Bremsweg.Zug zug(Bremsweg.Lok lok, List<Bremsweg.Fahrzeug> l, boolean vorwaerts, boolean lokVorwaerts) {
+        return new Bremsweg.Zug("Z", lok, null, java.util.Set.of(), null, false, java.util.Set.of(), null, l, vorwaerts,
+                lokVorwaerts);
+    }
+
+    /** Offset je Meldertyp und Fahrtrichtung, vom vordersten Fahrzeug (Marc, 26.12.2026). */
+    @Test
+    void offsetNachMeldertypUndFahrtrichtung(@TempDir Path dir) throws IOException {
+        Bremsweg.Lok lok = rechne(dir, tcd(200, -5, "brake=\"0.0\"", "6.0.4")).richtungen("H").get(0).schlechtester()
+                .e().zug().lok();
+        List<Bremsweg.Fahrzeug> l = List.of(
+                fz("Lok", true, 20, false, Map.of("occupancy", new double[]{2, 3}, "light_barrier", new double[]{0.5, 0.7})),
+                fz("Wagen", false, 25, false, Map.of("occupancy", new double[]{1, 1.5})),
+                fz("Holzwagen", false, 10, false, Map.of()));
+        Bremsweg.Zug vor = zug(lok, l, true, true);
+        assertEquals(2, vor.offset("occupancy").cm(), 1e-9);
+        assertEquals(0.5, vor.offset("light_barrier").cm(), 1e-9);
+        Bremsweg.Zug rueck = zug(lok, l, false, false);
+        // Rückwärts läuft der nicht erkannte Wagen voraus: seine Länge zählt mit, dann der Wagen hinten
+        assertEquals(11.5, rueck.offset("occupancy").cm(), 1e-9);
+        assertEquals("Wagen", rueck.offset("occupancy").fahrzeug());
+        // Die Lichtschranke unterbricht jedes Fahrzeug, auch ohne eingetragenen Offset
+        assertEquals(0, rueck.offset("light_barrier").cm(), 1e-9);
+        assertFalse(rueck.offset("light_barrier").eingetragen());
+        // Lok im Zug umgekehrt eingestellt: bei Vorwärtsfahrt liegt ihr hinteres Ende vorn
+        assertEquals(3, zug(lok, List.of(fz("Lok", true, 20, true, Map.of("occupancy", new double[]{2, 3}))), true, false)
+                .offset("occupancy").cm(), 1e-9);
+    }
+
+    /** Lichtschranken haben nur eine Position, der Belegtmelder ohne Länge reicht über sie hinweg (Marc, 26.12.2026). */
+    @Test
+    void lichtschrankeOhneLaenge() {
+        Blockplan plan = BlockplanLeser.lies(XmlNode.aus(lesen("""
+                <iTrain version="6.0.6"><control-items>
+                <feedbacks><feedback name="BM" type="occupancy"/>
+                <feedback name="LS" type="light_barrier"/>
+                <feedback name="EM" type="occupancy"><length unit="cm">7.0</length></feedback></feedbacks>
+                <blocks><block name="B" type="station"><length unit="cm">124.0</length>
+                <feedbacks><feedback name="BM" position="0.0"/><feedback name="LS" position="8.0"/>
+                <feedback name="EM" position="117.0"/></feedbacks></block></blocks>
+                </control-items></iTrain>""")));
+        List<Blockplan.Melder> l = plan.bloecke().get("B").melderListe;
+        assertEquals(117, l.get(0).laenge(), 1e-9);
+        assertTrue(l.get(1).punkt());
+        assertEquals(8, l.get(1).bis(), 1e-9);
+        assertFalse(l.get(2).punkt());
+    }
+
+    private static org.w3c.dom.Element lesen(String xml) {
+        try {
+            return javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                    .parse(new java.io.ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))).getDocumentElement();
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 }

@@ -916,9 +916,15 @@ public final class BlockplanAnsicht {
             double s0 = rand + a * lang + 0.5;
             double s1 = Math.max(s0 + 3, rand + e * lang - 0.5);
             boolean kurz = b.melderListe.size() > 1 && m.laenge() > 0 && (m.laenge() <= 40 || m.laenge() <= gesamt * 0.25);
+            // Punktmelder (Lichtschranke usw.) haben nur eine Position: schmaler Strich (Marc, 26.12.2026)
+            boolean punkt = m.punkt() && !nachZahl;
+            if (punkt) {
+                s0 = rand + a * lang - 1;
+                s1 = s0 + 2;
+            }
             Rectangle r = waag ? new Rectangle(x + s0, y + h - dicke - 2, s1 - s0, dicke)
                     : new Rectangle(x + w - dicke - 2, y + s0, dicke, s1 - s0);
-            r.setFill(Color.web(kurz ? MELDER_KURZ : MELDER_LANG[nr % 2]));
+            r.setFill(m.punkt() ? Color.web("#c2185b") : Color.web(kurz ? MELDER_KURZ : MELDER_LANG[nr % 2]));
             r.setStroke(Color.web("#6b7280"));
             r.setStrokeWidth(0.5);
             StringBuilder tip = new StringBuilder(b.name).append("\n").append(Tr.tr("Rückmelder:"))
@@ -927,6 +933,9 @@ public final class BlockplanAnsicht {
                     .append(String.format(Locale.GERMANY, " %.1f cm", m.position()))
                     .append("\n").append(Tr.tr("Länge:"))
                     .append(m.laenge() > 0 ? String.format(Locale.GERMANY, " %.1f cm", m.laenge()) : " –");
+            if (m.punkt()) {
+                tip.append("  (").append(m.typText()).append(')');
+            }
             if (!m.seite().isBlank()) {
                 tip.append("\n").append(Tr.tr("Seite:")).append(' ').append(Tr.tr(switch (m.seite()) {
                     case "left" -> "links";
