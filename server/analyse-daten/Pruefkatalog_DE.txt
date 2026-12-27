@@ -26,74 +26,77 @@ V16 | 2 | HINWEIS | Ungewöhnlich lange Blöcke | S. 115 | F, A
 V17 | 2 | HINWEIS | Melderlängen passen nicht zur Blocklänge | S. 115–116 | F, A
 V18 | 2 | HINWEIS | Melderpositionen | S. 115–116 | F, A
 V19 | 2 | HINWEIS | Nachbarblock existiert nicht | S. 120 | F, A
-V20 | 2 | HINWEIS | Blockverbindung nur in einer Richtung | S. 120 | F, A
-V21 | 2 | HINWEIS | Haltepunkte außerhalb des Blocks | S. 117 | F, A
-V22 | 2 | HINWEIS | Keine Bahnsteige eingetragen | S. 55, S. 121 | F, A
-V23 | 2 | HINWEIS | Bahnsteig in einem Block, der kein Bahnhofsblock ist | S. 121 | F, A
-V24 | 3 | HINWEIS | Trägheitssimulation unter 100 ms | S. 49 | F, A
-V25 | 0 | ANMERKUNG | Hohe Anfahr- und Bremsverzögerung im Decoder | S. 49, S. 118 | F, A
-V26 | 3 | FEHLER | Aktive Loks ohne Rückmeldungs-Offset | S. 49–50 | F, A
-V27 | 3 | HINWEIS | Aktive Loks ohne Adresse | S. 42 | F, A
-V28 | 3 | HINWEIS | Aktive Loks ohne Länge | S. 42 | F, A
-V29 | 3 | HINWEIS | Aktive Loks ohne Geschwindigkeitsprofil | S. 46 | F, A
-V30 | 3 | HINWEIS | Gleiche Decoderadresse bei mehreren aktiven Loks | S. 42 | F, A
-V31 | 3 | FEHLER | Reaktionsverzögerung über 2000 ms | S. 50, S. 118 | F, A
-V32 | 3 | HINWEIS | Reaktionsverzögerung über 1500 ms | S. 50, S. 118 | F, A
-V33 | 0 | ANMERKUNG | Inaktive Loks | S. 42 | F, A
-V34 | 3 | FEHLER | Zug nennt ein Fahrzeug, das es nicht gibt | S. 57 | F, A
-V35 | 3 | HINWEIS | Spurweite von Zug und Fahrzeug verschieden | S. 27, S. 57 | F, A
-V36 | 3 | HINWEIS | Wagen in aktiven Zügen ohne Länge | S. 52 | F, A
-V37 | 1 | FEHLER | Routen nicht durchführbar | S. 155, S. 158 | F, A
-V38 | 4 | HINWEIS | Routen vermutlich nicht durchführbar | S. 155, S. 159, S. 161 | F, A
-V39 | 1 | FEHLER | Route durch Erlaubnis gesperrt | S. 50, S. 54, S. 56, S. 60, S. 159, S. 162 | F, A
-V40 | 0 | ANMERKUNG | Routenauswahl durch Erlaubnis eingeschränkt | S. 50, S. 54, S. 56, S. 60, S. 159, S. 162 | F, A
-V41 | 4 | HINWEIS | Wiederholte Route endet nicht am Anfang | S. 155 | F, A
-V42 | 4 | HINWEIS | Routenblöcke mit verschiedener Spurweite | S. 111 | F, A
-V43 | 4 | HINWEIS | "Kritisch" an Routeneinträgen mit Wartezeit ist wirkungslos | S. 158, S. 119 | F, A
-V44 | 0 | ANMERKUNG | Überflüssige Markierungen in Routen | S. 158, S. 161 | F, A
-V45 | 0 | ANMERKUNG | Booster beim Speichern ausgeschaltet | S. 131, S. 193 | F, A
-V46 | 2 | HINWEIS | Stopp-Position fehlt | S. 117 | F, A
-V47 | 2 | HINWEIS | Stopp-Position hinter dem Grenzzeichen der Gegenrichtung | S. 117 | F, A
-V48 | 3 | HINWEIS | Messstrecke falsch aufgebaut | S. 77 | F, A
-V49 | 4 | HINWEIS | Funktion wird am Routenende durch die Stopp-Aktion des Zuges ausgeschaltet | S. 58–59 | F, A
-V50 | 4 | HINWEIS | „Zufällig“ als einzige Bedingung | S. 168 | F, A
-V51 | 4 | HINWEIS | Aktion ruft sich selbst auf | S. 180 | F, A
-V52 | 0 | ANMERKUNG | Bahnhofsblöcke ohne Bahnsteig | S. 55, S. 121 | F, A
-V53 | 2 | HINWEIS | Polarität „Unbekannt“ bei aktiver RailCom-Korrektur | S. 29, S. 112–113 | F, A
-V54 | 4 | HINWEIS | Stumpfgleis mit „Richtungswechsel verboten“ | S. 112 | F, A
-V55 | 3 | HINWEIS | Funktionen in Aktionen, die kein Fahrzeug des Zuges hat | S. 58 | F, A
-V56 | 2 | HINWEIS | Bremsposition hinter oder auf der Stopp-Position | S. 117 | F, A
-V57 | 1/4 | FEHLER/HINWEIS | Routen mit inaktiven Blöcken | – | F, A
-V58 | 0 | ANMERKUNG | Bahnhofsblöcke in keinem Bahnhof | S. 111, S. 121 | F, A
-V59 | 0 | ANMERKUNG | Blöcke ohne jede Verbindung | S. 120 | F, A
-V60 | 0 | ANMERKUNG | Option "Kurzer Block" ohne NS- oder NMBS-Signale | S. 112 | F, A
-V61 | 0 | ANMERKUNG | Namen mit Leerzeichen am Anfang oder Ende | S. 116 | F, A
-V62 | 4 | FEHLER | Signal im falschen Feld des Blockeditors | S. 118–119 | F, A
-V63 | 0 | ANMERKUNG | Hauptsignal in mehreren Blöcken oder Richtungen | S. 118 | F, A
-V64 | 4 | FEHLER | Link im Gleisbild ohne passendes Gegenstück | – | F, A
-V65 | 3 | HINWEIS/ANMERKUNG | Bremsweg bis zum Halt zu kurz | S. 48–49, S. 116–118, S. 122; Forum (Ludwig, Xander) | F, A
-V66 | 4 | ANMERKUNG | Trägheit reicht für die Einfahrt nicht | S. 48–49, S. 122; Forum (Ludwig) | F, A
-V67 | 2 | HINWEIS | Stopp-Position am Blockende (Durchrutschgefahr) | S. 116–117 | F, A
-V68 | 2 | HINWEIS | Bahnsteig im Gleisbild gezeichnet, aber nicht im Block eingetragen | S. 55, S. 121 | F, A
-V69 | 2 | FEHLER | Stopp-Position am Blockanfang (vermutlich Vorzeichen vertauscht) | S. 117 | F, A
-V70 | 2 | FEHLER | Grenzzeichen auf oder hinter der Stopp-Position | S. 117 | F, A
-V71 | 2 | ANMERKUNG | Durchrutschweg reicht über das Blockende | S. 116–117 | F, A
-V72 | 4 | ANMERKUNG | Halt auf dem letzten Rückmelder zu knapp (ab iTrain 6.0.6) | – | F, A
-V73 | 0 | ANMERKUNG | Bremsweg nicht berechenbar | S. 48–49 | F, A
-V74 | 4 | HINWEIS | Blöcke ohne Richtungspfeil | S. 109 | F, A
-V75 | 4 | HINWEIS | Mehrere Weichen in einer Gruppe | S. 108 | F, A
-V76 | 1 | FEHLER | Gleisfeld in der falschen Blockgruppe | S. 107–108 | F, A
-V77 | 2 | HINWEIS | Lücke in einer Blockgruppe | S. 107–108 | F, A
-V78 | 0 | ANMERKUNG | Gleise ohne Gruppe im Gleisbild | S. 107–108 | F, A
-V79 | 0 | ANMERKUNG | Weiche als gruppiert gespeichert, ohne zugeordnete Gleise | S. 108 | F, A
-V80 | 0 | ANMERKUNG | Rückmeldesymbol direkt neben dem Blocksymbol | S. 107 | F, A
-V81 | 4 | HINWEIS | Bahnhof ohne Blöcke | S. 123–124 | F, A
-V82 | 0 | ANMERKUNG | Bahnhofsrahmen umfasst keinen Block des Bahnhofs | S. 123–124 | F, A
-V83 | 0 | ANMERKUNG | „Freigabe durch Rückmelder“ bei Block ohne Rückmelder hinter der Einfahrt | S. 117–118; Forum (Ludwig) | F, A
-V84 | 0 | ANMERKUNG | Rückmelder mit negativer Position | S. 117 | F, A
-V85 | 2 | FEHLER | Weiche innerhalb eines Blocks | S. 107 | F, A
-V86 | 2 | HINWEIS | Weichenweg endet ohne Block | S. 107; Forum (Xander Berkhout) | F, A
-V87 | 0 | ANMERKUNG | Mehrere Schnittstellen am selben Anschluss | – | F, A
+V20 | 1 | FEHLER | Block mit sich selbst verbunden | S. 107, S. 120–121 | F, A
+V21 | 2 | HINWEIS | Blockverbindung nur in einer Richtung | S. 120 | F, A
+V22 | 2 | HINWEIS | Haltepunkte außerhalb des Blocks | S. 117 | F, A
+V23 | 2 | HINWEIS | Keine Bahnsteige eingetragen | S. 55, S. 121 | F, A
+V24 | 2 | HINWEIS | Bahnsteig in einem Block, der kein Bahnhofsblock ist | S. 121 | F, A
+V25 | 3 | HINWEIS | Trägheitssimulation unter 100 ms | S. 49 | F, A
+V26 | 0 | ANMERKUNG | Hohe Anfahr- und Bremsverzögerung im Decoder | S. 49, S. 118 | F, A
+V27 | 3 | FEHLER | Aktive Loks ohne Rückmeldungs-Offset | S. 49–50 | F, A
+V28 | 3 | HINWEIS | Aktive Loks ohne Adresse | S. 42 | F, A
+V29 | 3 | HINWEIS | Aktive Loks ohne Länge | S. 42 | F, A
+V30 | 3 | HINWEIS | Aktive Loks ohne Geschwindigkeitsprofil | S. 46 | F, A
+V31 | 3 | HINWEIS | Gleiche Decoderadresse bei mehreren aktiven Loks | S. 42 | F, A
+V32 | 3 | FEHLER | Reaktionsverzögerung über 2000 ms | S. 50, S. 118 | F, A
+V33 | 3 | HINWEIS | Reaktionsverzögerung über 1500 ms | S. 50, S. 118 | F, A
+V34 | 0 | ANMERKUNG | Inaktive Loks | S. 42 | F, A
+V35 | 3 | FEHLER | Zug nennt ein Fahrzeug, das es nicht gibt | S. 57 | F, A
+V36 | 3 | HINWEIS | Spurweite von Zug und Fahrzeug verschieden | S. 27, S. 57 | F, A
+V37 | 3 | HINWEIS | Wagen in aktiven Zügen ohne Länge | S. 52 | F, A
+V38 | 1 | FEHLER | Routen nicht durchführbar | S. 155, S. 158 | F, A
+V39 | 4 | HINWEIS | Routen vermutlich nicht durchführbar | S. 155, S. 159, S. 161 | F, A
+V40 | 1 | FEHLER | Route durch Erlaubnis gesperrt | S. 50, S. 54, S. 56, S. 60, S. 159, S. 162 | F, A
+V41 | 0 | ANMERKUNG | Routenauswahl durch Erlaubnis eingeschränkt | S. 50, S. 54, S. 56, S. 60, S. 159, S. 162 | F, A
+V42 | 4 | HINWEIS | Wiederholte Route endet nicht am Anfang | S. 155 | F, A
+V43 | 4 | HINWEIS | Routenblöcke mit verschiedener Spurweite | S. 111 | F, A
+V44 | 4 | HINWEIS | "Kritisch" an Routeneinträgen mit Wartezeit ist wirkungslos | S. 158, S. 119 | F, A
+V45 | 0 | ANMERKUNG | Überflüssige Markierungen in Routen | S. 158, S. 161 | F, A
+V46 | 0 | ANMERKUNG | Booster beim Speichern ausgeschaltet | S. 131, S. 193 | F, A
+V47 | 2 | HINWEIS | Stopp-Position fehlt | S. 117 | F, A
+V48 | 2 | HINWEIS | Stopp-Position hinter dem Grenzzeichen der Gegenrichtung | S. 117 | F, A
+V49 | 3 | HINWEIS | Messstrecke falsch aufgebaut | S. 77 | F, A
+V50 | 4 | HINWEIS | Funktion wird am Routenende durch die Stopp-Aktion des Zuges ausgeschaltet | S. 58–59 | F, A
+V51 | 4 | HINWEIS | „Zufällig“ als einzige Bedingung | S. 168 | F, A
+V52 | 4 | HINWEIS | Aktion ruft sich selbst auf | S. 180 | F, A
+V53 | 0 | ANMERKUNG | Bahnhofsblöcke ohne Bahnsteig | S. 55, S. 121 | F, A
+V54 | 2 | HINWEIS | Polarität „Unbekannt“ bei aktiver RailCom-Korrektur | S. 29, S. 112–113 | F, A
+V55 | 4 | HINWEIS | Stumpfgleis mit „Richtungswechsel verboten“ | S. 112 | F, A
+V56 | 3 | HINWEIS | Funktionen in Aktionen, die kein Fahrzeug des Zuges hat | S. 58 | F, A
+V57 | 2 | HINWEIS | Bremsposition hinter oder auf der Stopp-Position | S. 117 | F, A
+V58 | 1/4 | FEHLER/HINWEIS | Routen mit inaktiven Blöcken | – | F, A
+V59 | 0 | ANMERKUNG | Bahnhofsblöcke in keinem Bahnhof | S. 111, S. 121 | F, A
+V60 | 0 | ANMERKUNG | Blöcke ohne jede Verbindung | S. 120 | F, A
+V61 | 0 | ANMERKUNG | Option "Kurzer Block" ohne NS- oder NMBS-Signale | S. 112 | F, A
+V62 | 0 | ANMERKUNG | Namen mit Leerzeichen am Anfang oder Ende | S. 116 | F, A
+V63 | 4 | FEHLER | Signal im falschen Feld des Blockeditors | S. 118–119 | F, A
+V64 | 0 | ANMERKUNG | Hauptsignal in mehreren Blöcken oder Richtungen | S. 118 | F, A
+V65 | 4 | FEHLER | Link im Gleisbild ohne passendes Gegenstück | – | F, A
+V66 | 3 | HINWEIS/ANMERKUNG | Bremsweg bis zum Halt zu kurz | S. 48–49, S. 116–118, S. 122; Forum (Ludwig, Xander) | F, A
+V67 | 4 | ANMERKUNG | Trägheit reicht für die Einfahrt nicht | S. 48–49, S. 122; Forum (Ludwig) | F, A
+V68 | 2 | HINWEIS | Stopp-Position am Blockende (Durchrutschgefahr) | S. 116–117 | F, A
+V69 | 2 | HINWEIS | Bahnsteig im Gleisbild gezeichnet, aber nicht im Block eingetragen | S. 55, S. 121 | F, A
+V70 | 2 | FEHLER | Stopp-Position am Blockanfang (vermutlich Vorzeichen vertauscht) | S. 117 | F, A
+V71 | 2 | FEHLER | Grenzzeichen auf oder hinter der Stopp-Position | S. 117 | F, A
+V72 | 2 | ANMERKUNG | Durchrutschweg reicht über das Blockende | S. 116–117 | F, A
+V73 | 4 | ANMERKUNG | Halt auf dem letzten Rückmelder zu knapp (ab iTrain 6.0.6) | – | F, A
+V74 | 0 | ANMERKUNG | Bremsweg nicht berechenbar | S. 48–49 | F, A
+V75 | 1 | FEHLER | Weichen ohne Namen im Gleisbild | S. 116, S. 187; Forum (Freddy) | F, A
+V76 | 2 | HINWEIS | Weiche ohne Namen in der Blockverbindung | S. 116, S. 120–121 | F, A
+V77 | 4 | HINWEIS | Blöcke ohne Richtungspfeil | S. 109 | F, A
+V78 | 4 | HINWEIS | Mehrere Weichen in einer Gruppe | S. 108 | F, A
+V79 | 1 | FEHLER | Gleisfeld in der falschen Blockgruppe | S. 107–108 | F, A
+V80 | 2 | HINWEIS | Lücke in einer Blockgruppe | S. 107–108 | F, A
+V81 | 0 | ANMERKUNG | Gleise ohne Gruppe im Gleisbild | S. 107–108 | F, A
+V82 | 0 | ANMERKUNG | Weiche als gruppiert gespeichert, ohne zugeordnete Gleise | S. 108 | F, A
+V83 | 0 | ANMERKUNG | Rückmeldesymbol direkt neben dem Blocksymbol | S. 107 | F, A
+V84 | 4 | HINWEIS | Bahnhof ohne Blöcke | S. 123–124 | F, A
+V85 | 0 | ANMERKUNG | Bahnhofsrahmen umfasst keinen Block des Bahnhofs | S. 123–124 | F, A
+V86 | 0 | ANMERKUNG | „Freigabe durch Rückmelder“ bei Block ohne Rückmelder hinter der Einfahrt | S. 117–118; Forum (Ludwig) | F, A
+V87 | 0 | ANMERKUNG | Rückmelder mit negativer Position | S. 117 | F, A
+V88 | 2 | FEHLER | Weiche innerhalb eines Blocks | S. 107 | F, A
+V89 | 2 | HINWEIS | Weichenweg endet ohne Block | S. 107; Forum (Xander Berkhout) | F, A
+V90 | 0 | ANMERKUNG | Mehrere Schnittstellen am selben Anschluss | – | F, A
 D01 | – | DIAGNOSE | Rückmelder in Block und Weiche zugleich | – | A
 D02 | – | DIAGNOSE | Signal in mehreren Blöcken | – | A
 D03 | – | DIAGNOSE | Rückmelder in mehreren Blöcken | – | A

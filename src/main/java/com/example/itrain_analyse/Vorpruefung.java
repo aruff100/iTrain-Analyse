@@ -496,6 +496,7 @@ public final class Vorpruefung {
         List<List<String>> summen = new ArrayList<>();
         List<String> positionen = new ArrayList<>();
         List<List<String>> einseitig = new ArrayList<>();
+        List<List<String>> selbst = new ArrayList<>();
         List<String> unbekannt = new ArrayList<>();
         List<String> haltepunkte = new ArrayList<>();
         List<String> bahnsteigTyp = new ArrayList<>();
@@ -562,6 +563,16 @@ public final class Vorpruefung {
                     Anlage.Block nb = a.bloecke.get(n.block());
                     if (nb == null) {
                         unbekannt.add(b.name() + " (" + r.seite() + ") → " + n.block());
+                        continue;
+                    }
+                    if (n.block().equals(b.name())) {
+                        // Nur ein Oval aus einem einzigen Block ist an beiden Enden mit sich selbst verbunden
+                        boolean oval = n.seite() != null && !n.seite().equals(r.seite())
+                                && List.of(b.prev(), b.next()).stream().allMatch(x -> x.nachbarn().stream()
+                                        .anyMatch(y -> y.block().equals(b.name())));
+                        if (!oval) {
+                            selbst.add(List.of(b.name(), seite(r.seite())));
+                        }
                         continue;
                     }
                     boolean zurueck = false;
@@ -642,6 +653,20 @@ public final class Vorpruefung {
                     t("Diese Blockverbindungen nennen einen Block, den es nicht gibt: ",
                             "These block connections name a block that does not exist: ") + liste(unbekannt) + ".",
                     "S. 120", false, null);
+        }
+        if (!selbst.isEmpty()) {
+            befund(1, Art.FEHLER, t("Block mit sich selbst verbunden", "Block connected to itself"),
+                    t("Diese Blöcke nennen auf einer Seite sich selbst als Nachbarblock. Züge finden über diese Seite "
+                            + "keinen Weg weiter. Meist besteht der Block im Gleisbild aus mehreren Teilen, und ein "
+                            + "Gleisstück dazwischen gehört nicht zur Blockgruppe. Handlung: Im Gleisbildeditor das "
+                            + "Blocksymbol auswählen, dann die fehlenden Gleisstücke auswählen und „G“ drücken. Danach "
+                            + "„Automatisches Ausfüllen“ und „Verknüpfen“.",
+                            "These blocks name themselves as the neighbouring block on one side. Trains find no way on "
+                                    + "over this side. Usually the block consists of several parts in the track plan "
+                                    + "and a track between them does not belong to the block group. Action: in the "
+                                    + "track plan editor select the block symbol, then the missing tracks and press "
+                                    + "“G”. Then use “Automatic fill” and “Connect”."), "S. 107, S. 120–121", false,
+                    new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction")), selbst));
         }
         if (!einseitig.isEmpty()) {
             befund(2, Art.HINWEIS, t("Blockverbindung nur in einer Richtung", "Block connection in one direction only"),
@@ -2622,10 +2647,61 @@ public final class Vorpruefung {
     // --- Hilfen ---------------------------------------------------------------------------------------------------
 
     /**
+     * Weichen und Kreuzungen ohne Namen (Forum p=286424, Freddy: Züge bleiben vor solchen Weichen stehen). Zwei
+     * Fälle: Das Symbol hat kein Objekt, oder die Weiche hat inzwischen einen Namen und nur die Blockverbindung ist
+     * veraltet. Die Diagnose von iTrain prüft das Gleisbild nicht (S. 187).
+     */
+    private void weichenOhneNamen() {
+        List<List<String>> wege = new ArrayList<>();
+        for (String[] w : a.verbindungOhneWeichenname) {
+            wege.add(List.of(w[0], seite(w[1]), w[2]));
+        }
+        Tabelle tabelle = wege.isEmpty() ? null : new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction"),
+                t("Weg zu Block", "path to block")), wege);
+        if (!a.weichenOhneNamen.isEmpty()) {
+            List<String> orte = new ArrayList<>();
+            for (String[] w : a.weichenOhneNamen) {
+                orte.add((w[3].startsWith("cross") ? t("Kreuzung", "crossing") : t("Weiche", "turnout")) + t(" in „", " in “")
+                        + w[0] + t("“, Spalte ", "”, column ") + w[1] + t(", Zeile ", ", row ") + w[2]);
+            }
+            befund(1, Art.FEHLER, t("Weichen ohne Namen im Gleisbild", "Turnouts without a name in the track plan"),
+                    t("Diesen Weichen- und Kreuzungssymbolen ist kein Objekt zugeordnet: " + String.join("; ", orte)
+                            + ". Laut Handbuch müssen alle Weichen einen Namen haben, damit das automatische Ausfüllen "
+                            + "richtige Ergebnisse liefert. Vermutlich bleiben Züge vor diesen Weichen stehen."
+                            + (wege.isEmpty() ? "" : " Die Tabelle zeigt die Blockverbindungen, die über eine Weiche "
+                            + "ohne Namen führen.")
+                            + " Die Diagnose von iTrain meldet das nicht, sie prüft das Gleisbild nicht. Handlung: Im "
+                            + "Gleisbildeditor jedes Symbol doppelklicken und ein Objekt mit Namen anlegen, auch bei "
+                            + "Weichen ohne Antrieb. Danach „Verknüpfen“.",
+                            "No object is assigned to these turnout and crossing symbols: " + String.join("; ", orte)
+                                    + ". According to the manual all turnouts need a name so that the automatic fill "
+                                    + "gives correct results. Trains presumably stop before these turnouts."
+                                    + (wege.isEmpty() ? "" : " The table shows the block connections that lead over a "
+                                    + "turnout without a name.")
+                                    + " The iTrain diagnosis does not report this, it does not check the track plan. "
+                                    + "Action: in the track plan editor double-click each symbol and create an object "
+                                    + "with a name, also for turnouts without a drive. Then use “Connect”."),
+                    "S. 116, S. 187; Forum (Freddy)", true, tabelle);
+        } else if (!wege.isEmpty()) {
+            befund(2, Art.HINWEIS, t("Weiche ohne Namen in der Blockverbindung",
+                            "Turnout without a name in the block connection"),
+                    t("Diese Blockverbindungen führen über eine Weiche ohne Namen, obwohl im Gleisbild alle Weichen "
+                            + "einen Namen haben. Vermutlich bekam die Weiche ihren Namen erst nach dem letzten "
+                            + "„Verknüpfen“. Handlung: im Gleisbildeditor „Verknüpfen“ und danach in den "
+                            + "Blockeigenschaften den Verbindungsbaum prüfen.",
+                            "These block connections lead over a turnout without a name although all turnouts in the "
+                                    + "track plan have one. The turnout presumably got its name after the last "
+                                    + "“Connect”. Action: use “Connect” in the track plan editor, then check the "
+                                    + "connection tree in the block properties."), "S. 116, S. 120–121", true, tabelle);
+        }
+    }
+
+    /**
      * Gleisbild (Forum 06.12.2026, t=30682): Pfeil je Block (S. 109), Gleise ohne Gruppe und mehrere Weichen in einer
      * Gruppe (S. 108). Die Lage im Raster (welche Seite der Weiche, Gleise zwischen zwei Weichen) wird nicht geprüft.
      */
     void pruefungGleisbild() {
+        weichenOhneNamen();
         if (!a.gleisbildVorhanden) {
             return;
         }

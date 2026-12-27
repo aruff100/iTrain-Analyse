@@ -163,4 +163,54 @@ class GleisbildTest {
         assertEquals("TT", s.get(0).name());
         assertEquals(1, s.get(0).enden().size());
     }
+
+    /** Forum p=286424 (Freddy): Weichen ohne Objekt, veraltete Verbindung, Block mit sich selbst verbunden. */
+    private static Vorpruefung.Ergebnis verbindungen(Path dir, String track, String weiche, String bNext)
+            throws IOException {
+        String x = "<train-control version=\"6.0.5\"><control-items><blocks>"
+                + "<block name=\"A\"><length unit=\"cm\">100</length><prev/><next><side-block>" + weiche
+                + "<block name=\"B\" side=\"prev\"/></turnout></side-block></next></block>"
+                + "<block name=\"B\"><length unit=\"cm\">100</length><prev><side-block>" + weiche
+                + "<block name=\"A\" side=\"next\"/></turnout></side-block></prev><next>" + bNext + "</next></block>"
+                + "</blocks></control-items><switchboards><switchboard title=\"Haupt\"><track>" + track
+                + "</track></switchboard></switchboards></train-control>";
+        Path f = dir.resolve("t.tcd");
+        java.nio.file.Files.writeString(f, x);
+        return Vorpruefung.pruefe(Anlage.lies(f), true, false, false);
+    }
+
+    private static Vorpruefung.Befund titel(Vorpruefung.Ergebnis e, String t) {
+        return e.befunde().stream().filter(b -> b.titel().equals(t)).findFirst().orElse(null);
+    }
+
+    @Test
+    void weicheOhneNamen(@org.junit.jupiter.api.io.TempDir Path dir) throws IOException {
+        String grid = "<grid gridX=\"5\" gridY=\"2\"/><turnout-item direction=\"E\" type=\"left\"";
+        Vorpruefung.Befund b = titel(verbindungen(dir, grid + "/>", "<turnout>", ""),
+                "Weichen ohne Namen im Gleisbild");
+        assertEquals(Vorpruefung.Art.FEHLER, b.art());
+        assertTrue(b.text().contains("Spalte 5, Zeile 2"));
+        assertEquals(java.util.List.of("A", "Nächste", "B"), b.tabelle().zeilen().get(0));
+        String mitName = grid + "><turnout name=\"W1\"/></turnout-item>";
+        Vorpruefung.Ergebnis veraltet = verbindungen(dir, mitName, "<turnout>", "");
+        assertTrue(!hat(veraltet, "Weichen ohne Namen im Gleisbild"));
+        assertTrue(hat(veraltet, "Weiche ohne Namen in der Blockverbindung"));
+        Vorpruefung.Ergebnis gut = verbindungen(dir, mitName, "<turnout name=\"W1\">", "");
+        assertTrue(!hat(gut, "Weiche ohne Namen in der Blockverbindung"));
+        assertTrue(!hat(gut, "Block mit sich selbst verbunden"));
+    }
+
+    @Test
+    void blockMitSichSelbstVerbunden(@org.junit.jupiter.api.io.TempDir Path dir) throws IOException {
+        Vorpruefung.Befund b = titel(verbindungen(dir, "", "<turnout name=\"W1\">",
+                "<side-block name=\"B\" side=\"prev\"/>"), "Block mit sich selbst verbunden");
+        assertEquals(java.util.List.of(java.util.List.of("B", "Nächste")), b.tabelle().zeilen());
+        // Oval aus einem einzigen Block: an beiden Enden mit sich selbst verbunden, kein Befund
+        String oval = "<train-control version=\"6.0.5\"><control-items><blocks><block name=\"A\">"
+                + "<prev><side-block name=\"A\" side=\"next\"/></prev><next><side-block name=\"A\" side=\"prev\"/>"
+                + "</next></block></blocks></control-items></train-control>";
+        Path f = dir.resolve("oval.tcd");
+        java.nio.file.Files.writeString(f, oval);
+        assertTrue(!hat(Vorpruefung.pruefe(Anlage.lies(f), true, false, false), "Block mit sich selbst verbunden"));
+    }
 }

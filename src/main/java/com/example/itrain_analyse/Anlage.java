@@ -231,6 +231,13 @@ public final class Anlage {
     public final Set<String> zubehoerMelder = new LinkedHashSet<>();
     /** Blockseiten, deren Weichenweg an einer Weiche ohne folgenden Block endet: [Block, Seite, Weiche]. */
     public final List<String[]> weichenwegOhneBlock = new ArrayList<>();
+    /**
+     * Weichen- und Kreuzungssymbole im Gleisbild, denen kein Objekt zugeordnet ist (Forum p=286424, Freddy):
+     * {Gleisbild, x, y, Typ des Elements}.
+     */
+    public final List<String[]> weichenOhneNamen = new ArrayList<>();
+    /** Blockverbindungen über eine Weiche ohne Namen: {Block, Seite, Nachbarblock}. */
+    public final List<String[]> verbindungOhneWeichenname = new ArrayList<>();
     /** Anschluss (serieller Port oder Host:Port) -> Schnittstellen, die ihn nutzen. */
     public final Map<String, List<String>> schnittstellenJeAnschluss = new LinkedHashMap<>();
     /** Gleiselemente ohne Gruppe (weder Block noch Weiche) je Gleisbild: Titel -> Anzahl Felder (Handbuch S. 108). */
@@ -319,6 +326,11 @@ public final class Anlage {
                 if (sd == null) {
                     continue;
                 }
+                Set<String> ueber = new LinkedHashSet<>();
+                for (Element sb : kinder(sd, "side-block")) {
+                    sammleOhneWeichenname(sb, false, ueber);
+                }
+                ueber.forEach(n -> verbindungOhneWeichenname.add(new String[]{b.name(), seite, n}));
                 NodeList tl = sd.getElementsByTagName("turnout");
                 for (int j = 0; j < tl.getLength(); j++) {
                     Element t = (Element) tl.item(j);
@@ -666,7 +678,14 @@ public final class Anlage {
                     frei += groesse(k);
                     r.freieFelder.addAll(r.lege(k, null));
                 } else {
-                    r.lege(k, null);
+                    List<int[]> felder = r.lege(k, null);
+                    Element w = tag.equals("turnout-item") ? kind(k, "turnout") : null;
+                    if (tag.equals("turnout-item") && (w == null || w.getAttribute("name").isBlank())
+                            && !felder.isEmpty()) {
+                        weichenOhneNamen.add(new String[]{r.titel == null ? "?" : r.titel,
+                                String.valueOf(felder.get(0)[0]), String.valueOf(felder.get(0)[1]),
+                                k.getAttribute("type")});
+                    }
                 }
             }
             if (frei > 0) {
@@ -1158,6 +1177,20 @@ public final class Anlage {
         return new Richtung(seite, p == null ? null : dezimal(p.getAttribute("clearance")),
                 p == null ? null : dezimal(p.getAttribute("brake")), p == null ? null : dezimal(p.getAttribute("stop")),
                 bs, "true".equals(e.getAttribute("critical")), nb, sig, "true".equals(e.getAttribute("nostop")));
+    }
+
+    /** Nachbarblöcke, deren Weg über eine Weiche ohne Namen führt (Forum p=286424, Freddy). */
+    private static void sammleOhneWeichenname(Element e, boolean ohneName, Set<String> ziel) {
+        for (Element k : kinder(e, null)) {
+            if (k.getTagName().equals("block")) {
+                if (ohneName && !k.getAttribute("name").isEmpty()) {
+                    ziel.add(k.getAttribute("name"));
+                }
+            } else {
+                sammleOhneWeichenname(k, ohneName
+                        || k.getTagName().equals("turnout") && k.getAttribute("name").isBlank(), ziel);
+            }
+        }
     }
 
     /** Alle Blöcke in verschachtelten Weichen und Drehscheiben unter einem side-block. */
