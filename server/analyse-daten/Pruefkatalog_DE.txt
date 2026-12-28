@@ -90,21 +90,26 @@ V80 | 2 | HINWEIS | Rückmelder in Block und Weiche zugleich | S. 107, S. 115 | 
 V81 | 0 | ANMERKUNG | Rückmelder ohne Länge | S. 93 | F, A
 V82 | 0 | ANMERKUNG | Weichen ohne Länge | S. 100–101 | F, A
 V83 | 0 | ANMERKUNG | Belegtmelder ohne Zuordnung | S. 115 | F, A
-V84 | 0 | ANMERKUNG | Booster ohne Blöcke | S. 130 | F, A
-V85 | 4 | HINWEIS | Blöcke ohne Richtungspfeil | S. 109 | F, A
-V86 | 4 | HINWEIS | Mehrere Weichen in einer Gruppe | S. 108 | F, A
-V87 | 1 | FEHLER | Gleisfeld in der falschen Blockgruppe | S. 107–108 | F, A
-V88 | 2 | HINWEIS | Lücke in einer Blockgruppe | S. 107–108 | F, A
-V89 | 0 | ANMERKUNG | Gleise ohne Gruppe im Gleisbild | S. 107–108 | F, A
-V90 | 0 | ANMERKUNG | Weiche als gruppiert gespeichert, ohne zugeordnete Gleise | S. 108 | F, A
-V91 | 0 | ANMERKUNG | Rückmeldesymbol direkt neben dem Blocksymbol | S. 107 | F, A
-V92 | 4 | HINWEIS | Bahnhof ohne Blöcke | S. 123–124 | F, A
-V93 | 0 | ANMERKUNG | Bahnhofsrahmen umfasst keinen Block des Bahnhofs | S. 123–124 | F, A
-V94 | 0 | ANMERKUNG | „Freigabe durch Rückmelder“ bei Block ohne Rückmelder hinter der Einfahrt | S. 117–118; Forum (Ludwig) | F, A
-V95 | 0 | ANMERKUNG | Rückmelder mit negativer Position | S. 117 | F, A
-V96 | 2 | FEHLER | Weiche innerhalb eines Blocks | S. 107 | F, A
-V97 | 2 | HINWEIS | Weichenweg endet ohne Block | S. 107; Forum (Xander Berkhout) | F, A
-V98 | 0 | ANMERKUNG | Mehrere Schnittstellen am selben Anschluss | – | F, A
+V84 | 0 | ANMERKUNG | Signale ohne Zuordnung | S. 118 | F, A
+V85 | 4 | HINWEIS | Route wartet im letzten Element nicht immer | S. 156 | F, A
+V86 | 0 | ANMERKUNG | Route mit Wartezeit im ersten Element | S. 156 | F, A
+V87 | 4 | HINWEIS | Aktion kennt keinen Zug | S. 172, S. 177, S. 179 | F, A
+V88 | 0 | ANMERKUNG | Booster ohne Blöcke | S. 130 | F, A
+V89 | 2 | HINWEIS | Gleisbildelemente übereinander | S. 91 | F, A
+V90 | 4 | HINWEIS | Blöcke ohne Richtungspfeil | S. 109 | F, A
+V91 | 4 | HINWEIS | Mehrere Weichen in einer Gruppe | S. 108 | F, A
+V92 | 1 | FEHLER | Gleisfeld in der falschen Blockgruppe | S. 107–108 | F, A
+V93 | 2 | HINWEIS | Lücke in einer Blockgruppe | S. 107–108 | F, A
+V94 | 0 | ANMERKUNG | Gleise ohne Gruppe im Gleisbild | S. 107–108 | F, A
+V95 | 0 | ANMERKUNG | Weiche als gruppiert gespeichert, ohne zugeordnete Gleise | S. 108 | F, A
+V96 | 0 | ANMERKUNG | Rückmeldesymbol direkt neben dem Blocksymbol | S. 107 | F, A
+V97 | 4 | HINWEIS | Bahnhof ohne Blöcke | S. 123–124 | F, A
+V98 | 0 | ANMERKUNG | Bahnhofsrahmen umfasst keinen Block des Bahnhofs | S. 123–124 | F, A
+V99 | 0 | ANMERKUNG | „Freigabe durch Rückmelder“ bei Block ohne Rückmelder hinter der Einfahrt | S. 117–118; Forum (Ludwig) | F, A
+V100 | 0 | ANMERKUNG | Rückmelder mit negativer Position | S. 117 | F, A
+V101 | 2 | FEHLER | Weiche innerhalb eines Blocks | S. 107 | F, A
+V102 | 2 | HINWEIS | Weichenweg endet ohne Block | S. 107; Forum (Xander Berkhout) | F, A
+V103 | 0 | ANMERKUNG | Mehrere Schnittstellen am selben Anschluss | – | F, A
 D01 | – | DIAGNOSE | Rückmelder in Block und Weiche zugleich | – | A
 D02 | – | DIAGNOSE | Signal in mehreren Blöcken | – | A
 D03 | – | DIAGNOSE | Rückmelder in mehreren Blöcken | – | A

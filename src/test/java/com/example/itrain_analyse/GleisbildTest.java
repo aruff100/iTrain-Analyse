@@ -260,4 +260,48 @@ class GleisbildTest {
         assertTrue(n >= 90, "nur " + n + " Prüfungen gefunden");
         assertEquals(java.util.List.of(), fehlt);
     }
+
+    /** Zwei gerade Elemente derselben Richtung im selben Feld; quer dazu ist es eine Brücke (Handbuch S. 91). */
+    @Test
+    void elementeUebereinander(@org.junit.jupiter.api.io.TempDir Path dir) throws IOException {
+        String unten = "<grid gridX=\"3\" gridY=\"4\"/><straight-item direction=\"E\" size=\"3\"/>"
+                + "<grid gridX=\"4\" gridY=\"4\"/>";
+        Vorpruefung.Befund b = titel(verbindungen(dir, unten + "<feedback-item direction=\"W\" layer=\"1\">"
+                + "<feedback name=\"R\"/></feedback-item>", "<turnout name=\"W1\">", ""),
+                "Gleisbildelemente übereinander");
+        assertEquals(java.util.List.of(java.util.List.of("Haupt", "5 / 5", "Rückmelder", "Gleisstück")),
+                b.tabelle().zeilen());
+        assertTrue(!hat(verbindungen(dir, unten + "<straight-item direction=\"N\" layer=\"1\"/>",
+                "<turnout name=\"W1\">", ""), "Gleisbildelemente übereinander"));
+    }
+
+    @Test
+    void routenWartenUndAktionOhneZug(@org.junit.jupiter.api.io.TempDir Path dir) throws IOException {
+        String warten = "<block name=\"A\"><wait duration=\"5\" unit=\"s\"/></block>";
+        String halb = "<block name=\"A\"><wait duration=\"5\" unit=\"s\" chance=\"50\"/></block>";
+        String ohne = "<block name=\"A\"/>";
+        String melder = "<condition><feedback name=\"R\" change=\"on\"/></condition>";
+        String x = "<train-control version=\"6.0.5\"><control-items><accessories><signal name=\"S1\"/>"
+                + "<signal name=\"S2\"/></accessories><blocks><block name=\"A\"><prev/><next>"
+                + "<signal name=\"S1\"/></next></block></blocks><train-routes>"
+                + "<route name=\"gut\"><items>" + ohne + warten + "</items></route>"
+                + "<route name=\"halb\"><items>" + ohne + halb + "</items></route>"
+                + "<route name=\"kein\"><items>" + warten + ohne + "</items></route></train-routes><actions>"
+                + "<action name=\"leer\">" + melder + "<items><train-shunt action=\"stop\"/></items></action>"
+                + "<action name=\"gesetzt\">" + melder + "<items><block-actual><block name=\"A\"/></block-actual>"
+                + "<train-shunt action=\"stop\"/></items></action>"
+                + "<action name=\"genannt\">" + melder + "<items><train-shunt action=\"stop\"><train name=\"Z\"/>"
+                + "</train-shunt></items></action><action name=\"block\"><condition><and><block name=\"A\" "
+                + "change=\"wait\"/><feedback name=\"R\"/></and></condition><items><train-shunt action=\"stop\"/>"
+                + "</items></action></actions></control-items></train-control>";
+        Path f = dir.resolve("r.tcd");
+        java.nio.file.Files.writeString(f, x);
+        Anlage a = Anlage.lies(f);
+        assertEquals(java.util.List.of("halb", "kein"), a.routenOhneWartenAmEnde);
+        assertEquals(java.util.List.of("kein"), a.routenWartenAmAnfang);
+        assertEquals(java.util.List.of("leer"), a.aktionenOhneZug.stream().map(z -> z[0]).toList());
+        Vorpruefung.Ergebnis e = Vorpruefung.pruefe(a, true, false, false);
+        assertTrue(titel(e, "Signale ohne Zuordnung").text().endsWith("S2."));
+        assertTrue(hat(e, "Aktion kennt keinen Zug"));
+    }
 }

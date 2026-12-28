@@ -1827,7 +1827,7 @@ public final class Vorpruefung {
                     }
                     Rolle ro = rolle(typ.get(name));
                     if (ro == null) {
-                        if (typ.containsKey(name)) {
+                        if (typ.get(name) != null) {
                             ungeprueft.add(typ.get(name));
                         }
                         continue;
@@ -2823,6 +2823,55 @@ public final class Vorpruefung {
                                     + "only used in actions, that is correct: ") + liste(frei) + ".", "S. 115", false,
                     null);
         }
+        Set<String> imBlockfeld = new HashSet<>();
+        a.bloecke.values().forEach(b -> List.of(b.prev(), b.next()).forEach(r -> r.signale()
+                .forEach(s -> imBlockfeld.add(s.substring(s.indexOf(':') + 1)))));
+        List<String> freieSignale = a.zubehoer.stream().filter(z -> z.art().endsWith("signal")
+                && !imBlockfeld.contains(z.name())).map(Anlage.Zubehoer::name).toList();
+        if (!freieSignale.isEmpty()) {
+            befund(0, Art.ANMERKUNG, t("Signale ohne Zuordnung", "Signals without assignment"),
+                    t("Diese Signale stehen in keinem Block. iTrain stellt sie deshalb im Automatikbetrieb nicht. Sind "
+                            + "es Signale an der Strecke, im Blockeditor des Blocks eintragen, vor dessen Ende sie "
+                            + "stehen. Werden sie nur von Aktionen geschaltet oder dienen sie als Ausgang, ist das "
+                            + "richtig: ",
+                            "These signals are in no block, so iTrain does not set them in automatic operation. If "
+                                    + "they are signals on the line, enter them in the block editor of the block at "
+                                    + "whose end they stand. If they are only switched by actions or serve as an "
+                                    + "output, that is correct: ") + liste(freieSignale) + ".", "S. 118", false, null);
+        }
+        if (!a.routenOhneWartenAmEnde.isEmpty()) {
+            befund(4, Art.HINWEIS, t("Route wartet im letzten Element nicht immer",
+                            "Route does not always wait in the last item"),
+                    t("Bei diesen Routen fehlt im letzten Element die Wartezeit, oder ihre Wahrscheinlichkeit liegt "
+                            + "unter 100 %. Werte unter 100 % sind laut Handbuch nur für Zwischenhalte gedacht. "
+                            + "Handlung: im Routeneditor beim letzten Element eine Wartezeit mit 100 % eintragen: ",
+                            "In these routes the last item has no waiting time, or its probability is below 100 %. "
+                                    + "According to the manual values below 100 % are only meant for intermediate "
+                                    + "stops. Action: in the route editor enter a waiting time with 100 % for the last "
+                                    + "item: ") + liste(a.routenOhneWartenAmEnde) + ".", "S. 156", false, null);
+        }
+        if (!a.routenWartenAmAnfang.isEmpty()) {
+            befund(0, Art.ANMERKUNG, t("Route mit Wartezeit im ersten Element",
+                            "Route with waiting time in the first item"),
+                    t("Beim Start steht der Zug schon im ersten Element, die Wartezeit ist dort meist überflüssig. "
+                            + "Die Diagnose von iTrain meldet das ebenfalls: ",
+                            "At the start the train is already in the first item, so the waiting time there is usually "
+                                    + "superfluous. The iTrain diagnosis reports this as well: ")
+                            + liste(a.routenWartenAmAnfang) + ".", "S. 156", false, null);
+        }
+        if (!a.aktionenOhneZug.isEmpty()) {
+            befund(4, Art.HINWEIS, t("Aktion kennt keinen Zug", "Action knows no train"),
+                    t("Diese Aktionen löst nur ein Rückmelder aus. Er liefert keinen „Aktuellen Zug“. Die Schritte, "
+                            + "die ihn oder seine Lok ansprechen, überspringt iTrain. Handlung: als ersten Schritt "
+                            + "„Aktueller Zug“ mit dem Block einfügen, oder in einer UND-Gruppe eine Blockbedingung "
+                            + "vor den Rückmelder setzen.",
+                            "These actions are triggered by a feedback only. It supplies no “Actual train”. iTrain "
+                                    + "skips the steps that address it or its locomotive. Action: insert “Actual "
+                                    + "train” with the block as the first step, or put a block condition before the "
+                                    + "feedback in an AND group."), "S. 172, S. 177, S. 179", false,
+                    new Tabelle(List.of(t("Aktion", "Action"), t("Rückmelder", "Feedback")),
+                            a.aktionenOhneZug.stream().map(List::of).toList()));
+        }
         if (!a.boosterBloecke.isEmpty()) {
             List<String> unbenutzt = a.boosterZustand.keySet().stream()
                     .filter(b -> !a.boosterBloecke.containsKey(b)).toList();
@@ -2844,6 +2893,22 @@ public final class Vorpruefung {
     void pruefungGleisbild() {
         weichenOhneNamen();
         elementeOhneNamen();
+        if (!a.elementeUebereinander.isEmpty()) {
+            List<List<String>> z = new ArrayList<>();
+            a.elementeUebereinander.forEach(e -> z.add(List.of(e[0], feld(e[1]) + " / " + feld(e[2]),
+                    elementArt(e[3]), elementArt(e[4]))));
+            befund(2, Art.HINWEIS, t("Gleisbildelemente übereinander", "Track plan elements on top of each other"),
+                    t("In diesen Feldern liegen zwei Elemente derselben Richtung übereinander. Das ist keine Brücke; "
+                            + "laut Handbuch kann es zu Fehlern in der Steuerung kommen. Handlung: im "
+                            + "Gleisbildeditor das Feld auswählen und das untere Element mit „Umschalt“ + „Entf“ "
+                            + "löschen. Danach „Verknüpfen“.",
+                            "In these cells two elements of the same direction lie on top of each other. This is not a "
+                                    + "bridge; according to the manual it can cause control errors. Action: select the "
+                                    + "cell in the track plan editor and delete the lower element with “Shift” + "
+                                    + "“Del”. Then use “Connect”."), "S. 91", false,
+                    new Tabelle(List.of(t("Gleisbild", "Track plan"), t("Spalte / Zeile", "Column / row"),
+                            t("oben", "top"), t("unten", "bottom")), z));
+        }
         if (!a.gleisbildVorhanden) {
             return;
         }
@@ -3223,6 +3288,8 @@ public final class Vorpruefung {
             case "feedback-item" -> t("Rückmelder", "Feedback");
             case "buffer-item" -> t("Prellbock", "Buffer stop");
             case "block-item" -> t("Blocksymbol", "Block symbol");
+            case "direction-item" -> t("Richtungspfeil", "Direction arrow");
+            case "combi-signal-item" -> t("Signal", "Signal");
             default -> tag.replace("-item", "");
         };
     }

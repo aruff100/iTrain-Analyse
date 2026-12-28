@@ -242,6 +242,20 @@ public final class Anlage {
      * gehören im Block ohne eigenen Namen dazu (Abgleich mit 80 Anlagen, 28.12.2026).
      */
     public final List<String[]> elementeOhneNamen = new ArrayList<>();
+    /**
+     * Zwei Gleisbildelemente derselben Richtung im selben Feld (Handbuch S. 91, Ebenen): {Gleisbild, x, y, Elementart
+     * oben, Elementart unten}. Verschiedene Richtungen sind eine Brücke und richtig.
+     */
+    public final List<String[]> elementeUebereinander = new ArrayList<>();
+    /** Routen, die im letzten Element nicht immer warten (keine Wartezeit oder Chance unter 100 %). */
+    public final List<String> routenOhneWartenAmEnde = new ArrayList<>();
+    /** Routen mit Wartezeit im ersten Element. */
+    public final List<String> routenWartenAmAnfang = new ArrayList<>();
+    /**
+     * Aktive Aktionen, die nur ein Rückmelder auslöst und die trotzdem den „Aktuellen Zug“ oder die „Aktuelle
+     * Lokomotive“ ansprechen, ohne sie vorher zu setzen: {Aktion, Rückmelder}.
+     */
+    public final List<String[]> aktionenOhneZug = new ArrayList<>();
     /** Rückmelder, die bei einer Weiche eingetragen sind (Belegtmelder oder Lagemelder). */
     public final Set<String> weichenMelder = new LinkedHashSet<>();
     /** Weichen ohne Länge (feste Kreuzungen ausgenommen). */
@@ -428,6 +442,7 @@ public final class Anlage {
         }
         for (Element e : kinder(kind(items, "train-routes"), "route")) {
             List<Eintrag> ein = new ArrayList<>();
+            List<Integer> chancen = new ArrayList<>();
             for (Element t : kinder(kind(e, "items"), null)) {
                 String art = switch (t.getTagName()) {
                     case "block" -> "BLOCK";
@@ -451,8 +466,18 @@ public final class Anlage {
                     name = n.size() <= 3 ? String.join(" / ", n)
                             : String.join(" / ", n.subList(0, 2)) + " / … (" + n.size() + ")";
                 }
+                chancen.add(chance(kind(t, "wait")));
                 ein.add(new Eintrag(art, name, bs, optionen(t), wartezeit(kind(t, "wait")),
                         leer(t.getAttribute("marker"))));
+            }
+            // Beides stimmt mit der Diagnose von iTrain überein (Marcels Anlage: 50 von 50 Meldungen, 28.12.2026)
+            if (!chancen.isEmpty()) {
+                if (chancen.get(chancen.size() - 1) < 100) {
+                    routenOhneWartenAmEnde.add(e.getAttribute("name"));
+                }
+                if (chancen.get(0) > 0) {
+                    routenWartenAmAnfang.add(e.getAttribute("name"));
+                }
             }
             Element rep = kind(e, "repeat");
             Element res = kind(e, "reservation");
@@ -484,6 +509,7 @@ public final class Anlage {
                     aktionenNurZufall.add(an);
                 }
             }
+            ohneZug(ak, an, bed);
             // Nur "Aktion ausführen" zählt (<action name> direkt in <items>). "Aktion aktiv/inaktiv schalten"
             // (<action-active>) und "Aktion stoppen" (<action-stop>) nennen die Aktion auch, rufen sie aber nicht
             // auf (Forum t=30438, WalterHz).
@@ -725,6 +751,7 @@ public final class Anlage {
             }
             r.bahnhofRahmen(bahnhofRahmenBloecke, bahnhofRahmenGleisbildBloecke);
             r.weichenImBlock(weichenImBlock, weichenImBlockDetail);
+            r.uebereinander(elementeUebereinander);
             r.gruppenPruefen(blockFeldFremd, gleiseOhneGruppeDetail, gleisLuecken);
         }
         weicheMitGleis.forEach((n, g) -> {
@@ -804,6 +831,36 @@ public final class Anlage {
 
         /** Gleisfelder ohne Gruppe (frei im track). */
         final List<int[]> freieFelder = new ArrayList<>();
+        /** Gerade Elemente je Feld für die Prüfung „übereinander“: {Elementart, Achse}. */
+        private final Map<String, List<String[]>> geradeElemente = new LinkedHashMap<>();
+        private static final Set<String> GERADE = Set.of("straight-item", "feedback-item", "signal-item",
+                "combi-signal-item", "block-item", "buffer-item", "direction-item");
+
+        private static String achse(String richtung) {
+            return switch (richtung == null ? "" : richtung) {
+                case "", "E", "W" -> "EW";
+                case "N", "S" -> "NS";
+                case "NE", "SW" -> "NE";
+                case "NW", "SE" -> "NW";
+                default -> richtung;
+            };
+        }
+
+        /** Zwei gerade Elemente derselben Achse im selben Feld (Handbuch S. 91). */
+        void uebereinander(List<String[]> ziel) {
+            geradeElemente.forEach((feld, l) -> {
+                for (int i = 0; i < l.size(); i++) {
+                    for (int k = i + 1; k < l.size(); k++) {
+                        if (l.get(i)[1].equals(l.get(k)[1])) {
+                            String[] c = feld.split(",");
+                            ziel.add(new String[]{titel == null ? "?" : titel, c[0], c[1], l.get(k)[0], l.get(i)[0]});
+                            return;
+                        }
+                    }
+                }
+            });
+        }
+
         /** Richtungen je Feld (direction und start), für die Gleisverbindung zwischen Nachbarfeldern. */
         private final Map<String, List<int[]>> feldRichtung = new HashMap<>();
 
@@ -839,6 +896,12 @@ public final class Anlage {
                 }
                 if (st != null) {
                     rl.add(st);
+                }
+            }
+            if (GERADE.contains(e.getTagName())) {
+                for (int k = 0; k < felder.size(); k++) {
+                    geradeElemente.computeIfAbsent(felder.get(k)[0] + "," + felder.get(k)[1], q -> new ArrayList<>())
+                            .add(new String[]{k == 0 ? e.getTagName() : "straight-item", achse(richtung)});
                 }
             }
             int[] f = vektor(e.hasAttribute("follow") ? e.getAttribute("follow") : richtung);
@@ -1238,6 +1301,52 @@ public final class Anlage {
                 }
             } else {
                 sammleBloecke(k, ziel);
+            }
+        }
+    }
+
+    /** Wahrscheinlichkeit der Wartezeit in Prozent (Handbuch S. 156), 0 ohne Wartezeit, 100 ohne Angabe. */
+    private static int chance(Element w) {
+        if (!wartezeit(w)) {
+            return 0;
+        }
+        Double c = dezimal(w.getAttribute("chance"));
+        return c == null ? 100 : (int) Math.round(c);
+    }
+
+    /** Bedingung nur aus Rückmeldern, Ausführung mit „Aktuell“, ohne dass vorher ein Block den Zug liefert. */
+    private void ohneZug(Element ak, String name, Element bed) {
+        if (bed == null || "false".equals(ak.getAttribute("active"))) {
+            return;
+        }
+        List<String> melder = new ArrayList<>();
+        NodeList alle = bed.getElementsByTagName("*");
+        for (int i = 0; i < alle.getLength(); i++) {
+            Element c = (Element) alle.item(i);
+            if (List.of("and", "or", "not").contains(c.getTagName()) || !aktiv(c, bed)) {
+                continue;
+            }
+            if (!c.getTagName().equals("feedback")) {
+                return;
+            }
+            melder.add(c.getAttribute("name"));
+        }
+        if (melder.isEmpty()) {
+            return;
+        }
+        for (Element x : kinder(kind(ak, "items"), null)) {
+            String tag = x.getTagName();
+            if ("false".equals(x.getAttribute("active"))) {
+                continue;
+            }
+            if (tag.equals("block-actual") || tag.equals("lane-actual") || tag.equals("action")) {
+                return;     // setzt den aktuellen Zug bzw. fügt Zeilen einer anderen Aktion ein
+            }
+            boolean zug = tag.startsWith("train-") || tag.startsWith("route-") || tag.startsWith("shunt-");
+            boolean lok = tag.startsWith("locomotive-");
+            if (zug && kind(x, "train") == null || lok && kind(x, "locomotive") == null) {
+                aktionenOhneZug.add(new String[]{name, String.join(", ", melder)});
+                return;
             }
         }
     }
