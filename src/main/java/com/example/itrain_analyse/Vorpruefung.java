@@ -143,8 +143,13 @@ public final class Vorpruefung {
         l.add(new String[] {t("Bahnhöfe / Routen / Aktionen", "Stations / routes / actions"),
                 a.bahnhoefe.size() + " / " + a.routen.size() + " / " + a.aktionen});
         String sp = a.spurweite == null ? "n" : a.spurweite;
-        l.add(new String[] {t("Spurweite (Voreinstellung)", "Gauge (default)"), sp + " ("
-                + t("n = Normalspur, nicht Spur N", "n = standard gauge, not N scale") + ")"});
+        // Im Klartext: das Kürzel "n" las ein N-Bahner als Spur N (Stefan, 28.12.2026)
+        l.add(new String[] {t("Spurweite (Voreinstellung)", "Gauge (default)"), switch (sp) {
+            case "n" -> t("Normalspur", "Standard gauge");
+            case "m" -> t("Meterspur", "Metre gauge");
+            case "e" -> t("Schmalspur (e)", "Narrow gauge (e)");
+            default -> sp;
+        }});
         return l;
     }
 
@@ -191,9 +196,9 @@ public final class Vorpruefung {
         List<String> kopf = List.of(t("Schnittstelle", "Interface"), t("eigener Wert", "own value"),
                 t("Ein (ms)", "On (ms)"), t("Aus (ms)", "Off (ms)"), t("Anzahl", "Count"),
                 t("Rückmelder", "Feedbacks"));
-        String ort = t("Handlung: \"Bearbeiten\" > \"Schnittstellen\" > Schnittstelle, Abschnitt \"Rückmeldungen\" "
+        String ort = t("Handlung: \"Bearbeiten\" > \"Schnittstellen\" > Schnittstelle > \"Allgemein\", Abschnitt \"Rückmeldungen\" "
                 + "(nicht \"Zubehör\"); eigener Wert im Rückmelder-Dialog.",
-                "Action: \"Edit\" > \"Interfaces\" > interface, section \"Feedbacks\" (not \"Accessories\"); "
+                "Action: \"Edit\" > \"Interfaces\" > interface > \"General\", section \"Feedbacks\" (not \"Accessories\"); "
                         + "own value in the feedback dialog.");
         if (!kurz.isEmpty()) {
             befund(1, Art.FEHLER, t("Ausschaltverzögerung unter 100 ms", "Switch-off delay below 100 ms"),
@@ -1987,7 +1992,11 @@ public final class Vorpruefung {
         Set<Knoten> gesehen = new HashSet<>();
         Deque<Knoten> q = new ArrayDeque<>();
         for (Anlage.BlockSeite v : von) {
-            for (String s : seiten(v.seite())) {
+            // Die Seite gilt beim Erreichen des Blocks (Handbuch S. 157), danach darf der Zug dort wenden
+            // (Stefan, 28.12.2026: Pendelfahrt über 06–09)
+            Anlage.Block vb = a.bloecke.get(v.block());
+            boolean wendet = wechsel && (r.rangieren() || !vb.richtungswechselVerboten());
+            for (String s : wendet ? List.of("prev", "next") : seiten(v.seite())) {
                 Knoten k = new Knoten(v.block(), s);
                 if (gesehen.add(k)) {
                     q.add(k);
@@ -2186,12 +2195,18 @@ public final class Vorpruefung {
                     t("Mit der Trägheitssimulation der Lok käme der Zug aus „Halt erwarten“ des Vorblocks erst nach "
                             + "der Stopp-Position zum Stehen. iTrain bremst bis zur Bremsgeschwindigkeit auf dem "
                             + "vorhandenen Platz und muss dafür stärker bremsen als eingestellt; ob es das tut, ist nicht "
-                            + "dokumentiert. Abhilfe: „Halt erwarten“ im Vorblock senken.",
+                            + "dokumentiert. Genannt ist je Block und Richtung der ungünstigste Zug. Abhilfe nur bei "
+                            + "Bedarf: Bremsposition auf 0 setzen, bei der Lok die Stufenverzögerung beim Bremsen "
+                            + "verkleinern (gilt für diese Lok in allen Blöcken) oder „Halt erwarten“ im Vorblock "
+                            + "senken (gilt für alle Züge). Hält der Zug sauber, ist nichts zu tun.",
                             "With the inertia simulation of the locomotive the train would only come to a halt "
                                     + "from “Expect stop” of the previous block after the stop position. iTrain brakes "
                                     + "to the brake speed within the available space and has to brake harder than set; "
-                                    + "whether it does so is not documented. Remedy: lower “Expect stop” in the "
-                                    + "previous block."),
+                                    + "whether it does so is not documented. The least favourable train is named per "
+                                    + "block and direction. Remedy only if needed: set the brake position to 0, "
+                                    + "reduce the step delay for braking of the locomotive (applies to this "
+                                    + "locomotive in all blocks) or lower “Expect stop” in the previous block "
+                                    + "(applies to all trains). If the train stops cleanly, nothing needs to be done."),
                     "S. 48–49, S. 122; Forum (Ludwig)", true, new Tabelle(kopf, traeg));
         }
         if (!rutsch.isEmpty()) {

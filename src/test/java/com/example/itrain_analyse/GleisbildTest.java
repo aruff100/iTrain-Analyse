@@ -304,4 +304,21 @@ class GleisbildTest {
         assertTrue(titel(e, "Signale ohne Zuordnung").text().endsWith("S2."));
         assertTrue(hat(e, "Aktion kennt keinen Zug"));
     }
+
+    /** Pendelfahrt: Der Zug wendet im Block des Eintrags selbst (Stefan, Kaltenberg_12-2026, 28.12.2026). */
+    @Test
+    void wendenImBlockDesRouteneintrags(@org.junit.jupiter.api.io.TempDir Path dir) throws IOException {
+        String x = "<train-control version=\"6.0.5\"><control-items><blocks>"
+                + "<block name=\"A\"><prev/><next><side-block name=\"B\" side=\"prev\"/></next></block>"
+                + "<block name=\"B\"><prev><side-block name=\"A\" side=\"next\"/></prev><next/>OPT</block></blocks>"
+                + "<train-routes><route name=\"P\"ROUTE><items><block name=\"A\" side=\"next\"/>"
+                + "<block name=\"B\" side=\"next\"/><block name=\"A\" side=\"prev\"/></items></route>"
+                + "</train-routes></control-items></train-control>";
+        Path f = dir.resolve("w.tcd");
+        java.nio.file.Files.writeString(f, x.replace("OPT", "").replace("ROUTE", ""));
+        assertTrue(!hat(Vorpruefung.pruefe(Anlage.lies(f), true, false, false), "Routen vermutlich nicht durchführbar"));
+        java.nio.file.Files.writeString(f, x.replace("ROUTE", "")
+                .replace("OPT", "<options><option>no_dir_change</option></options>"));
+        assertTrue(hat(Vorpruefung.pruefe(Anlage.lies(f), true, false, false), "Routen vermutlich nicht durchführbar"));
+    }
 }
