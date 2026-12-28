@@ -2667,7 +2667,7 @@ public final class Vorpruefung {
             List<String> orte = new ArrayList<>();
             for (String[] w : a.weichenOhneNamen) {
                 orte.add((w[3].startsWith("cross") ? t("Kreuzung", "crossing") : t("Weiche", "turnout")) + t(" in „", " in “")
-                        + w[0] + t("“, Spalte ", "”, column ") + w[1] + t(", Zeile ", ", row ") + w[2]);
+                        + w[0] + t("“, Spalte ", "”, column ") + feld(w[1]) + t(", Zeile ", ", row ") + feld(w[2]));
             }
             befund(1, Art.FEHLER, t("Weichen ohne Namen im Gleisbild", "Turnouts without a name in the track plan"),
                     t("Diesen Weichen- und Kreuzungssymbolen ist kein Objekt zugeordnet: " + String.join("; ", orte)
@@ -2718,7 +2718,7 @@ public final class Vorpruefung {
             };
             boolean neben = Set.of("signal-item", "combi-signal-item", "warning-signal-item", "shunt-signal-item",
                     "crossing-item", "decoupler-item").contains(e[3]);
-            (neben ? rest : wichtig).add(List.of(art, e[0], e[1], e[2]));
+            (neben ? rest : wichtig).add(List.of(art, e[0], feld(e[1]), feld(e[2])));
         }
         List<String> kopf = List.of(t("Element", "Element"), t("Gleisbild", "Track plan"), t("Spalte", "Column"),
                 t("Zeile", "Row"));
@@ -2891,7 +2891,7 @@ public final class Vorpruefung {
                         ? t("Lücke in Block " + r[5] + ", Feld zeigt den Zustand von " + r[0],
                         "gap in block " + r[5] + ", cell shows the state of " + r[0])
                         : t("verbindet " + r[5] + " mit " + r[0], "connects " + r[5] + " with " + r[0]);
-                z.add(List.of(r[0], r[1], r[2] + " / " + r[3], elementArt(r[4]), r[5], wirkung));
+                z.add(List.of(r[0], r[1], feld(r[2]) + " / " + feld(r[3]), elementArt(r[4]), r[5], wirkung));
             }
             befund(1, Art.FEHLER, t("Gleisfeld in der falschen Blockgruppe", "Track cell in the wrong block group"),
                     t("Diese Gleisfelder sind einem Block zugeordnet, liegen im Gleisbild aber an der Strecke eines "
@@ -2925,7 +2925,7 @@ public final class Vorpruefung {
         List<List<String>> freiNeben = new ArrayList<>();
         for (String[] r : a.gleiseOhneGruppeDetail) {
             String[] nb = r[3].isEmpty() ? new String[0] : r[3].split(", ");
-            List<String> zeile = List.of(r[0], r[1] + " / " + r[2], r[3].isEmpty() ? "–" : r[3]);
+            List<String> zeile = List.of(r[0], feld(r[1]) + " / " + feld(r[2]), r[3].isEmpty() ? "–" : r[3]);
             (nb.length == 1 && luecke(a, r) ? luecken : freiNeben).add(zeile);
         }
         if (!luecken.isEmpty()) {
@@ -3227,6 +3227,18 @@ public final class Vorpruefung {
         };
     }
 
+    /**
+     * Spalte oder Zeile wie im Lineal des Gleisbildeditors. Die Datei zählt gridX und gridY ab 0, der Editor ab 1
+     * (Anwender 28.12.2026, Bildschirmfoto).
+     */
+    static String feld(String raster) {
+        try {
+            return String.valueOf(Integer.parseInt(raster) + 1);
+        } catch (NumberFormatException ex) {
+            return raster;
+        }
+    }
+
     /** "Signal ohne Namen in „Ebene 01“, Spalte 23, Zeile 14, unterhalb der Weiche". */
     private String elementText(String[] d) {
         String art = switch (d[2]) {
@@ -3247,8 +3259,8 @@ public final class Vorpruefung {
             case "W" -> t("links", "left of");
             default -> t("schräg neben", "diagonally next to");
         };
-        return art + name + t(" in „", " in “") + d[4] + t("“, Spalte ", "”, column ") + d[5]
-                + t(", Zeile ", ", row ") + d[6] + ", " + lage + t(" der Weiche", " the turnout");
+        return art + name + t(" in „", " in “") + d[4] + t("“, Spalte ", "”, column ") + feld(d[5])
+                + t(", Zeile ", ", row ") + feld(d[6]) + ", " + lage + t(" der Weiche", " the turnout");
     }
 
     /**

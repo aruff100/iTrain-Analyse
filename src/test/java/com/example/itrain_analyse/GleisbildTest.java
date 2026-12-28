@@ -189,7 +189,7 @@ class GleisbildTest {
         Vorpruefung.Befund b = titel(verbindungen(dir, grid + "/>", "<turnout>", ""),
                 "Weichen ohne Namen im Gleisbild");
         assertEquals(Vorpruefung.Art.FEHLER, b.art());
-        assertTrue(b.text().contains("Spalte 5, Zeile 2"));
+        assertTrue(b.text().contains("Spalte 6, Zeile 3"));
         assertEquals(java.util.List.of("A", "Nächste", "B"), b.tabelle().zeilen().get(0));
         String mitName = grid + "><turnout name=\"W1\"/></turnout-item>";
         Vorpruefung.Ergebnis veraltet = verbindungen(dir, mitName, "<turnout>", "");
@@ -222,8 +222,8 @@ class GleisbildTest {
                 + "<block name=\"A\"><grid gridX=\"9\" gridY=\"9\"/><block-item direction=\"E\"/>"
                 + "<route-item direction=\"E\"/><signal-item direction=\"E\"/>"
                 + "<feedback-item direction=\"E\"/></block>", "<turnout name=\"W1\">", "");
-        assertEquals(java.util.List.of(java.util.List.of("Block", "Haupt", "3", "4"),
-                java.util.List.of("Rückmelder", "Haupt", "12", "9")),
+        assertEquals(java.util.List.of(java.util.List.of("Block", "Haupt", "4", "5"),
+                java.util.List.of("Rückmelder", "Haupt", "13", "10")),
                 titel(e, "Blöcke oder Rückmelder ohne Namen im Gleisbild").tabelle().zeilen());
         assertEquals(1, titel(e, "Signale oder Entkuppler ohne Namen im Gleisbild").tabelle().zeilen().size());
         assertTrue(titel(e, "Blöcke ohne Rückmelder").text().contains("A"));
