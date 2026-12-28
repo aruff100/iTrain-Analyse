@@ -213,4 +213,51 @@ class GleisbildTest {
         java.nio.file.Files.writeString(f, oval);
         assertTrue(!hat(Vorpruefung.pruefe(Anlage.lies(f), true, false, false), "Block mit sich selbst verbunden"));
     }
+
+    /** Blöcke, Rückmelder und Signale ohne Objekt; Routen-Elemente im Block sind ohne Namen richtig. */
+    @Test
+    void elementeOhneNamen(@org.junit.jupiter.api.io.TempDir Path dir) throws IOException {
+        String g = "<grid gridX=\"3\" gridY=\"4\"/>";
+        Vorpruefung.Ergebnis e = verbindungen(dir, g + "<block-item direction=\"E\"/>"
+                + "<block name=\"A\"><grid gridX=\"9\" gridY=\"9\"/><block-item direction=\"E\"/>"
+                + "<route-item direction=\"E\"/><signal-item direction=\"E\"/>"
+                + "<feedback-item direction=\"E\"/></block>", "<turnout name=\"W1\">", "");
+        assertEquals(java.util.List.of(java.util.List.of("Block", "Haupt", "3", "4"),
+                java.util.List.of("Rückmelder", "Haupt", "12", "9")),
+                titel(e, "Blöcke oder Rückmelder ohne Namen im Gleisbild").tabelle().zeilen());
+        assertEquals(1, titel(e, "Signale oder Entkuppler ohne Namen im Gleisbild").tabelle().zeilen().size());
+        assertTrue(titel(e, "Blöcke ohne Rückmelder").text().contains("A"));
+    }
+
+    /**
+     * Die Regeln bauen aufeinander auf (Anwender 28.12.2026): Jede Prüfung der Kurzprüfung (Einsteiger und
+     * Fortgeschritten) steht auch im aktuellen KI-Prompt, deutsch und englisch.
+     */
+    @Test
+    void promptNenntAlleRegelnDerKurzpruefung() throws IOException {
+        String quelle = java.nio.file.Files.readString(
+                Path.of("src/main/java/com/example/itrain_analyse/Vorpruefung.java"));
+        java.util.Properties mf = new java.util.Properties();
+        Path ordner = Path.of("server/analyse-daten");
+        try (var r = java.nio.file.Files.newBufferedReader(ordner.resolve("manifest.properties"))) {
+            mf.load(r);
+        }
+        String de = java.nio.file.Files.readString(ordner.resolve(mf.getProperty("DE_NL.datei")));
+        String en = java.nio.file.Files.readString(ordner.resolve(mf.getProperty("EN_FR_ES_IT.datei")));
+        var m = java.util.regex.Pattern.compile("\\b(?:befund|doppelt)\\((?:[^;{]*?)\\bt\\(\\s*"
+                + "\"((?:[^\"\\\\]|\\\\.)*)\",\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\)").matcher(quelle);
+        java.util.List<String> fehlt = new java.util.ArrayList<>();
+        int n = 0;
+        while (m.find()) {
+            n++;
+            if (!de.contains(m.group(1).replace("\\\"", "\""))) {
+                fehlt.add(m.group(1));
+            }
+            if (!en.contains(m.group(2).replace("\\\"", "\""))) {
+                fehlt.add(m.group(2));
+            }
+        }
+        assertTrue(n >= 90, "nur " + n + " Prüfungen gefunden");
+        assertEquals(java.util.List.of(), fehlt);
+    }
 }

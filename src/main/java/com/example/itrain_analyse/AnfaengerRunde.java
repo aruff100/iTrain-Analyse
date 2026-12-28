@@ -241,6 +241,18 @@ final class AnfaengerRunde {
     /** Befunde der Vorprüfung (deutscher und englischer Titel), die dieselbe Ursache wie eine Diagnosemeldung haben. */
     private static final Map<String, DiagnoseText.Art> DOPPELT = Map.ofEntries(
             Map.entry("Stopp-Position fehlt", DiagnoseText.Art.STOPP_FEHLT),
+            Map.entry("Blöcke ohne Rückmelder", DiagnoseText.Art.BLOCK_OHNE_MELDER),
+            Map.entry("Blocks without feedback", DiagnoseText.Art.BLOCK_OHNE_MELDER),
+            Map.entry("Rückmelder in Block und Weiche zugleich", DiagnoseText.Art.MELDER_BLOCK_UND_WEICHE),
+            Map.entry("Feedback in block and turnout", DiagnoseText.Art.MELDER_BLOCK_UND_WEICHE),
+            Map.entry("Rückmelder ohne Länge", DiagnoseText.Art.MELDER_OHNE_LAENGE),
+            Map.entry("Feedbacks without length", DiagnoseText.Art.MELDER_OHNE_LAENGE),
+            Map.entry("Weichen ohne Länge", DiagnoseText.Art.WEICHE_OHNE_LAENGE),
+            Map.entry("Turnouts without length", DiagnoseText.Art.WEICHE_OHNE_LAENGE),
+            Map.entry("Belegtmelder ohne Zuordnung", DiagnoseText.Art.MELDER_OHNE_ZUORDNUNG),
+            Map.entry("Occupancy feedbacks without assignment", DiagnoseText.Art.MELDER_OHNE_ZUORDNUNG),
+            Map.entry("Booster ohne Blöcke", DiagnoseText.Art.BOOSTER_UNBENUTZT),
+            Map.entry("Boosters without blocks", DiagnoseText.Art.BOOSTER_UNBENUTZT),
             Map.entry("Blöcke ohne Länge", DiagnoseText.Art.BLOCK_OHNE_LAENGE),
             Map.entry("Blocks without length", DiagnoseText.Art.BLOCK_OHNE_LAENGE),
             Map.entry("Stopp-Position hinter dem Grenzzeichen der Gegenrichtung",

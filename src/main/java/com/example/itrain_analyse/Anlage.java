@@ -236,6 +236,16 @@ public final class Anlage {
      * {Gleisbild, x, y, Typ des Elements}.
      */
     public final List<String[]> weichenOhneNamen = new ArrayList<>();
+    /**
+     * Übrige Gleisbildelemente, denen kein Objekt zugeordnet ist: {Gleisbild, x, y, Elementart (Tag)}. Nicht dabei:
+     * Gleise, Pfeile, Texte, Bilder (haben kein Objekt), Links (eigene Prüfung) und Routen-Elemente, denn die
+     * gehören im Block ohne eigenen Namen dazu (Abgleich mit 80 Anlagen, 28.12.2026).
+     */
+    public final List<String[]> elementeOhneNamen = new ArrayList<>();
+    /** Rückmelder, die bei einer Weiche eingetragen sind (Belegtmelder oder Lagemelder). */
+    public final Set<String> weichenMelder = new LinkedHashSet<>();
+    /** Weichen ohne Länge (feste Kreuzungen ausgenommen). */
+    public final List<String> weichenOhneLaenge = new ArrayList<>();
     /** Blockverbindungen über eine Weiche ohne Namen: {Block, Seite, Nachbarblock}. */
     public final List<String[]> verbindungOhneWeichenname = new ArrayList<>();
     /** Anschluss (serieller Port oder Host:Port) -> Schnittstellen, die ihn nutzen. */
@@ -304,7 +314,14 @@ public final class Anlage {
                 String fn = ((Element) fl.item(j)).getAttribute("name");
                 if (!fn.isEmpty()) {
                     zubehoerMelder.add(fn);
+                    if (e.getTagName().equals("turnout")) {
+                        weichenMelder.add(fn);
+                    }
                 }
+            }
+            if (e.getTagName().equals("turnout") && !"cross-fixed".equals(e.getAttribute("type"))
+                    && kinder(e, "length").isEmpty()) {
+                weichenOhneLaenge.add(e.getAttribute("name"));
             }
             Element i = kind(e, "interface");
             zubehoer.add(new Zubehoer(e.getTagName(), e.getAttribute("name"), leer(e.getAttribute("type")),
@@ -653,7 +670,10 @@ public final class Anlage {
                         if (e.getTagName().equals("grid")) {
                             r.setze(e);
                         } else {
-                            r.lege(e, tag.equals("block") ? n : null);
+                            List<int[]> felder = r.lege(e, tag.equals("block") ? n : null);
+                            if (!e.getTagName().equals(tag + "-item")) {
+                                merkeOhneNamen(r.titel, e, felder);
+                            }
                         }
                     }
                     if (tag.equals("block")) {
@@ -686,6 +706,7 @@ public final class Anlage {
                                 String.valueOf(felder.get(0)[0]), String.valueOf(felder.get(0)[1]),
                                 k.getAttribute("type")});
                     }
+                    merkeOhneNamen(r.titel, k, felder);
                 }
             }
             if (frei > 0) {
@@ -711,6 +732,20 @@ public final class Anlage {
                 weichenGruppeOhneGleis.add(n);
             }
         });
+    }
+
+    /** Elementarten, die ein Objekt mit Namen brauchen (Weichen siehe {@link #weichenOhneNamen}). */
+    private static final Set<String> BRAUCHT_NAMEN = Set.of("block-item", "feedback-item", "curved-feedback-item",
+            "signal-item", "combi-signal-item", "warning-signal-item", "shunt-signal-item", "turntable-item",
+            "transfer-table-item", "shift-table-item", "crossing-item", "decoupler-item");
+
+    private void merkeOhneNamen(String titel, Element e, List<int[]> felder) {
+        if (!BRAUCHT_NAMEN.contains(e.getTagName()) || felder.isEmpty() || !e.getAttribute("name").isBlank()
+                || kinder(e, null).stream().anyMatch(k -> !k.getAttribute("name").isBlank())) {
+            return;
+        }
+        elementeOhneNamen.add(new String[]{titel == null ? "?" : titel, String.valueOf(felder.get(0)[0]),
+                String.valueOf(felder.get(0)[1]), e.getTagName()});
     }
 
     private static int groesse(Element e) {

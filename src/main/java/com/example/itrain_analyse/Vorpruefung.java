@@ -87,6 +87,7 @@ public final class Vorpruefung {
         v.melder();
         v.zubehoer();
         v.bloecke();
+        v.pruefungGrundangaben();
         v.fahrzeuge();
         v.signalfelder();
         v.weiterePruefungen();
@@ -658,12 +659,16 @@ public final class Vorpruefung {
             befund(1, Art.FEHLER, t("Block mit sich selbst verbunden", "Block connected to itself"),
                     t("Diese Blöcke nennen auf einer Seite sich selbst als Nachbarblock. Züge finden über diese Seite "
                             + "keinen Weg weiter. Meist besteht der Block im Gleisbild aus mehreren Teilen, und ein "
-                            + "Gleisstück dazwischen gehört nicht zur Blockgruppe. Handlung: Im Gleisbildeditor das "
+                            + "Gleisstück dazwischen gehört nicht zur Blockgruppe, oder die Teile kreuzen ein anderes "
+                            + "Gleis in einem Bogen. Handlung: Kreuzt der Block ein anderes Gleis im Bogen, die "
+                            + "Kreuzung gerade zeichnen (im Forum bestätigt). Sonst im Gleisbildeditor das "
                             + "Blocksymbol auswählen, dann die fehlenden Gleisstücke auswählen und „G“ drücken. Danach "
                             + "„Automatisches Ausfüllen“ und „Verknüpfen“.",
                             "These blocks name themselves as the neighbouring block on one side. Trains find no way on "
                                     + "over this side. Usually the block consists of several parts in the track plan "
-                                    + "and a track between them does not belong to the block group. Action: in the "
+                                    + "and a track between them does not belong to the block group, or the parts "
+                                    + "cross another track in a curve. Action: if the block crosses another track in "
+                                    + "a curve, draw the crossing straight (confirmed in the forum). Otherwise in the "
                                     + "track plan editor select the block symbol, then the missing tracks and press "
                                     + "“G”. Then use “Automatic fill” and “Connect”."), "S. 107, S. 120–121", false,
                     new Tabelle(List.of(t("Block", "Block"), t("Richtung", "Direction")), selbst));
@@ -2696,12 +2701,149 @@ public final class Vorpruefung {
         }
     }
 
+    /** Blöcke, Rückmelder und übrige Gleisbildelemente ohne zugeordnetes Objekt. */
+    private void elementeOhneNamen() {
+        List<List<String>> wichtig = new ArrayList<>();
+        List<List<String>> rest = new ArrayList<>();
+        for (String[] e : a.elementeOhneNamen) {
+            String art = switch (e[3]) {
+                case "block-item" -> t("Block", "Block");
+                case "feedback-item", "curved-feedback-item" -> t("Rückmelder", "Feedback");
+                case "turntable-item" -> t("Drehscheibe", "Turntable");
+                case "transfer-table-item" -> t("Schiebebühne", "Transfer table");
+                case "shift-table-item" -> t("Zugmagazin", "Train magazine");
+                case "crossing-item" -> t("Bahnübergang", "Level crossing");
+                case "decoupler-item" -> t("Entkuppler", "Decoupler");
+                default -> t("Signal", "Signal");
+            };
+            boolean neben = Set.of("signal-item", "combi-signal-item", "warning-signal-item", "shunt-signal-item",
+                    "crossing-item", "decoupler-item").contains(e[3]);
+            (neben ? rest : wichtig).add(List.of(art, e[0], e[1], e[2]));
+        }
+        List<String> kopf = List.of(t("Element", "Element"), t("Gleisbild", "Track plan"), t("Spalte", "Column"),
+                t("Zeile", "Row"));
+        if (!wichtig.isEmpty()) {
+            befund(2, Art.HINWEIS, t("Blöcke oder Rückmelder ohne Namen im Gleisbild",
+                            "Blocks or feedbacks without a name in the track plan"),
+                    t("Diesen Elementen ist kein Objekt zugeordnet. Sie sind nur gezeichnet und ohne Funktion; "
+                            + "„Automatisches Ausfüllen“ liefert dort keine richtigen Ergebnisse. Die Diagnose von "
+                            + "iTrain meldet das nicht, sie prüft das Gleisbild nicht. Handlung: Element im "
+                            + "Gleisbildeditor doppelklicken und ein Objekt mit Namen anlegen oder auswählen, sonst "
+                            + "das Element löschen. Danach „Automatisches Ausfüllen“ und „Verknüpfen“.",
+                            "No object is assigned to these elements. They are only drawn and have no function; "
+                                    + "“Automatic fill” gives no correct results there. The iTrain diagnosis does not "
+                                    + "report this, it does not check the track plan. Action: double-click the "
+                                    + "element in the track plan editor and create or select an object with a name, "
+                                    + "otherwise delete the element. Then use “Automatic fill” and “Connect”."),
+                    "S. 110, S. 116, S. 187", false, new Tabelle(kopf, wichtig));
+        }
+        if (!rest.isEmpty()) {
+            befund(0, Art.ANMERKUNG, t("Signale oder Entkuppler ohne Namen im Gleisbild",
+                            "Signals or decouplers without a name in the track plan"),
+                    t("Diesen Elementen ist kein Objekt zugeordnet. Sind sie nur zur Ansicht gezeichnet, ist nichts zu "
+                            + "tun. Sollen sie schalten oder den Zustand anzeigen, im Gleisbildeditor doppelklicken "
+                            + "und ein Objekt mit Namen anlegen.",
+                            "No object is assigned to these elements. If they are only drawn for show, nothing needs "
+                                    + "to be done. If they are to switch or show a state, double-click them in the "
+                                    + "track plan editor and create an object with a name."), "S. 92, S. 116", false,
+                    new Tabelle(kopf, rest));
+        }
+    }
+
+    /**
+     * Grundangaben, die bisher nur die eingefügte Diagnose von iTrain im Einsteiger-Modus lieferte (Anwender
+     * 28.12.2026: Die Regeln sollen aufeinander aufbauen, jede Stufe prüft alles der vorigen).
+     */
+    void pruefungGrundangaben() {
+        Map<String, Anlage.Melder> mi = new HashMap<>();
+        a.melder.forEach(m -> mi.put(m.name(), m));
+        List<String> ohneMelder = new ArrayList<>();
+        Set<String> imBlock = new LinkedHashSet<>();
+        Map<String, List<String>> blockJeMelder = new LinkedHashMap<>();
+        for (Anlage.Block b : a.bloecke.values()) {
+            if (b.aktiv() && b.melder().isEmpty() && !"turnout".equals(b.typ())) {
+                ohneMelder.add(b.name());
+            }
+            b.melder().forEach(m -> {
+                imBlock.add(m.name());
+                blockJeMelder.computeIfAbsent(m.name(), k -> new ArrayList<>()).add(b.name());
+            });
+        }
+        if (!ohneMelder.isEmpty()) {
+            befund(2, Art.HINWEIS, t("Blöcke ohne Rückmelder", "Blocks without feedback"),
+                    t("Diese aktiven Blöcke haben keinen Rückmelder. iTrain erkennt dort keinen Zug und kann seine "
+                            + "Position nicht korrigieren. Handlung: im Blockeditor mindestens einen Rückmelder "
+                            + "eintragen oder den Block abschalten, wenn er noch nicht gebaut ist: ",
+                            "These active blocks have no feedback. iTrain does not detect a train there and cannot "
+                                    + "correct its position. Action: enter at least one feedback in the block editor, "
+                                    + "or deactivate the block if it is not built yet: ") + liste(ohneMelder) + ".",
+                    "S. 115–116", false, null);
+        }
+        List<List<String>> beides = new ArrayList<>();
+        blockJeMelder.forEach((m, bl) -> {
+            if (a.weichenMelder.contains(m)) {
+                beides.add(List.of(m, String.join(", ", bl)));
+            }
+        });
+        if (!beides.isEmpty()) {
+            befund(2, Art.HINWEIS, t("Rückmelder in Block und Weiche zugleich", "Feedback in block and turnout"),
+                    t("Diese Rückmelder sind in einem Block und zusätzlich bei einer Weiche eingetragen. Weichen "
+                            + "gehören nicht zu einem Block, sie bilden die Grenze zwischen zwei Blöcken. Handlung: den "
+                            + "Rückmelder bei der Weiche oder im Block entfernen, je nachdem, wo er verdrahtet ist.",
+                            "These feedbacks are entered in a block and also at a turnout. Turnouts do not belong to a "
+                                    + "block, they form the border between two blocks. Action: remove the "
+                                    + "feedback from the turnout or from the block, depending on how it is wired."),
+                    "S. 107, S. 115", false,
+                    new Tabelle(List.of(t("Rückmelder", "Feedback"), t("Blöcke", "Blocks")), beides));
+        }
+        List<String> ohneLaenge = imBlock.stream().map(mi::get).filter(m -> m != null && m.laenge() == null
+                && (m.typ() == null || m.typ().equals("occupancy"))).map(Anlage.Melder::name).toList();
+        if (!ohneLaenge.isEmpty()) {
+            befund(0, Art.ANMERKUNG, t("Rückmelder ohne Länge", "Feedbacks without length"),
+                    t("Bei diesen Belegtmeldern fehlt die Länge. iTrain berechnet daraus die Positionen im Block: ",
+                            "The length is missing for these occupancy feedbacks. iTrain uses it to calculate the "
+                                    + "positions in the block: ") + liste(ohneLaenge) + ".", "S. 93", false, null);
+        }
+        if (!a.weichenOhneLaenge.isEmpty()) {
+            befund(0, Art.ANMERKUNG, t("Weichen ohne Länge", "Turnouts without length"),
+                    t("Bei diesen Weichen fehlt die Länge. Das Handbuch empfiehlt, sie immer einzutragen, weil iTrain "
+                            + "sie unter anderem für die Freigabe von Weichen und Blöcken braucht: ",
+                            "The length is missing for these turnouts. The manual recommends always entering it, "
+                                    + "because iTrain needs it, among other things, to release turnouts and blocks: ")
+                            + liste(a.weichenOhneLaenge) + ".", "S. 100–101", false, null);
+        }
+        List<String> frei = a.melder.stream().filter(m -> !imBlock.contains(m.name())
+                && !a.zubehoerMelder.contains(m.name()) && (m.typ() == null || m.typ().equals("occupancy")))
+                .map(Anlage.Melder::name).toList();
+        if (!frei.isEmpty()) {
+            befund(0, Art.ANMERKUNG, t("Belegtmelder ohne Zuordnung", "Occupancy feedbacks without assignment"),
+                    t("Diese Belegtmelder sind weder in einem Block noch beim Zubehör eingetragen. Werden sie nur in "
+                            + "Aktionen benutzt, ist das richtig: ",
+                            "These occupancy feedbacks are entered neither in a block nor at an accessory. If they are "
+                                    + "only used in actions, that is correct: ") + liste(frei) + ".", "S. 115", false,
+                    null);
+        }
+        if (!a.boosterBloecke.isEmpty()) {
+            List<String> unbenutzt = a.boosterZustand.keySet().stream()
+                    .filter(b -> !a.boosterBloecke.containsKey(b)).toList();
+            if (!unbenutzt.isEmpty()) {
+                befund(0, Art.ANMERKUNG, t("Booster ohne Blöcke", "Boosters without blocks"),
+                        t("Diesen Boostern ist kein Block zugeordnet, anderen schon. Handlung: im Blockeditor unter "
+                                + "„Optionen“ den Booster eintragen oder den Eintrag löschen: ",
+                                "No block is assigned to these boosters, but to others there is. Action: enter the "
+                                        + "booster in the block editor under “Options” or delete the entry: ")
+                                + liste(unbenutzt) + ".", "S. 130", false, null);
+            }
+        }
+    }
+
     /**
      * Gleisbild (Forum 06.12.2026, t=30682): Pfeil je Block (S. 109), Gleise ohne Gruppe und mehrere Weichen in einer
      * Gruppe (S. 108). Die Lage im Raster (welche Seite der Weiche, Gleise zwischen zwei Weichen) wird nicht geprüft.
      */
     void pruefungGleisbild() {
         weichenOhneNamen();
+        elementeOhneNamen();
         if (!a.gleisbildVorhanden) {
             return;
         }
