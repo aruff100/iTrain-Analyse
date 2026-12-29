@@ -3053,13 +3053,15 @@ public final class Vorpruefung {
         if (!a.weichenGruppeOhneGleis.isEmpty()) {
             befund(0, Art.ANMERKUNG, t("Weiche als gruppiert gespeichert, ohne zugeordnete Gleise",
                             "Turnout saved as grouped, without assigned tracks"),
-                    t(a.weichenGruppeOhneGleis.size() + " Weichen sind im Gleisbild als Gruppe gespeichert und "
-                            + "erscheinen im Editor lila, ihnen ist aber kein Gleis zugeordnet. Laut Handbuch sind "
+                    t(a.weichenGruppeOhneGleis.size() + (a.weichenGruppeOhneGleis.size() == 1 ? " Weiche ist im "
+                            + "Gleisbild als Gruppe gespeichert und erscheint" : " Weichen sind im Gleisbild als Gruppe "
+                            + "gespeichert und erscheinen") + " im Editor lila, ohne zugeordnetes Gleis. Laut Handbuch sind "
                             + "Weichen schwarz, oder lila, wenn ihnen Gleiselemente zugeordnet sind. Handlung: Im "
                             + "Gleisbildeditor die Weiche auswählen, Umschalt + G drücken, „Übernehmen“ und speichern "
                             + "(vermutlich; danach ist die Weiche wieder als Einzelelement gespeichert): ",
-                            a.weichenGruppeOhneGleis.size() + " turnouts are saved as a group in the track plan "
-                                    + "and appear purple in the editor, but no track is assigned to them. According to "
+                            a.weichenGruppeOhneGleis.size() + (a.weichenGruppeOhneGleis.size() == 1 ? " turnout is "
+                                    + "saved as a group in the track plan and appears" : " turnouts are saved as a group "
+                                    + "in the track plan and appear") + " purple in the editor, without an assigned track. According to "
                                     + "the manual turnouts are black, or purple if track elements are assigned. Action: "
                                     + "in the track plan editor select the turnout, press Shift + G, “Apply” and save "
                                     + "(presumably; the turnout is then saved as a single element again): ")

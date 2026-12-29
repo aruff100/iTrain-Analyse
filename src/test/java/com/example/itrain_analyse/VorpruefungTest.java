@@ -598,6 +598,20 @@ class VorpruefungTest {
         return Vorpruefung.pruefe(Anlage.lies(f), true, true, true);
     }
 
+    /** Stefan, Forum 29.12.2026: Hinter der Weiche liegt statt eines Gleises ein Ausfahr-Gruppensignal. */
+    @Test
+    void signalInWeichengruppeIstGleis(@TempDir Path dir) throws IOException {
+        String tcd = KOPF + "<accessories><turnout name=\"W1\"/><turnout name=\"W2\"/></accessories></control-items>"
+                + "<switchboards><switchboard title=\"T\"><track>"
+                + "<turnout name=\"W1\"><grid gridX=\"5\" gridY=\"5\"/><signal-item direction=\"SE\" follow=\"NW\" "
+                + "type=\"de_hl_m\"><signal name=\"S\"/></signal-item><turnout-item direction=\"NW\" type=\"left\"/>"
+                + "</turnout><turnout name=\"W2\"><grid gridX=\"5\" gridY=\"9\"/><turnout-item direction=\"W\" "
+                + "type=\"right\"/></turnout></track></switchboard></switchboards></train-control>";
+        Vorpruefung.Ergebnis e = pruefeText(dir, tcd);
+        String text = befund(e, "Weiche als gruppiert gespeichert, ohne zugeordnete Gleise").text();
+        assertTrue(text.startsWith("1 Weiche ist") && text.contains(": W2."), text);
+    }
+
     /** Christian, Forum 25.12.2026: Weiche und Rückmelder in einer Gruppe sind richtig gruppiert. */
     @Test
     void rueckmelderInWeichengruppeIstGleis(@TempDir Path dir) throws IOException {

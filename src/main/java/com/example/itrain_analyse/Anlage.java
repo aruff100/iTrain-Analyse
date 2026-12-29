@@ -668,8 +668,6 @@ public final class Anlage {
     private void liesGleisbild(Element switchboards) {
         Set<String> gleis = Set.of("straight-item", "curve-item", "buffer-item");
         // In einer Weichengruppe ist auch ein Rückmelder Gleis (Christian, Forum 25.12.2026, Phantasia W1, W23, W33)
-        Set<String> gleisDerWeiche = Set.of("straight-item", "curve-item", "buffer-item", "feedback-item",
-                "curved-feedback-item");
         Map<String, Boolean> weicheMitGleis = new LinkedHashMap<>();
         for (Element sb : kinder(switchboards, "switchboard")) {
             Element track = kind(sb, "track");
@@ -714,8 +712,10 @@ public final class Anlage {
                         if (kinder(k, "turnout-item").size() > 1 && !weichenGruppenMehrfach.contains(n)) {
                             weichenGruppenMehrfach.add(n);
                         }
-                        boolean gleise = kinder(k, null).stream().anyMatch(e -> gleisDerWeiche
-                                .contains(e.getTagName()));
+                        // Jedes weitere Feld der Gruppe zählt, auch ein Signal, ein Entkuppler oder ein Fahrwegsymbol auf dem
+                        // Gleis (Stefan, 29.12.2026: W 30 mit Ausfahr-Gruppensignal statt eines Gleisstücks)
+                        boolean gleise = kinder(k, null).stream().anyMatch(e -> !e.getTagName().equals("grid")
+                                && !e.getTagName().equals("turnout-item"));
                         weicheMitGleis.merge(n, gleise, Boolean::logicalOr);
                     }
                     continue;
