@@ -138,7 +138,8 @@ class BremswegTest {
         Vorpruefung.Ergebnis v = Vorpruefung.pruefe(Anlage.lies(dir.resolve("B.tcd")), true, false, false);
         Vorpruefung.Befund b = v.befunde().stream().filter(x -> x.titel().equals("Bremsweg bis zum Halt zu kurz"))
                 .findFirst().orElseThrow();
-        assertTrue(b.tabelle().zeilen().get(0).get(6).startsWith("Bremsposition auf 0 zurücksetzen"));
+        assertEquals("70 cm", b.tabelle().zeilen().get(0).get(4));
+        assertTrue(b.tabelle().zeilen().get(0).get(7).startsWith("Bremsposition auf 0 zurücksetzen"));
     }
 
     @Test

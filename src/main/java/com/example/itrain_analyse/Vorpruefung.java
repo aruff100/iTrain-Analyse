@@ -2102,6 +2102,11 @@ public final class Vorpruefung {
                 && z[1] >= r[1] - 1 && z[1] <= r[1] + r[3]);
     }
 
+    /** Bremsposition wie im Blockeditor (negativ = vom Blockende); „aus“ = Haken entfernt, iTrain bremst dynamisch. */
+    private String bremsWert(Bremsweg.Eingabe e) {
+        return e.bremse() == null ? t("aus", "off") : e.bremse() == 0 ? "0" : zahl(e.bremse()) + " cm";
+    }
+
     void pruefungBremswege() {
         Bremsweg.Ergebnis e;
         try {
@@ -2152,11 +2157,11 @@ public final class Vorpruefung {
                     if (f.grund() == Bremsweg.Grund.STOPP) {
                         stoppHinweis |= f.art() == Art.HINWEIS;
                         stopp.add(List.of(r.block(), richtung, f.e().zug().name(),
-                                zahl(Math.min(f.e().vb(), f.e().v())) + " km/h", zahl(f.platz()),
+                                zahl(Math.min(f.e().vb(), f.e().v())) + " km/h", bremsWert(f.e()), zahl(f.platz()),
                                 zahl(f.bedarfStopp()), tipp));
                     } else {
                         traeg.add(List.of(r.block(), richtung, f.e().zug().name(), zahl(f.e().v()) + " km/h ("
-                                + f.e().vQuelle() + ")", zahl(f.platz()), zahl(f.bedarf()), tipp));
+                                + f.e().vQuelle() + ")", bremsWert(f.e()), zahl(f.platz()), zahl(f.bedarf()), tipp));
                     }
                 }
                 if (e.ab606()) {
@@ -2171,8 +2176,12 @@ public final class Vorpruefung {
             }
         }
         List<String> kopf = List.of(t("Block", "Block"), t("Richtung", "Direction"), t("Zug", "Train"),
-                t("Geschwindigkeit", "Speed"), t("Platz (cm)", "Space (cm)"), t("Bedarf (cm)", "Needed (cm)"),
-                t("Tipp", "Tip"));
+                t("Geschwindigkeit", "Speed"), t("Bremsposition", "Brake position"), t("Platz (cm)", "Space (cm)"),
+                t("Bedarf (cm)", "Needed (cm)"), t("Tipp", "Tip"));
+        // Stefan, 29.12.2026: Der Wert erklärt oft allein, warum der Platz fehlt
+        String platzText = t(" Der Platz zählt ab der Bremsposition; bei 0 oder „aus“ (Haken entfernt) zählt der ganze "
+                + "Block ab dem Einfahrmelder.", " The space counts from the brake position; with 0 or “off” (box not "
+                + "ticked) the whole block from the entry feedback counts.");
         if (!stopp.isEmpty()) {
             befund(3, stoppHinweis ? Art.HINWEIS : Art.ANMERKUNG,
                     t("Bremsweg bis zum Halt zu kurz", "Braking distance to the stop too short"),
@@ -2187,7 +2196,7 @@ public final class Vorpruefung {
                                     + "and feedback offset). The train then stops too late. Calculated with the speed "
                                     + "profile of the main locomotive and scale 1:" + zahl(e.massstab())
                                     + ", variance " + Einstellungen.varianzProzent() + " %; per block and direction the least favourable train. The "
-                                    + "block check shows each block with sliders."),
+                                    + "block check shows each block with sliders.") + platzText,
                     "S. 48–49, S. 116–118, S. 122; Forum (Ludwig, Xander)", true, new Tabelle(kopf, stopp));
         }
         if (!traeg.isEmpty()) {
@@ -2206,7 +2215,8 @@ public final class Vorpruefung {
                                     + "block and direction. Remedy only if needed: set the brake position to 0, "
                                     + "reduce the step delay for braking of the locomotive (applies to this "
                                     + "locomotive in all blocks) or lower “Expect stop” in the previous block "
-                                    + "(applies to all trains). If the train stops cleanly, nothing needs to be done."),
+                                    + "(applies to all trains). If the train stops cleanly, nothing needs to be done.")
+                            + platzText,
                     "S. 48–49, S. 122; Forum (Ludwig)", true, new Tabelle(kopf, traeg));
         }
         if (!rutsch.isEmpty()) {

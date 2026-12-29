@@ -247,7 +247,10 @@ public class AnalyseApplication extends Application {
                 einlesenZaehler.merge(layout.getValue(), 1, Integer::sum);
             }
             layoutsLaden();
+            // Sonst zeigt die geschlossene Liste weiter das alte Änderungsdatum derselben Datei
+            layout.setButtonCell(new LayoutZelle());
             zaehlerZeigen();
+            nachNeuEinlesen();
         });
         gruppe = new ComboBox<>();
         alsXml = new CheckBox(I18n.t("feld.alsXml"));
@@ -684,6 +687,33 @@ public class AnalyseApplication extends Application {
             melde(Zusammenstellung.WARNUNG + " " + (OrdnerHinweis.fehlt(o) ? OrdnerHinweis.meldung(o)
                     : I18n.t("status.keineLayouts", o)));
         }
+    }
+
+    /** Dateien, für die in dieser Sitzung schon eine Kurzprüfung lief. */
+    private final java.util.Set<Path> kurzGeprueft = new java.util.HashSet<>();
+
+    /**
+     * Stefan, 29.12.2026: „Neu einlesen“ erneuerte nur die Dateiliste, die alten Befunde blieben stehen. Lief für die
+     * Datei schon eine Kurzprüfung, startet sie jetzt gleich neu; sonst nennt das Protokoll den Stand der Datei.
+     */
+    private void nachNeuEinlesen() {
+        Path p = layout.getValue();
+        if (p == null || !Files.isRegularFile(p)) {
+            return;
+        }
+        if (bereich == Bereich.FORTGESCHRITTEN && kurzGeprueft.contains(p) && !kurzStart.isDisabled()) {
+            kurzpruefung(false);
+            return;
+        }
+        String stand;
+        try {
+            stand = new SimpleDateFormat("dd.MM.yyyy HH:mm:ss").format(
+                    new Date(Files.getLastModifiedTime(p).toMillis()));
+        } catch (IOException ex) {
+            return;
+        }
+        melde(Zusammenstellung.OK + " " + p.getFileName() + ": " + Tr.t("Stand vom ", "saved on ") + stand + ". "
+                + Tr.t("Die nächste Prüfung liest diese Fassung.", "The next check reads this version."));
     }
 
     private void layoutWaehlen() {
@@ -1297,6 +1327,9 @@ public class AnalyseApplication extends Application {
             kurzStart.setDisable(false);
             blockStart.setDisable(false);
             if (!visuell) {
+                if (a.projektdatei() != null) {
+                    kurzGeprueft.add(a.projektdatei());
+                }
                 kurzFenster(letzteKurz);
             } else if (letzteKurz.tcd() == null) {
                 melde(Zusammenstellung.FEHLT + " " + I18n.t("block.keineDatei"));

@@ -249,23 +249,61 @@ public final class Pruefbericht {
     /** Spaltenbreiten nach Textlänge, mindestens 40 pt. */
     private float[] spalten(Vorpruefung.Tabelle t, int n, float groesse) throws IOException {
         float[] max = new float[n];
+        // Breite des längsten Worts: schmaler darf eine Spalte nicht werden, sonst zerbrechen Wörter (29.12.2026)
+        float[] wort = new float[n];
         for (int i = 0; i < n; i++) {
             max[i] = Math.max(40, Math.min(220, breite(sicher(t.kopf().get(i), fett), fett, groesse) + 8));
+            wort[i] = laengstesWort(t.kopf().get(i), fett, groesse);
         }
         for (List<String> z : t.zeilen()) {
             for (int i = 0; i < n && i < z.size(); i++) {
                 max[i] = Math.max(max[i], Math.min(220, breite(sicher(z.get(i), normal), normal, groesse) + 8));
+                wort[i] = Math.max(wort[i], laengstesWort(z.get(i), normal, groesse));
             }
         }
         float summe = 0;
-        for (float m : max) {
-            summe += m;
+        float woerter = 0;
+        for (int i = 0; i < n; i++) {
+            summe += max[i];
+            woerter += wort[i];
         }
         float[] w = new float[n];
         for (int i = 0; i < n; i++) {
             w[i] = max[i] * BREITE / summe;
         }
+        if (woerter >= BREITE) {
+            return w;           // passt auch so nicht: wie bisher nach Textlänge
+        }
+        // Zu schmale Spalten auf Wortbreite setzen, den Rest nach Textlänge verteilen
+        boolean[] fest = new boolean[n];
+        for (int runde = 0; runde < n; runde++) {
+            float frei = BREITE;
+            float anteil = 0;
+            for (int i = 0; i < n; i++) {
+                frei -= fest[i] ? wort[i] : 0;
+                anteil += fest[i] ? 0 : max[i];
+            }
+            boolean neu = false;
+            for (int i = 0; i < n; i++) {
+                w[i] = fest[i] ? wort[i] : max[i] * frei / anteil;
+                if (!fest[i] && w[i] < wort[i]) {
+                    fest[i] = true;
+                    neu = true;
+                }
+            }
+            if (!neu) {
+                break;
+            }
+        }
         return w;
+    }
+
+    private float laengstesWort(String s, PDFont f, float groesse) throws IOException {
+        float b = 0;
+        for (String t : sicher(s, f).split("\\s+")) {
+            b = Math.max(b, breite(t, f, groesse) + 8);
+        }
+        return Math.min(b, 160);
     }
 
     /** Schreibt eine Tabellenzeile; true, wenn dafür eine neue Seite nötig war (Kopf wiederholen). */
